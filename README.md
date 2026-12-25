@@ -24,8 +24,10 @@ The player chooses a girl or a boy, who walks beside the dragon and rides it onc
 ## How it is made
 
 - `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop.
+- A stop is finished when every one of its sums was answered right and at least 90% are known: right a few times and quickly, or remembered on another day. `need` in `src/lessons.js` sets how often. It is played in rounds of six (`ROUND`), with something fun after each, and can be left and picked up at any time.
+- `src/split.js` works a hard sum out the way school does: 48 + 12 is 48 + 10 and then + 2, and 7 x 8 is 5 x 8 and 2 x 8. The child fills in the steps after a slip, or when asking for help.
 - `src/history.js` keeps the diary behind the report (sums per day, mistakes, memory). `src/report.js` draws it.
-- `src/lands.js` describes the four islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way, `src/dragon.js` the dragon, `src/board.js` the picture board.
+- `src/lands.js` describes the four islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way and their order, `src/wonders.js` the ones of the later islands, `src/stop.js` what they share, `src/dragon.js` the dragon, `src/board.js` the picture board.
 - `src/save.js` saves the player, `src/stores.js` says where.
 - `src/lang.js` holds all texts in English, Dutch and German.
 - `kit.js`, `util.js`, `audio.js` and parts of `island.js` and `sparks.js` come from Tour Bus (GPL-3.0).

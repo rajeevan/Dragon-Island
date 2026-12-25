@@ -1,6 +1,7 @@
 // The picture board: the same sum as things you can count. Tens are always two rows of five.
 import * as THREE from 'three';
 import { Kit, paint } from './kit.js';
+import { star } from './clothes.js';
 import { damp, makeRng } from './util.js';
 
 const CELL = 1.16;
@@ -10,23 +11,31 @@ const berry = (color, low) => geo((k) => {
   for (let i = 0; i < 4; i++) k.ball(0.14, '#63b52f', { p: [Math.cos(i * 1.57 + 0.8) * 0.13, 0.42, Math.sin(i * 1.57 + 0.8) * 0.1], s: [1.3, 0.4, 1], seg: 7, rows: 5, low: '#34701a' });
 });
 const stick = (i) => (4.5 - i) * 0.31 + (i < 5 ? 0.04 : -0.04);
+// Every island counts with its own things, in two colours that are easy to tell apart: berries, gems, snow globes and stars.
+const gem = (c, low, r) => geo((k) => { k.add(new THREE.OctahedronGeometry(r, 0), c, { s: [1, 1.1, 0.75], flat: true, low }); k.ball(r * 0.16, '#ffffff', { p: [-r * 0.3, r * 0.3, r * 0.36], low: '#ffffff', seg: 6, rows: 5 }); });
+const bauble = (c, low, r) => geo((k) => { k.ball(r * 0.95, c, { low, s: [1, 1, 0.85], seg: 18, rows: 12 }).add(new THREE.TorusGeometry(r * 0.93, r * 0.13, 6, 22).rotateX(Math.PI / 2), '#ffffff', { s: [1, 1, 0.87], low: '#dcebf7' }).ball(r * 0.17, '#ffffff', { p: [-r * 0.35, r * 0.5, r * 0.6], low: '#ffffff', seg: 6, rows: 5 }); });
+const spark = (c, low, r) => geo((k) => { k.add(star(r * 1.02, r * 0.3, 5, 0.56), c, { low }); });
+const bead = (c, low, r) => geo((k) => k.ball(r, c, { low, seg: 12, rows: 8 }));
+// A stick of ten, with a small gap after the fifth.
+const rod = (c, low, back) => geo((k) => { k.round(0.44, 3.26, 0.1, 0.05, back, { p: [0, 0, -0.1] }); for (let i = 0; i < 10; i++) k.ball(0.16, c, { p: [0, stick(i), 0], low, seg: 9, rows: 6 }); });
+const things = (big, small, [a, aLow, aBack], [b, bLow, bBack]) => ({ red: big(a, aLow, 0.46), gold: big(b, bLow, 0.46), dot: small(a, aLow, 0.23), sun: small(b, bLow, 0.23), rodRed: rod(a, aLow, aBack), rodSun: rod(b, bLow, bBack) });
+const SETS = [
+  () => things(berry, bead, ['#f2385a', '#a5173a', '#a5173a'], ['#ffc62e', '#e0851a', '#c96f12']), () => things(gem, gem, ['#e8304a', '#a01838', '#8a1a34'], ['#22a7c4', '#11607a', '#11607a']),
+  () => things(bauble, bead, ['#2f8fe0', '#1a559a', '#1a559a'], ['#f2557a', '#b0284a', '#a5284a']), () => things(spark, spark, ['#8a5ae0', '#5a32a8', '#5a32a8'], ['#ffb52a', '#e0801a', '#c96f12']),
+], made = [];
 const shapes = {
-  red: berry('#f2385a', '#a5173a'), gold: berry('#ffc62e', '#e0851a'),
   gone: geo((k) => { k.add(new THREE.TorusGeometry(0.34, 0.045, 6, 22), '#cda766', { low: '#cda766' }); }),
   cell: geo((k) => { k.add(new THREE.CylinderGeometry(0.47, 0.47, 0.04, 24).rotateX(Math.PI / 2), '#f3dfae', { low: '#ecd296' }); }),
   nest: geo((k) => {
     const rng = makeRng(8); k.ball(0.66, '#8a5a33', { s: [1, 0.72, 0.4], low: '#6d4426', seg: 16, rows: 10 });
     for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; k.cyl(0.05, 0.05, 0.62, i % 2 ? '#c98f52' : '#a87445', { centered: true, p: [Math.cos(a) * 0.66, Math.sin(a) * 0.47, 0.18 + rng() * 0.12], r: [0, 0, a + (rng() - 0.5) * 0.7], seg: 5 }); }
   }),
-  dot: geo((k) => k.ball(0.23, '#f2385a', { low: '#a5173a', seg: 12, rows: 8 })), sun: geo((k) => k.ball(0.23, '#ffc62e', { low: '#e0851a', seg: 12, rows: 8 })),
   none: geo((k) => k.add(new THREE.TorusGeometry(0.17, 0.03, 5, 14), '#cda766', { low: '#cda766' })),
-  // A stick of ten berries, with a small gap after the fifth.
-  rodRed: geo((k) => { k.round(0.44, 3.26, 0.1, 0.05, '#a5173a', { p: [0, 0, -0.1] }); for (let i = 0; i < 10; i++) k.ball(0.16, '#f2385a', { p: [0, stick(i), 0], low: '#c4204a', seg: 9, rows: 6 }); }),
-  rodSun: geo((k) => { k.round(0.44, 3.26, 0.1, 0.05, '#c96f12', { p: [0, 0, -0.1] }); for (let i = 0; i < 10; i++) k.ball(0.16, '#ffc62e', { p: [0, stick(i), 0], low: '#e0851a', seg: 9, rows: 6 }); }),
   rodNone: geo((k) => { for (const x of [-1, 1]) k.box(0.05, 3.2, 0.05, '#cda766', { p: [x * 0.2, 0, 0], centered: true }); for (const y of [-1, 1]) k.box(0.45, 0.05, 0.05, '#cda766', { p: [0, y * 1.6, 0], centered: true }); }),
   egg: geo((k) => { k.ball(0.235, '#ffffff', { s: [1, 1.3, 0.9], low: '#dcd3ff', seg: 14, rows: 10 }); for (const [x, y] of [[-0.08, 0.1], [0.1, -0.02], [-0.06, -0.14]]) k.ball(0.04, '#1f93b2', { p: [x, y, 0.2], seg: 6, rows: 4, low: '#1f93b2' }); }),
 };
-const mesh = (name) => { const m = new THREE.Mesh(shapes[name], paint); m.castShadow = name !== 'cell'; m.receiveShadow = true; return m; };
+let set = 0;
+const mesh = (name) => { const m = new THREE.Mesh(shapes[name] ?? (made[set] ??= SETS[set]())[name], paint); m.castShadow = name !== 'cell'; m.receiveShadow = true; return m; };
 
 /** A wooden number tile, for when a part is no longer drawn out. */
 function tile(text, size) {
@@ -41,17 +50,19 @@ function tile(text, size) {
 export class Board {
   constructor() { this.group = new THREE.Group(); this.show = 0; this.grow = 0; this.items = []; this.w = 6; this.h = 3; this.group.visible = false; }
   hide() { this.show = 0; }
+  /** Counts with the things of this island. */
+  setLand(land) { set = land; }
   /** Lays out a question. `help` is 2 for everything, 1 when the first part is only a number. */
   set(q) {
     this.group.traverse((o) => { o.userData.free?.(); }); this.group.clear(); this.items = []; this.counted = []; this.steps = null;
     const face = new THREE.Group(); this.face = face; this.group.add(face);
-    const add = (name, x, y, z = 0.32) => { const m = mesh(name); m.position.set(x, y, z); m.userData = { x, y, z, pulse: 0, in: -this.items.length * 0.035 }; m.scale.setScalar(0.001); face.add(m); this.items.push(m); return m; };
+    const add = (name, x, y, z = 0.32) => { const m = mesh(name); m.position.set(x, y, z); m.userData = { name, x, y, z, pulse: 0, in: -this.items.length * 0.035 }; m.scale.setScalar(0.001); face.add(m); this.items.push(m); return m; };
     const { a, b, op } = q, help = q.help || 2, spots = [];
-    let w, h;
-    if (op === 'x' && help === 2 && b > 3) {
+    let w, h, cut, low;
+    if (op === 'x' && help === 2 && (b > 3 || q.split)) {
       // Rows and columns, with a gap after five, so a child can see 7 as 5 and 2.
-      const C = 0.54, at = (i, n) => (i - (n - 1) / 2) * C + ((i > 4 ? 0.09 : -0.09) * (n > 5 ? 1 : 0)); w = Math.max(3, b * C + 0.7); h = a * C + 0.6;
-      for (let r = 0; r < a; r++) this.counted.push(Array.from({ length: b }, (_, c) => add(r % 2 ? 'sun' : 'dot', at(c, b), -at(r, a), 0.34)));
+      const C = 0.54, at = (i, n) => (i - (n - 1) / 2) * C + ((i > 4 ? 0.09 : -0.09) * (n > 5 ? 1 : 0)); cut = q.split?.parts[0] ?? a, low = cut < a ? 0.3 : 0; w = Math.max(3, b * C + 0.7); h = a * C + 0.6 + low;
+      for (let r = 0; r < a; r++) this.counted.push(Array.from({ length: b }, (_, c) => add((low ? r >= cut : r % 2) ? 'sun' : 'dot', at(c, b), -at(r, a) + (r < cut ? low : -low) / 2, 0.34)));
       for (const m of this.items) m.castShadow = false;
       this.step = b;
     } else if (op !== 'x' && Math.max(a, q.answer) > 20) {
@@ -101,6 +112,13 @@ export class Board {
     face.add(k.mesh(paint));
     this.w = w + 0.5; this.h = h + 0.5; this.show = 1; this.grow = 0;
   }
+  /** Makes one part of a split number move: 0 the first, 1 the second, 2 both. */
+  focus(q, part) {
+    const { parts: [x], of } = q.split; let two;
+    if (q.op === 'x') two = [this.items.filter((m) => m.userData.name === 'dot'), this.items.filter((m) => m.userData.name === 'sun')];
+    else { const all = this.items.filter((m) => /sun|none|gold|gone|rodSun|rodNone/.test(m.userData.name)), rods = (m) => m.userData.name.startsWith('rod'); if (q.op === '-' && of < 10) all.reverse(); two = of > 10 && all.some(rods) ? [all.filter(rods), all.filter((m) => !rods(m))] : [all.slice(0, x), all.slice(x)]; }
+    for (const m of this.items) m.userData.glow = part === 2 ? two.flat().includes(m) : !!two[part]?.includes(m);
+  }
   pulse(i) { for (const m of this.counted[i] ?? []) m.userData.pulse = 1; return this.start + (this.steps ? this.steps.slice(0, i + 1).reduce((x, y) => x + y, 0) : (i + 1) * this.step); }
   update(dt, t) {
     this.grow = damp(this.grow, this.show, this.show ? 9 : 14, dt); this.group.visible = this.grow > 0.02; if (!this.group.visible || !this.face) return;
@@ -108,7 +126,7 @@ export class Board {
     for (const m of this.items) {
       const u = m.userData; u.in += dt; u.pulse = Math.max(0, u.pulse - dt * 2.6);
       const p = Math.min(1, Math.max(0, u.in * 4)), pop = p < 1 ? p * (1 + Math.sin(p * Math.PI) * 0.35) : 1;
-      let s = pop + Math.sin(u.pulse * Math.PI) * 0.38;
+      let s = pop + Math.sin(u.pulse * Math.PI) * 0.38 + (u.glow ? 0.1 + Math.sin(t * 6) * 0.1 : 0);
       if (u.fly !== undefined) { const f = Math.max(0, u.in - u.fly); m.position.set(u.x - f * f * 3, u.y + Math.sin(Math.min(1, f) * 2) * 1.4 - f * f * 2.5, u.z + f * 4); s *= Math.max(0, 1 - f * 1.3); }
       m.scale.setScalar(Math.max(0.001, s));
     }

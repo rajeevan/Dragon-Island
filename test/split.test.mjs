@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { SKILLS } from '../src/learn.js';
+import { options, split } from '../src/split.js';
+const calc = { '+': (a, b) => a + b, '-': (a, b) => a - b, x: (a, b) => a * b }; let n = 0;
+for (const s of SKILLS) for (const [a, b] of s.facts) {
+  const w = split(s.op, a, b); if (!w) continue; n++;
+  const name = `${a} ${s.op} ${b}`; assert.equal(w.parts[0] + w.parts[1], w.of, name); assert.ok(w.parts.every((p) => p > 0), name); assert.equal(w.steps.length, 3);
+  for (const t of w.steps) { assert.equal(calc[t.op](t.a, t.b), t.c, name); assert.ok(t.c >= 0 && t.c <= 100); const o = options(t); assert.equal(new Set(o).size, 4, `${name}: ${o}`); assert.ok(o.includes(t.want) && o.every((x) => x >= 0)); }
+  assert.equal(w.steps[2].want, calc[s.op](a, b), `${name} ends at the answer`);
+}
+const way = (op, a, b) => split(op, a, b)?.steps.map((t) => `${t.a}${t.op}${t.b}=${t.c}`);
+assert.deepEqual(way('+', 48, 12), ['10+2=12', '48+10=58', '58+2=60']); assert.deepEqual(way('-', 60, 12), ['10+2=12', '60-10=50', '50-2=48']);
+assert.deepEqual(way('x', 7, 8), ['5x8=40', '2x8=16', '40+16=56']); assert.deepEqual(way('+', 8, 5), ['8+2=10', '2+3=5', '10+3=13']); assert.deepEqual(way('-', 13, 5), ['13-3=10', '3+2=5', '10-2=8']);
+for (const [op, a, b] of [['+', 3, 4], ['+', 40, 30], ['-', 9, 5], ['x', 2, 8], ['x', 10, 7], ['x', 4, 10], ['+', 43, 5]]) assert.equal(split(op, a, b), null, `${a} ${op} ${b} needs no splitting`);
+assert.ok(n > 200); console.log('splitting: all checks passed');

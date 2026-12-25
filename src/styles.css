@@ -41,7 +41,11 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .top { position: absolute; top: var(--t); left: 14px; display: flex; flex-direction: column; gap: 6px; }
 .count { display: flex; align-items: center; gap: 6px; transform-origin: 0 50%; } .charm svg { display: block; width: 42px; filter: drop-shadow(0 3px 0 rgba(90, 10, 30, .4)); } .count .big { height: 46px; width: auto; }
 .track { display: flex; gap: 5px; filter: drop-shadow(0 2px 0 rgba(90, 52, 24, .45)); }
-.track i { width: 20px; height: 13px; border-radius: 7px; background: rgba(255, 255, 255, .65); border: 2.5px solid #fff; transition: background .3s; } .track .on { background: var(--orange); }
+.track i { width: 20px; height: 13px; border-radius: 7px; background: rgba(255, 255, 255, .65); border: 2.5px solid #fff; overflow: hidden; } .track u { display: block; width: 0; height: 100%; background: var(--orange); transition: width .4s; }
+.known { width: max-content; padding: 1px 10px 2px; border-radius: 10px; background: rgba(90, 52, 24, .78); color: #fff; font-size: 14px; }
+.answers.sums { grid-template-columns: 1fr 1fr; } .answers.sums button { min-height: 58px; font-size: 27px; }
+.bubbles { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } .bubbles button { position: absolute; bottom: -110px; border-radius: 50%; pointer-events: auto; touch-action: none; background: radial-gradient(circle at 32% 28%, #fff 0 9%, rgba(255, 255, 255, .5) 12%, rgba(150, 225, 250, .35) 45%, rgba(255, 160, 210, .5) 78%, rgba(255, 255, 255, .9)); animation: rise linear both; } .bubbles .gone { animation-play-state: paused; opacity: 0; scale: 1.5; transition: opacity .2s, scale .2s; }
+@keyframes rise { 50% { transform: translate(18px, -58vh); } to { transform: translate(-10px, calc(-100vh - 130px)); } }
 .round { width: 50px; height: 50px; flex: none; border-radius: 50%; background: var(--cream); display: grid; place-items: center; box-shadow: 0 4px 0 #cda766; } .round svg { width: 26px; }
 .pause { position: absolute; top: var(--t); right: 14px; }
 .hint { position: absolute; left: 0; right: 0; bottom: calc(var(--b) + 30px); width: max-content; max-width: 90vw; margin: auto; padding: 11px 20px; border-radius: 16px; background: rgba(90, 52, 24, .85); color: #fff; text-align: center; opacity: 0; transition: opacity .4s; } .hint.on { opacity: 1; }
@@ -57,6 +61,10 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 @keyframes pop { 40% { transform: scale(1.35); } }
 .sum .round { background: #f7e3b4; }
 .words { min-height: 27px; font-size: 19px; color: #7a4d26; } .words.counting { font: 400 27px/1 "Lilita One", sans-serif; color: var(--heart); }
+.split { display: grid; grid-template-columns: 124px auto; justify-content: center; align-items: center; gap: 20px; margin: 4px 0 6px; font-family: "Lilita One", sans-serif; } .split[hidden] { display: none; }
+.legs { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: 0 8px; } .legs b, .legs svg { grid-column: 1 / 3; } .legs b { font-weight: 400; font-size: 30px; line-height: 1; } .legs svg { width: 100%; height: 24px; fill: none; stroke: #cda766; stroke-width: 4; stroke-linecap: round; }
+.legs span { min-width: 48px; padding: 3px 8px 5px; border-radius: 13px; color: #fff; font-size: 24px; background: var(--orange); } .legs span:last-child { background: var(--teal); }
+.split ol { list-style: none; margin: 0; padding: 0; text-align: left; font-size: 25px; line-height: 1.3; white-space: nowrap; } .split li { padding: 0 12px; border-radius: 10px; } .split .here { background: #f7e3b4; } .split .did { opacity: .75; } .split i { font-style: normal; color: var(--orange); } .split .got { color: #43891c; }
 .answers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 16px; }
 .answers button { min-height: 68px; border-radius: 18px; background: var(--teal); color: #fff; font-size: 36px; box-shadow: 0 5px 0 var(--teal-deep); }
 .answers .right { background: var(--green); box-shadow: 0 5px 0 var(--green-deep); animation: pop .4s; } .answers .wrong { background: #e9d3a0; color: #a9824a; box-shadow: none; animation: shake .35s; cursor: default; }
@@ -120,7 +128,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 /* A phone on its side: the question moves to the right, the picture stays on the left. */
 @media (orientation: landscape) and (max-height: 560px) {
   .ask, .talk { left: auto; right: 14px; top: 0; bottom: 0; margin: auto 0; width: 41vw; height: max-content; max-height: calc(100% - 16px); overflow: auto; padding: 12px 14px 16px; } .pause { right: calc(41vw + 28px); }
-  .sum { font-size: 38px; gap: 10px; } .answers { grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; } .answers button { min-height: 52px; font-size: 30px; } .answers.keys { grid-template-columns: repeat(4, 1fr); gap: 7px; } .answers.keys button { min-height: 44px; } .keys [data-k=back] { order: 1; } .keys .go { order: 2; } .talk p { font-size: 18px; }
+  .sum { font-size: 38px; gap: 10px; } .answers { grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; } .answers button { min-height: 52px; font-size: 30px; } .answers.keys { grid-template-columns: repeat(4, 1fr); gap: 7px; } .answers.keys button { min-height: 44px; } .keys [data-k=back] { order: 1; } .keys .go { order: 2; } .talk p { font-size: 18px; } .split { margin: 0; grid-template-columns: 100px auto; gap: 14px; } .split ol { font-size: 20px; } .legs b { font-size: 24px; } .legs svg { height: 16px; } .legs span { font-size: 20px; min-width: 42px; }
   .title { padding-top: 6px; } .title .big { width: 300px; } .title header p { font-size: 18px; margin: 0; } .depart { width: 100%; max-width: 640px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } .depart .languages { margin-top: 10px; } .place { margin: 0; } .place[hidden] + .main { grid-column: 1 / -1; }
   .pair { margin: 0; } .place[hidden] + .main { grid-column: auto; } .pair[hidden] + .main { grid-column: 1 / -1; }
   .cheer { right: 41vw; top: 40%; }

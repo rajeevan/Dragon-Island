@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Learner, SKILLS } from '../src/learn.js';
+import { LESSONS, ROUND } from '../src/lessons.js';
 import { makeRng } from '../src/util.js';
 const DAY = 864e5;
 const make = (seed = 1, data = {}) => { const c = { t: 1e12 }; const L = new Learner(data, { now: () => c.t, random: makeRng(seed) }); return { L, c }; };
@@ -56,5 +57,29 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
 }
 { // Memory tests are told apart from ordinary practice.
   const { L, c } = make(); const q = L.next('add10'); assert.equal(L.waited(q), 0); L.solved(q, { tries: 1, ms: 2000 }); assert.equal(L.waited(q), 0); c.t += DAY; assert.equal(L.waited(q), 1);
+}
+{ // A stop is done only when every one of its sums was asked and answered right, and most are known. Nothing is skipped.
+  for (const [chance, ms, most] of [[1, 2500, 170], [0.85, 6000, 260], [0.72, 12000, 480]]) {
+    const { L, c } = make(5), rnd = makeRng(8);
+    LESSONS.forEach((l, i) => {
+      L.begin(i, l); const right = new Set(), all = L.course.keys, had = new Set(all.filter((k) => L.course.got[k])); let n = 0, part = 0, last = null, form = 0;
+      while (!L.progress().done) {
+        const q = L.next(l.skill), pick = L.choices(q), tries = rnd() < chance ? 1 : 2; assert.notEqual(q.key, last, 'never the same sum twice in a row'); last = q.key;
+        assert.equal(new Set(pick).size, 4); assert.ok(pick.includes(q.want)); if (q.form !== 'answer') { assert.equal(q.type, false); assert.equal(q.help, 0); }
+        if (q.form === 'match') assert.deepEqual(q.sums.map(([a, b]) => (q.op === '+' ? a + b : q.op === '-' ? a - b : a * b) === q.answer), [0, 1, 2, 3].map((k) => k === q.want));
+        if (tries === 1) right.add(q.key); L.solved(q, { tries, ms, helped: false });
+        if (++n % ROUND === 0) L.nextRound(['answer', 'missing', 'answer', 'match'][++form % 4]); if (n % 40 === 0) c.t += DAY;
+        assert.ok(n < most, `stop ${i} ends, also at ${chance}`); part = Math.max(part, L.progress().part);
+      }
+      assert.ok(all.every((k) => right.has(k) || had.has(k)), `stop ${i} asks everything`); assert.ok(L.progress().known >= all.length * 0.9); assert.equal(L.progress().part, 1); L.close(i); assert.equal(L.data.stops[i], undefined); c.t += DAY;
+    });
+  }
+}
+{ // Leaving a stop halfway keeps what was done, and a saved copy goes on from there.
+  const { L } = make(6); L.begin(3, LESSONS[3]); for (let i = 0; i < 50; i++) L.solved(L.next('add20'), { tries: 1, ms: 2500 });
+  const before = L.progress(); assert.ok(before.known > 5 && !before.done); const { L: M } = make(7, JSON.parse(JSON.stringify(L.data))); M.begin(3, LESSONS[3]); assert.deepEqual(M.progress(), before);
+}
+{ // Help from the pictures counts for half, and never makes a sum known.
+  const { L } = make(2); L.begin(0, LESSONS[0]); for (let i = 0; i < 60; i++) L.solved(L.next('add10'), { tries: 1, ms: 2000, helped: true }); assert.equal(L.progress().known, 0);
 }
 console.log('learning engine: all checks passed');

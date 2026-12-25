@@ -31,7 +31,7 @@ export class History {
     const s = (this.#today().skills[q.skill] ??= { n: 0, right: 0, timed: 0, ms: 0 }), alone = tries === 1; // n: solved; right: at the first try
     s.n++; if (alone) s.right++;
     if (alone && !helped) { s.timed++; s.ms += Math.round(Math.min(ms, 60000)); }
-    if (given.length) { const m = (this.data.misses[q.key] ??= { op: q.op, a: q.a, b: q.b, n: 0, given: {} }); m.n++; m.last = dayKey(this.now()); for (const g of given) m.given[g] = (m.given[g] ?? 0) + 1; }
+    if (tries > 1) { const m = (this.data.misses[q.key] ??= { op: q.op, a: q.a, b: q.b, n: 0, given: {} }); m.n++; m.last = dayKey(this.now()); for (const g of given) m.given[g] = (m.given[g] ?? 0) + 1; }
     if (waited) { const m = (this.data.memory[waited] ??= { kept: 0, asked: 0 }); m.asked++; if (alone) m.kept++; }
   }
 

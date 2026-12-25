@@ -29,7 +29,7 @@ function clean(p) {
     owned: [...new Set(Array.isArray(p.owned) ? p.owned.filter((id) => known(id)) : [])],
     wears: map(p.wears, /^\w+$/, (id, slot) => (SLOTS[slot] && known(id, slot) ? id : null)), off: Object.keys(SLOTS).filter((s) => SLOTS[s].none && p.wears?.[s] === null),
     earned: isMap(e) ? { stops: stops(e.stops), path: map(e.path, COUNT, (x) => int(x, 2 ** 31 - 1, -1)), review: isMap(e.review) && DAY.test(e.review.day) ? { day: e.review.day, n: int(e.review.n, 99), bonus: e.review.bonus === true } : null } : null,
-    learn: { facts: map(p.learn?.facts, SUM, (f) => (isMap(f) ? { box: int(f.box, 9), due: num(f.due), n: int(f.n), miss: int(f.miss) } : null)), levels: map(p.learn?.levels, SKILL, (x) => num(x, 1)) },
+    learn: { facts: map(p.learn?.facts, SUM, (f) => (isMap(f) ? { box: int(f.box, 9), due: num(f.due), n: int(f.n), miss: int(f.miss) } : null)), levels: map(p.learn?.levels, SKILL, (x) => num(x, 1)), stops: map(p.learn?.stops, COUNT, (s, k) => (+k < LESSONS.length ? map(s, SUM, (x) => num(x, 9)) : null)) },
     history: {
       days: map(p.history?.days, DAY, (d) => (isMap(d) ? { sec: num(d.sec), skills: map(d.skills, SKILL, (s) => fields(s, ['n', 'right', 'timed', 'ms'])) } : null)),
       misses: map(p.history?.misses, SUM, (m) => (isMap(m) && ['+', '-', 'x'].includes(m.op) ? { op: m.op, a: int(m.a, 999), b: int(m.b, 999), n: int(m.n), given: map(m.given, COUNT, (x) => int(x)), ...(DAY.test(m.last) ? { last: m.last } : {}) } : null)),

@@ -17,6 +17,8 @@ export function ledger(d) {
 export const finished = (d, stop) => ledger(d).stops[stop] === PAID;
 /** Piece `n` (from 0) of a stop. Leaving halfway and starting again does not pay the same piece twice. */
 export function payPiece(d, stop, n) { const s = ledger(d).stops; if (n < (s[stop] ?? 0)) return 0; s[stop] = n + 1; return rate(stop); }
+/** A sum that became known, once: it is never asked for again in the same stop. */
+export const payKnown = (d, stop) => (finished(d, stop) ? 0 : 1);
 export function payStop(d, stop) { if (finished(d, stop)) return 0; ledger(d).stops[stop] = PAID; return BONUS * rate(stop); }
 export const taken = (d, stop, i) => ((ledger(d).path[stop] ?? 0) & (1 << i)) !== 0;
 export function payPath(d, stop, i) { if (taken(d, stop, i)) return 0; const p = ledger(d).path; p[stop] = (p[stop] ?? 0) | (1 << i); return 1; }
