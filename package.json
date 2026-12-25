@@ -1,0 +1,7 @@
+{
+  "name": "dragon-island",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "test": "node test/learn.test.mjs" },
+  "devDependencies": { "@fontsource/lilita-one": "*", "@fontsource/nunito": "*", "esbuild": "*", "three": "0.188.0" }
+}

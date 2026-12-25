@@ -1,0 +1,94 @@
+// The picture board: the same sum as things you can count. Tens are always two rows of five.
+import * as THREE from 'three';
+import { Kit, paint } from './kit.js';
+import { damp, makeRng } from './util.js';
+
+const CELL = 1.16;
+const geo = (fn) => { const k = new Kit(); fn(k); return k.geometry(); };
+const berry = (color, low) => geo((k) => {
+  k.ball(0.44, color, { low, s: [1, 0.96, 0.8], seg: 18, rows: 12 }).ball(0.1, '#ffffff', { low: '#ffffff', p: [-0.15, 0.17, 0.31], s: [1.2, 0.8, 0.4], seg: 8, rows: 6 });
+  for (let i = 0; i < 4; i++) k.ball(0.14, '#63b52f', { p: [Math.cos(i * 1.57 + 0.8) * 0.13, 0.42, Math.sin(i * 1.57 + 0.8) * 0.1], s: [1.3, 0.4, 1], seg: 7, rows: 5, low: '#34701a' });
+});
+const shapes = {
+  red: berry('#f2385a', '#a5173a'), gold: berry('#ffc62e', '#e0851a'),
+  gone: geo((k) => { k.add(new THREE.TorusGeometry(0.34, 0.045, 6, 22), '#cda766', { low: '#cda766' }); }),
+  cell: geo((k) => { k.add(new THREE.CylinderGeometry(0.47, 0.47, 0.04, 24).rotateX(Math.PI / 2), '#f3dfae', { low: '#ecd296' }); }),
+  nest: geo((k) => {
+    const rng = makeRng(8); k.ball(0.66, '#8a5a33', { s: [1, 0.72, 0.4], low: '#6d4426', seg: 16, rows: 10 });
+    for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; k.cyl(0.05, 0.05, 0.62, i % 2 ? '#c98f52' : '#a87445', { centered: true, p: [Math.cos(a) * 0.66, Math.sin(a) * 0.47, 0.18 + rng() * 0.12], r: [0, 0, a + (rng() - 0.5) * 0.7], seg: 5 }); }
+  }),
+  egg: geo((k) => { k.ball(0.235, '#ffffff', { s: [1, 1.3, 0.9], low: '#dcd3ff', seg: 14, rows: 10 }); for (const [x, y] of [[-0.08, 0.1], [0.1, -0.02], [-0.06, -0.14]]) k.ball(0.04, '#1f93b2', { p: [x, y, 0.2], seg: 6, rows: 4, low: '#1f93b2' }); }),
+};
+const mesh = (name) => { const m = new THREE.Mesh(shapes[name], paint); m.castShadow = name !== 'cell'; m.receiveShadow = true; return m; };
+
+/** A wooden number tile, for when a part is no longer drawn out. */
+function tile(text, size) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
+  x.font = `${String(text).length > 1 ? 150 : 180}px "Lilita One"`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 22; x.strokeStyle = '#5a3418'; x.strokeText(text, 128, 136); x.fillStyle = '#fff'; x.fillText(text, 128, 136);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const g = new THREE.Group(), k = new Kit(); k.round(1, 1, 0.22, 0.1, '#f0602a', { low: '#c94416' });
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: t, transparent: true })); f.position.z = 0.125;
+  g.add(k.mesh(paint), f); g.scale.setScalar(size); g.userData.free = () => { t.dispose(); f.material.dispose(); }; return g;
+}
+
+export class Board {
+  constructor() { this.group = new THREE.Group(); this.show = 0; this.grow = 0; this.items = []; this.w = 6; this.h = 3; this.group.visible = false; }
+  hide() { this.show = 0; }
+  /** Lays out a question. `help` is 2 for everything, 1 when the first part is only a number. */
+  set(q) {
+    this.group.traverse((o) => { o.userData.free?.(); }); this.group.clear(); this.items = []; this.counted = [];
+    const face = new THREE.Group(); this.face = face; this.group.add(face);
+    const add = (name, x, y, z = 0.32) => { const m = mesh(name); m.position.set(x, y, z); m.userData = { x, y, z, pulse: 0, in: -this.items.length * 0.035 }; m.scale.setScalar(0.001); face.add(m); this.items.push(m); return m; };
+    const { a, b, op, help } = q, spots = [];
+    let w, h;
+    if (op === 'x') {
+      const cols = Math.min(5, a), rows = Math.ceil(a / 5), W = 1.72, H = 1.5; w = Math.max(3, cols * W) + 0.5; h = rows * H + 0.5;
+      for (let i = 0; i < a; i++) {
+        const row = Math.floor(i / 5), n = row === rows - 1 ? a - row * 5 : 5, x = ((i % 5) - (n - 1) / 2) * W, y = ((rows - 1) / 2 - row) * H - 0.12;
+        const nest = add('nest', x, y, 0.3); nest.userData.count = help === 2 ? 0 : b;
+        if (help === 2) for (let e = 0; e < b; e++) this.counted.push([add('egg', x + (e - (b - 1) / 2) * 0.46, y + 0.2, 0.62)]);
+        else { const t = tile(b, 0.72); t.position.set(x, y + 0.14, 0.72); face.add(t); this.counted.push([nest]); }
+      }
+      // Count in groups, because that is what multiplying is.
+      if (help === 2) this.counted = Array.from({ length: a }, (_, i) => this.counted.slice(i * b, i * b + b).flat());
+      this.step = b;
+    } else {
+      const total = op === '+' ? a + b : a, big = help === 1 ? 2 * CELL : 0, n = help === 1 ? b : total, frames = Math.ceil(n / 10);
+      w = 5 * CELL + 0.6 + (big ? big + 0.4 : 0); h = frames * 2 * CELL + (frames - 1) * 0.34 + 0.6;
+      const left = -w / 2 + 0.3 + (big ? big + 0.4 : 0);
+      for (let i = 0; i < frames * 10; i++) { const f = Math.floor(i / 10); spots.push([left + ((i % 5) + 0.5) * CELL, h / 2 - 0.3 - (Math.floor((i % 10) / 5) + 0.5) * CELL - f * (2 * CELL + 0.34)]); }
+      for (const [x, y] of spots) { const c = mesh('cell'); c.position.set(x, y, 0.2); face.add(c); }
+      if (big) { const t = tile(a, big * 0.92); t.position.set(-w / 2 + 0.3 + big / 2, 0, 0.36); face.add(t); }
+      for (let i = 0; i < n; i++) {
+        const first = help === 2 && i < (op === '+' ? a : a - b), gone = op === '-' && !first;
+        const m = add(gone ? 'gone' : first || op === '-' ? 'red' : 'gold', ...spots[i], gone ? 0.24 : 0.42);
+        if (!gone) this.counted.push([m]);
+        else if (help === 2) { // The dragon takes these: they lift off and leave a ring.
+          const f = mesh('red'); f.position.set(...spots[i], 0.42); f.userData = { ...m.userData, z: 0.42, fly: 1.1 + (i - (a - b)) * 0.22 }; f.scale.setScalar(0.001); face.add(f); this.items.push(f); m.userData.in = -f.userData.fly;
+        }
+      }
+      this.step = 1;
+    }
+    this.start = help === 1 && op === '+' ? a : 0;
+    const k = new Kit(), wood = '#c98f52';
+    k.round(w + 0.5, h + 0.5, 0.3, 0.14, wood, { low: '#a87445' }).round(w + 0.06, h + 0.06, 0.12, 0.05, '#fff4d8', { p: [0, 0, 0.14], low: '#fbe9bd' });
+    for (const s of [-1, 1]) k.cyl(0.17, 0.2, 5, '#a87445', { p: [s * (w / 2 - 0.4), -h / 2 - 5, -0.1], seg: 8, low: '#7d5230' });
+    face.add(k.mesh(paint));
+    this.w = w + 0.5; this.h = h + 0.5; this.show = 1; this.grow = 0;
+  }
+  /** Counting is possible unless a take-away starts from a number tile. */
+  get countable() { return this.counted.length > 0 && !(this.items.some((m) => m.geometry === shapes.gone) && !this.counted.length); }
+  pulse(i) { for (const m of this.counted[i] ?? []) m.userData.pulse = 1; return this.start + (i + 1) * this.step; }
+  /** Moves one red berry's worth of attention: where the first thing sits, in the world. */
+  update(dt, t) {
+    this.grow = damp(this.grow, this.show, this.show ? 9 : 14, dt); this.group.visible = this.grow > 0.02; if (!this.group.visible || !this.face) return;
+    this.face.scale.setScalar(this.grow); this.face.rotation.x = (1 - this.grow) * -0.6;
+    for (const m of this.items) {
+      const u = m.userData; u.in += dt; u.pulse = Math.max(0, u.pulse - dt * 2.6);
+      const p = Math.min(1, Math.max(0, u.in * 4)), pop = p < 1 ? p * (1 + Math.sin(p * Math.PI) * 0.35) : 1;
+      let s = pop + Math.sin(u.pulse * Math.PI) * 0.38;
+      if (u.fly !== undefined) { const f = Math.max(0, u.in - u.fly); m.position.set(u.x - f * f * 3, u.y + Math.sin(Math.min(1, f) * 2) * 1.4 - f * f * 2.5, u.z + f * 4); s *= Math.max(0, 1 - f * 1.3); }
+      m.scale.setScalar(Math.max(0.001, s));
+    }
+  }
+}
