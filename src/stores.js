@@ -10,10 +10,13 @@ const KEY = 'dragon-island';
 /** This browser, on this device. It answers at once, so the game can start without waiting. */
 export const deviceStore = {
   open: async () => true,
-  read() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
+  read(key = KEY) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } },
+  /** The player who was here before another one was loaded. */
+  readBefore: () => deviceStore.read(`${KEY}-before`),
+  writeBefore: (data) => deviceStore.write(data, `${KEY}-before`),
   load: async () => deviceStore.read(),
   async save(data) { deviceStore.write(data); },
-  write(data) { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage is off: play on */ } },
+  write(data, key = KEY) { try { localStorage.setItem(key, JSON.stringify(data)); } catch { /* storage is off: play on */ } },
 };
 /** The player's claude.ai account, only when the game runs as a page there. */
 export const claudeStore = {

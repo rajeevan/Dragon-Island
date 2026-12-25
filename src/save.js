@@ -2,7 +2,7 @@
 import { COPIES, deviceStore } from './stores.js';
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-const blank = () => ({ version: 1, id: newId(), updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {}, history: {}, spent: 0, owned: [], wears: {} });
+const blank = () => ({ version: 1, id: newId(), updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {}, history: {}, spent: 0, owned: [], wears: {}, earned: null, reviewPays: true });
 
 export class Save {
   constructor(device = deviceStore, copies = COPIES) {
@@ -11,7 +11,11 @@ export class Save {
   }
   write() { this.data.updated = Date.now(); this.device.write(this.data); this.#later(); }
   /** Starts over as the same player. */
-  erase() { const { id, lang, muted } = this.data; this.data = { ...blank(), id, lang, muted }; this.write(); }
+  erase() { const { id, lang, muted, reviewPays } = this.data; this.data = { ...blank(), id, lang, muted, reviewPays }; this.write(); }
+  /** Loads another player, or the same one from another device. The player who was here is set aside, so it can be undone. */
+  replace(player) { this.device.writeBefore(this.data); this.data = { ...blank(), ...player, id: player.id ?? newId() }; this.write(); }
+  /** The player to go back to, if there is one. */
+  get before() { const b = this.device.readBefore?.(); return b?.version === 1 ? b : null; }
   /** Looks in the other stores for newer progress and hands it to `found`, which returns false when it is not a good moment. */
   async connect(found) {
     for (const store of this.copies) {

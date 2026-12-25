@@ -24,7 +24,7 @@ export class Sparks {
     this.scene = scene; this.trailing = 0;
     const rng = makeRng(21); this.hearts = [];
     const legs = STOPS_AT.slice(1).map((s, i) => [STOPS_AT[i] + (i === 3 ? 28 : 26), s - 8]);
-    for (const [a, b] of legs) { const way = rng() * 6.3; for (let s = a, i = 0; s <= b; s += 2.6, i++) { if (i % 6 === 5) continue; const p = onPath(s, Math.sin(way + i * 0.42) * 2.6), m = new THREE.Mesh(); m.position.set(p.x, p.y + 1.15, p.z); m.castShadow = true; scene.add(m); this.hearts.push({ m, s, y: p.y + 1.15, taken: false }); } }
+    for (const [leg, [a, b]] of legs.entries()) { const way = rng() * 6.3; for (let s = a, i = 0; s <= b; s += 2.6, i++) { if (i % 6 === 5) continue; const p = onPath(s, Math.sin(way + i * 0.42) * 2.6), m = new THREE.Mesh(); m.position.set(p.x, p.y + 1.15, p.z); m.castShadow = true; scene.add(m); this.hearts.push({ m, s, leg, i, y: p.y + 1.15, taken: false }); } }
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64);
     const pts = new THREE.BufferGeometry(); for (const [name, size] of [['position', 3], ['tint', 4], ['size', 1]]) pts.setAttribute(name, new THREE.BufferAttribute(new Float32Array(MAX * size), size));
@@ -56,8 +56,11 @@ export class Sparks {
   burst(p, n = 16, colors = [[1, 0.45, 0.6], [1, 0.85, 0.3], [0.5, 0.9, 1]], power = 1) {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = (1.5 + Math.random() * 4) * power; if (this.live.length >= MAX) this.live.shift(); const life = 0.6 + Math.random() * 0.5; this.live.push({ x: p.x, y: p.y, z: p.z, vx: Math.sin(a) * v, vy: (2 + Math.random() * 5) * power, vz: Math.cos(a) * v, life, max: life, color: colors[i % colors.length] }); }
   }
-  refill() { for (const h of this.hearts) h.taken = false; }
-  collect(p) { let n = 0; for (const h of this.hearts) if (!h.taken && Math.abs(h.m.position.z - p.z) < 1.5 && Math.abs(h.m.position.x - p.x) < 1.6) { h.taken = true; n++; this.burst(h.m.position, 9, [this.tint]); } return n; }
+  /** `gone(leg, i)` tells which ones were collected before. */
+  refill(gone) { for (const h of this.hearts) h.taken = gone(h.leg, h.i); }
+  /** Are there any left on this part of the path? */
+  left(leg) { return this.hearts.some((h) => h.leg === leg && !h.taken); }
+  collect(p) { const got = []; for (const h of this.hearts) if (!h.taken && Math.abs(h.m.position.z - p.z) < 1.5 && Math.abs(h.m.position.x - p.x) < 1.6) { h.taken = true; got.push(h); this.burst(h.m.position, 9, [this.tint]); } return got; }
   update(dt, t, s, walking) {
     for (const h of this.hearts) { h.m.visible = !h.taken && h.s > s - (walking ? 2.5 : -6) && h.s < s + 70; if (h.m.visible) { h.m.position.y = h.y + Math.sin(t * 2.6 + h.s) * 0.14; h.m.rotation.y = Math.sin(t * 1.8 + h.s * 0.3) * 0.7; } }
     this.packs?.forEach((p) => { p.m.visible = p.s < s + 70; p.m.position.y = p.y + Math.abs(Math.sin(t * 2.4)) * 0.35; p.m.rotation.y = t * 0.9; });

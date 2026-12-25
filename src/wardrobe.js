@@ -16,16 +16,16 @@ export const ITEMS = [
   ...list('look', { girl: 0, boy: 0 }),
   ...list('skin', { skin1: 0, skin2: 0, skin3: 0, skin4: 0, skin5: 0 }),
   ...list('hair', { black: 0, brown: 0, ginger: 0, blond: 0, bluehair: 30, pinkhair: 30, greenhair: 30 }),
-  ...list('top', { tee: 0, stripes: 20, dress: 30, dungarees: 30, dino: { pack: 2 }, space: 150 }),
+  ...list('top', { tee: 0, stripes: 20, dress: 30, dungarees: 30, dino: { pack: 2 }, space: 100 }),
   ...list('dye', { red: 0, blue: 0, green: 10, yellow: 10, purple: 20, pink: 20, white: 30 }),
-  ...list('cap', { cap: 25, flowers: 30, explorer: 45, headphones: { pack: 8 }, wizard: 90, tiara: { pack: 20 } }),
-  ...list('back', { backpack: 35, cape: 60, lantern: { pack: 14 }, butterfly: 120 }),
-  ...list('color', { ember: 40, lagoon: 40, rose: 40, forest: 60, violet: 60, snow: 100, night: 140, gold: 200 }),
+  ...list('cap', { cap: 25, flowers: 30, explorer: 45, headphones: { pack: 8 }, wizard: 70, tiara: { pack: 20 } }),
+  ...list('back', { backpack: 35, cape: 60, lantern: { pack: 14 }, butterfly: 90 }),
+  ...list('color', { ember: 40, lagoon: 40, rose: 40, forest: 60, violet: 60, snow: 80, night: 100, gold: 150 }),
   ...list('hat', { party: 30, daisy: 30, woolly: { gift: 2 }, pirate: 70, propeller: { pack: 4 }, crown: { gift: 3 } }),
   ...list('neck', { bow: 25, scarf: { gift: 1 }, bell: { pack: 10 }, medal: 50 }),
   ...list('face', { shades: 40, starglasses: { pack: 16 } }),
   ...list('charm', { heart: 0, star: 0 }),
-  ...list('trail', { glitter: 40, bubbles: { pack: 22 }, rainbow: 100 }),
+  ...list('trail', { glitter: 40, bubbles: { pack: 22 }, rainbow: 80 }),
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 /** The package after a stop, counted over all islands. */

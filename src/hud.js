@@ -6,6 +6,7 @@ import { COLORS } from './dragon.js';
 import { LANDS } from './lands.js';
 import { DYES, HAIRS, SKINS } from './clothes.js';
 import { closeStudio, thumb } from './thumbs.js';
+import { pack, unpack } from './move.js';
 import { ITEM, ITEMS, SLOTS, buy, outfit, owns, purse, wear } from './wardrobe.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -54,7 +55,8 @@ export class Hud {
       ok: () => this.done?.(true), answer: (b) => this.onAnswer?.(+b.dataset.n, b), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
       resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
-      unlock: () => { game.save.data.openAll = true; game.save.write(); this.report(); }, ask: () => this.report(true), keep: () => this.report(), key: (b) => this.onKey?.(b.dataset.k), erase: () => { this.shut(); game.erase(); },
+      unlock: () => { game.save.data.openAll = true; game.save.write(); this.report(); }, move: () => this.move(), saveFile: () => this.#saveFile(), copyText: () => this.#copyText(), pickFile: () => this.card.querySelector('#file').click(), readText: () => this.#check(this.card.querySelector('#code').value), undo: () => this.#compare(game.save.before, 'undoAsk'), swap: () => { const p = this.incoming; this.shut(); game.replace(p); this.sheet(`<h2>${t('moved')}</h2><p class="loaded">${this.#who(p)}</p><button class="main" data-do="shut">${t('ok')}</button>`); },
+      reviews: () => { const d = game.save.data; d.reviewPays = d.reviewPays === false; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, ask: () => this.report(true), keep: () => this.report(), key: (b) => this.onKey?.(b.dataset.k), erase: () => { this.shut(); game.erase(); },
     };
     const press = (e) => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { game.sound.start(); if (b.dataset.do !== 'answer') game.sound.tap(); acts[b.dataset.do](b); } };
     root.addEventListener('click', press);
@@ -222,9 +224,38 @@ export class Hud {
   report(sure) {
     const g = this.game, d = g.save.data;
     this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t(g.save.ready.length ? 'stayCopy' : 'stay')}</p>
+      <section><h3>${t('tPay')}</h3><p>${t('payHow')}</p><button class="switch" role="switch" data-do="reviews" aria-checked="${d.reviewPays !== false}"><span>${t('payReview')}</span><i></i></button></section>
+      <section><h3>${t('tMove')}</h3><p>${t('moveSub')}</p><button class="stop full" data-do="move">${t('moveGo')}</button></section>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);
     this.card.classList.add('wide'); if (sure) this.card.scrollTop = this.card.scrollHeight;
     this.card.querySelector('#skill')?.addEventListener('change', (e) => { this.card.querySelector('.trend').innerHTML = trendHtml(g.history, e.target.value); });
+  }
+  // ---- Moving to another device
+  move(message = '') {
+    const has = !!this.game.save.data.color;
+    this.sheet(`<h2>${t('tMove')}</h2><p class="said" role="status">${message}</p>
+      ${has ? `<section><h3>${t('move1')}</h3><p>${t('move1Sub')}</p><div class="two"><button class="stop" data-do="saveFile">${t('saveFile')}</button><button class="stop" data-do="copyText">${t('copyText')}</button></div></section>` : ''}
+      <section><h3>${t(has ? 'move2' : 'moveIn')}</h3><p>${t(has ? 'move2Sub' : 'moveInSub')}</p><button class="stop full" data-do="pickFile">${t('pickFile')}</button><input id="file" type="file" accept=".txt,text/plain" hidden><label for="code">${t('orPaste')}</label><textarea id="code" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><button class="stop full" data-do="readText">${t('readText')}</button></section>
+      ${this.game.save.before?.color ? `<button class="quiet" data-do="undo">${t('undo')}</button>` : ''}<button class="main" data-do="shut">${t('close')}</button>`);
+    this.card.classList.add('wide');
+    this.card.querySelector('#file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; let s = ''; try { if (f.size < 5e6) s = await f.text(); } catch { /* shown as unreadable below */ } this.#check(s); });
+  }
+  #tell(text) { const p = this.card.querySelector('.said'); p.textContent = text; this.card.scrollTop = 0; }
+  #saveFile() {
+    const d = this.game.save.data, a = document.createElement('a'), date = new Date(), day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    a.href = URL.createObjectURL(new Blob([pack(d)], { type: 'text/plain' })); a.download = `dragon-island-${day}.txt`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); this.#tell(t('savedFile', { file: a.download }));
+  }
+  async #copyText() {
+    const text = pack(this.game.save.data); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch { /* not allowed here: try the old way */ }
+    const box = this.card.querySelector('#code'); if (!ok) { box.value = text; box.select(); try { ok = document.execCommand('copy'); } catch { /* the text stays selected */ } if (ok) box.value = ''; }
+    this.#tell(t(ok ? 'copied' : 'copySelf'));
+  }
+  #check(input) { const { player, error } = unpack(input); if (error) this.#tell(t(error === 'newer' ? 'moveNewer' : 'moveBad')); else this.#compare(player, 'swapAsk'); }
+  #who(d) { const at = d.updated ? new Date(d.updated).toLocaleString({ en: 'en-GB', nl: 'nl-NL', de: 'de-DE' }[language()], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''; return `<b>${esc([d.player, d.name].filter(Boolean).join(' + ') || t('noName'))}</b><br>${t('whoStops', { n: d.done, all: LESSONS.length })}, ${purse({ spent: 0, ...d })} ${CHARMS[d.wears?.charm] ?? HEART}${at ? `<br><small>${t('lastPlay', { at })}</small>` : ''}`; }
+  /** Shows both players next to each other. Only the button here replaces anything. */
+  #compare(player, ask) {
+    const d = this.game.save.data; this.incoming = player;
+    this.sheet(`<h2>${t(ask)}</h2><div class="both"><div><h3>${t('nowHere')}</h3><p>${d.color ? this.#who(d) : t('nobody')}</p></div><div class="in"><h3>${t('comesIn')}</h3><p>${this.#who(player)}</p></div></div>${d.color ? `<p class="note">${t('swapSub')}</p>` : ''}<button class="main" data-do="swap">${t(d.color ? 'swapYes' : 'swapIn')}</button><button class="quiet" data-do="move">${t('swapNo')}</button>`, false);
   }
   confetti() { const c = ['#f2385a', '#f0602a', '#ffd54a', '#1f93b2', '#63b52f', '#fff4d8']; this.$('.confetti').innerHTML = Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${c[i % 6]};animation-duration:${2.2 + Math.random() * 2}s;animation-delay:${Math.random() * 0.9}s"></i>`).join(''); }
 }

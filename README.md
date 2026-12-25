@@ -3,7 +3,7 @@
 A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses four islands by solving sums: plus and minus up to 20, plus and minus up to 100, and the tables up to 10 × 10. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
 
     npm install && npm run build   # writes dist/index.html, one file that also works offline
-    npm test                       # checks the learning, the report, the saving and the wardrobe
+    npm test                       # checks the learning, the report, the saving, the earning, the wardrobe and moving between devices
 
 ## Put a version online
 
@@ -15,7 +15,7 @@ On that page, names and progress stay in the player's own browser. Nothing is se
 
 ## Hearts, stars and the wardrobe
 
-The player chooses a girl or a boy, who walks beside the dragon and rides it once it can fly, and collects hearts or stars. Those pay for clothes, colours and trails in the wardrobe. Some things cannot be bought: they lie in packages on the path, or are presents for finishing an island. `src/wardrobe.js` lists everything with its price, `src/clothes.js` draws it, `src/kid.js` is the child. To add something, give it a line in the first two and a name in `src/lang.js`. No real money is involved.
+The player chooses a girl or a boy, who walks beside the dragon and rides it once it can fly, and collects hearts or stars. Going forward earns them: every piece of a stop, every stop and every heart on the path pays once, and later islands pay more (`src/earn.js`). Review sums pay a little each day, which parents can switch off in the report. Hearts and stars pay for clothes, colours and trails in the wardrobe. Some things cannot be bought: they lie in packages on the path, or are presents for finishing an island. `src/wardrobe.js` lists everything with its price, `src/clothes.js` draws it, `src/kid.js` is the child. To add something, give it a line in the first two and a name in `src/lang.js`. No real money is involved.
 
 ## For parents
 
@@ -29,6 +29,10 @@ The player chooses a girl or a boy, who walks beside the dragon and rides it onc
 - `src/save.js` saves the player, `src/stores.js` says where.
 - `src/lang.js` holds all texts in English, Dutch and German.
 - `kit.js`, `util.js`, `audio.js` and parts of `island.js` and `sparks.js` come from Tour Bus (GPL-3.0).
+
+## Move progress to another device
+
+In the parents' report, progress can be saved as a file or copied as text, and loaded on another device. `src/move.js` packs and reads it. A damaged or newer text is refused and changes nothing, the player is asked before anything is replaced, and the last loading can be undone.
 
 ## Keep progress on a central server
 
