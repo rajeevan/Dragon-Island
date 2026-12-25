@@ -158,7 +158,7 @@ export class Hud {
   }
   report(sure) {
     const g = this.game, d = g.save.data;
-    this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t('stay')}</p>
+    this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t(g.save.ready.length ? 'stayCopy' : 'stay')}</p>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);
     this.card.classList.add('wide'); if (sure) this.card.scrollTop = this.card.scrollHeight;
     this.card.querySelector('#skill')?.addEventListener('change', (e) => { this.card.querySelector('.trend').innerHTML = trendHtml(g.history, e.target.value); });
