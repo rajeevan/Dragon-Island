@@ -4,6 +4,9 @@ import { LESSONS, PER_ISLAND } from './lessons.js';
 import { reportHtml, trendHtml } from './report.js';
 import { COLORS } from './dragon.js';
 import { LANDS } from './lands.js';
+import { DYES, HAIRS, SKINS } from './clothes.js';
+import { closeStudio, thumb } from './thumbs.js';
+import { ITEM, ITEMS, SLOTS, buy, outfit, owns, purse, wear } from './wardrobe.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const I = {
@@ -11,6 +14,12 @@ const I = {
   back: icon('<path d="M9 6h11v12H9l-6-6zM12.500 9.500l5 5M17.500 9.500l-5 5"/>'), close: icon('<path d="M6 6l12 12M18 6L6 18"/>'), lock: icon('<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>'), check: icon('<path d="M5 13l5 5L19 7"/>'), play: icon('<path d="M8 5l11 7-11 7z" fill="currentColor"/>'),
 };
 const HEART = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M20 35C8 26 3 20 3 12.500 3 6.500 7.500 3 12 3c3.500 0 6.500 2 8 5 1.500-3 4.500-5 8-5 4.500 0 9 3.500 9 9.500C37 20 32 26 20 35Z" fill="#f2385a" stroke="#8c1230" stroke-width="3" stroke-linejoin="round"/><path d="M9 12.500c0-2.500 1.500-4 3.500-4.300" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/></svg>';
+const STAR = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M20 3l5 10.500 11.500 1.500-8.500 8 2.200 11.500L20 29 9.800 34.500 12 23 3.500 15 15 13.500Z" fill="#ffd23a" stroke="#9a5a08" stroke-width="3" stroke-linejoin="round"/><path d="M13.500 17.500l4-.6 1.500-3.300" stroke="#fff" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+const CHARMS = { heart: HEART, star: STAR };
+const SHIRT = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M14 4L4 9.500 7 18l5-1.500V34h16V16.500L33 18l3-8.500L26 4c-1.500 4-10.500 4-12 0Z" fill="#1f93b2" stroke="#11607a" stroke-width="3" stroke-linejoin="round"/></svg>';
+const PACK = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 17h30v19H5z" fill="#1f93b2"/><path d="M3 11h34v7H3z" fill="#2fb4d0"/><path d="M17 11h6v25h-6z" fill="#ffd54a"/><path d="M20 11C10 11 10 2 15 3c3 .6 5 8 5 8s2-7.400 5-8c5-1 5 8-5 8Z" fill="none" stroke="#f2a52c" stroke-width="3"/></svg>';
+const dots = (c) => `<svg viewBox="0 0 60 60" aria-hidden="true">${[[12, 44, 5], [22, 26, 7], [36, 40, 6], [46, 18, 8], [50, 46, 4]].map(([x, y, q], i) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${c[i % c.length]}"/>`).join('')}</svg>`;
+const TRAIL = { glitter: dots(['#ffc93a', '#ffe08a']), bubbles: dots(['#8fd8f0', '#5fc8de']), rainbow: dots(['#f2385a', '#f2a52c', '#63b52f', '#2f9be0', '#9a5fd0']) };
 const big = (text, id, w, h, size, tint) => `<svg class="big" viewBox="0 0 ${w} ${h}" role="img" aria-label="${text}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="#fff"/><stop offset=".9" stop-color="${tint}"/></linearGradient></defs><text x="50%" y="${h * 0.8}" text-anchor="middle" font-size="${size}" fill="url(#${id})">${text}</text></svg>`;
 /** Names are typed by the player, so they are made safe before they join any HTML. */
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -23,21 +32,25 @@ export class Hud {
     this.game = game; const root = (this.root = document.getElementById('ui'));
     root.innerHTML = `
       <section class="screen title" data-screen="title"><header><h1></h1><p></p></header>
-        <div class="depart"><button class="place" data-do="map"></button><button class="main" data-do="start"></button>
+        <div class="depart"><div class="pair"><button class="place" data-do="map"></button><button class="place dressing" data-do="wardrobe"></button></div><button class="main" data-do="start"></button>
           <div class="languages" role="group">${Object.keys(LANG).map((l) => `<button data-do="speak" data-lang="${l}" lang="${l}">${LANG[l].language}</button>`).join('')}</div>
           <button class="quiet pale" data-do="parents"></button></div></section>
       <section class="screen play" data-screen="play">
-        <div class="top"><div class="count">${HEART}<div class="num"></div></div><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="8"></div></div>
+        <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="8"></div></div>
         <button class="round pause" data-do="pause">${I.pause}</button>
         <div class="cheer" aria-live="polite"></div><div class="hint"></div>
         <div class="talk"><p></p><button class="main" data-do="ok"></button></div>
         <div class="ask"><p class="why"></p><div class="sum"><b aria-live="polite"></b><button class="round say" data-do="say">${I.sound}</button></div><p class="words" aria-live="polite"></p><div class="answers"></div><button class="help" data-do="help"></button></div>
       </section>
+      <section class="screen dress" data-screen="dress">
+        <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div></div><button class="round pause" data-do="leave">${I.close}</button>
+        <div class="closet"><div class="tabs" role="group"></div><div class="slots" role="group"></div><div class="items"></div><p class="tell" aria-live="polite"></p><button class="main" data-do="closet"></button></div>
+      </section>
       <section class="screen sheet" data-screen="sheet"><div class="card"></div></section>
       <div class="confetti" aria-hidden="true"></div>`;
     this.$ = (q) => root.querySelector(q); this.card = this.$('.card'); this.over = this.$('.sheet');
     const acts = {
-      start: () => game.start(), map: () => this.map(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
+      start: () => game.start(), map: () => this.map(), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
       ok: () => this.done?.(true), answer: (b) => this.onAnswer?.(+b.dataset.n, b), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
       resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
@@ -46,6 +59,7 @@ export class Hud {
     const press = (e) => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { game.sound.start(); if (b.dataset.do !== 'answer') game.sound.tap(); acts[b.dataset.do](b); } };
     root.addEventListener('click', press);
     addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && game.mode === 'dress') { this.leave(); return; }
       if (e.key === 'Escape') this.over.classList.contains('on') ? (this.closable && (this.shut(), game.resume())) : game.pause();
       if (this.onKey && !this.over.classList.contains('on')) { const k = { Backspace: 'back', Enter: 'ok' }[e.key] ?? (/^\d$/.test(e.key) ? e.key : null); if (k) { e.preventDefault(); this.onKey(k); } return; }
       if (this.onAnswer && /^[1-4]$/.test(e.key) && !this.over.classList.contains('on')) this.$(`.answers button:nth-child(${e.key})`)?.click();
@@ -56,7 +70,7 @@ export class Hud {
   relabel() {
     
     this.root.querySelectorAll('.languages button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === language()));
-    this.$('[data-do=parents]').textContent = t('parents'); this.$('.pause').setAttribute('aria-label', t('pause')); this.$('.say').setAttribute('aria-label', t('say')); document.title = t('title');
+    this.$('[data-do=parents]').textContent = t('parents'); this.$('.play .pause').setAttribute('aria-label', t('pause')); this.$('.dress .pause').setAttribute('aria-label', t('close')); this.$('.say').setAttribute('aria-label', t('say')); document.title = t('title');
   }
   /** Covers the view while a new island is built. */
   cover(text) { if (text) document.getElementById('loading').textContent = text; document.body.classList.toggle('ready', !text); }
@@ -68,10 +82,13 @@ export class Hud {
       const who = this.game.save.data.player; this.$('.title header p').textContent = who ? t('hello', { player: who }) : t('sub');
       const g = this.game, d = g.save.data, all = d.done >= LESSONS.length, due = g.learner.due().length >= 3 && d.name;
       this.$('[data-do=start]').innerHTML = !d.color ? t('start') : `${due ? t('feed', { name: esc(d.name) }) : all ? t('again') : t('go')}<small>${due ? t('snackSub') : all ? t('stops', {}, LESSONS.length - 1) : t('next', { stop: t('stops', {}, d.done) })}</small>`;
-      this.$('.place').innerHTML = `<i>${egg(COLORS[d.color] ?? COLORS.ember)}</i><span>${d.name ? esc(d.name) : t('map')}<small>${d.name ? t('map') : `${d.done} / ${LESSONS.length}`}</small></span><b>${HEART}${d.hearts}</b>`; this.$('.place').hidden = !d.color;
+      this.$('.place').innerHTML = `<i>${egg(COLORS[d.color] ?? COLORS.ember)}</i><span>${d.name ? esc(d.name) : t('map')}<small>${d.name ? t('map') : `${d.done} / ${LESSONS.length}`}</small></span>`; this.$('.pair').hidden = !d.color;
+      const w = this.$('.dressing'); w.hidden = !d.name || !d.wears.look; w.setAttribute('aria-label', `${t('wardrobe')}, ${purse(d)}`); w.innerHTML = `<i>${SHIRT}</i><span><small>${t('wardrobe')}</small><b>${CHARMS[g.outfit.charm]}${purse(d)}</b></span>`;
     }
   }
-  hearts(n, bump) { this.$('.num').innerHTML = big(String(n), 'gn', 44 + 46 * String(n).length, 92, 86, '#8fe04a'); if (bump) this.$('.count').animate?.([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); }
+  /** Hearts or stars, everywhere they are counted. */
+  charm(kind) { this.root.querySelectorAll('.charm').forEach((e) => { e.innerHTML = CHARMS[kind]; }); }
+  hearts(n, bump) { this.root.querySelectorAll('.num').forEach((e, i) => { e.innerHTML = big(String(n), `gn${i}`, 44 + 46 * String(n).length, 92, 86, '#8fe04a'); }); if (bump) this.$('.count').animate?.([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); }
   progress(n, of = 8) { const e = this.$('.track'); e.hidden = n === null; e.innerHTML = Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); e.setAttribute('aria-valuenow', n ?? 0); e.setAttribute('aria-valuemax', of); }
   hint(text) { const h = this.$('.hint'); if (text) h.textContent = text; h.classList.toggle('on', !!text); }
   cheer(text) { const c = this.$('.cheer'); c.classList.remove('on'); if (!text) return; c.textContent = text; void c.offsetWidth; c.classList.add('on'); }
@@ -115,12 +132,58 @@ export class Hud {
   }
 
   /** The free height on the start screen: from, to, in pixels. */
-  gap() { const a = this.$('.title header').getBoundingClientRect().bottom + 4, b = this.$('.depart').getBoundingClientRect().top - 6; return [a, Math.max(a + 80, b)]; }
+  gap() {
+    if (this.game.mode === 'dress') { const a = this.$('.dress .top').getBoundingClientRect().bottom, r = this.$('.closet').getBoundingClientRect(), side = innerWidth > innerHeight; return side ? [20, innerHeight - 20, innerWidth - r.left] : [a, r.top - 6]; }
+    const a = this.$('.title header').getBoundingClientRect().bottom + 4, b = this.$('.depart').getBoundingClientRect().top - 6; return [a, Math.max(a + 80, b)];
+  }
 
   sheet(html, closable = true) { this.card.classList.remove('wide'); this.card.innerHTML = html; this.closable = closable; this.over.classList.add('on'); this.card.scrollTop = 0; }
   shut() { this.over.classList.remove('on'); this.picked = null; }
   choose(html) { this.sheet(html, false); return new Promise((r) => { this.picked = (v) => { this.shut(); r(v); }; }); }
   eggs() { return this.choose(`<h2>${t('choose')}</h2><p>${t('chooseSub')}</p><div class="eggs">${Object.entries(COLORS).map(([k, c], i) => `<button data-do="pick" data-v="${k}" aria-label="${t('egg')} ${i + 1}">${egg(c)}</button>`).join('')}</div>`); }
+  kids() { const o = outfit(this.game.save.data), p = this.choose(`<h2>${t('kids')}</h2><p>${t('kidsSub')}</p><div class="eggs two-up">${['girl', 'boy'].map((k) => `<button data-do="pick" data-v="${k}"><img alt="" src="${thumb(ITEM[k], o)}">${t('items', {}, k)}</button>`).join('')}</div>`); closeStudio(); return p; }
+  charms() { return this.choose(`<h2>${t('charms')}</h2><div class="eggs two-up">${['heart', 'star'].map((k) => `<button data-do="pick" data-v="${k}">${CHARMS[k]}${t('items', {}, k)}</button>`).join('')}</div>`); }
+  /** A package was found on the path. Resolves to true to wear it now. */
+  async found(id) { const p = this.choose(`<div class="prize">${this.#picture(ITEM[id])}</div><h2>${t('found')}</h2><p>${t('items', {}, id)}</p><button class="main" data-do="pick" data-v="yes">${t(ITEM[id].slot === 'trail' ? 'useNow' : 'wearNow')}</button><button class="quiet" data-do="pick" data-v="no">${t('later')}</button>`); closeStudio(); return (await p) === 'yes'; }
+
+  // ---- The wardrobe. A tap shows how something looks; paying for it takes a second button.
+  wardrobe() { this.show('dress'); this.hearts(purse(this.game.save.data)); this.#tab('kid'); }
+  #tab(who) {
+    const d = this.game.save.data; this.who = this.game.look = who;
+    this.$('.tabs').innerHTML = [['kid', d.player || t('me')], ['dragon', d.name], ['more', t('more')]].map(([k, text]) => `<button data-do="tab" data-v="${k}" aria-pressed="${k === who}">${esc(text)}</button>`).join('');
+    this.#slot(Object.keys(SLOTS).find((s) => SLOTS[s].who === who));
+  }
+  #slot(slot) {
+    this.slot = slot; this.trial = null; this.game.clothe();
+    this.$('.slots').innerHTML = Object.keys(SLOTS).filter((s) => SLOTS[s].who === this.who).map((s) => `<button data-do="slot" data-v="${s}" aria-pressed="${s === slot}">${t('slots', {}, s)}</button>`).join('');
+    this.#fill(); this.$('.items').scrollLeft = 0; this.$('.items [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  #picture(item) {
+    const { slot, id } = item, blob = ([a, b]) => `<i class="blob" style="background:linear-gradient(${a} 35%, ${b})"></i>`;
+    if (slot === 'color') return egg(COLORS[id]); if (slot === 'charm') return CHARMS[id]; if (slot === 'trail') return TRAIL[id];
+    const flat = { skin: SKINS, hair: HAIRS, dye: DYES }[slot]; return flat ? blob(flat[id]) : `<img alt="" src="${thumb(item, outfit(this.game.save.data))}">`;
+  }
+  #fill() {
+    const d = this.game.save.data, on = this.trial ?? outfit(d)[this.slot], money = CHARMS[outfit(d).charm], none = SLOTS[this.slot].none;
+    const tag = (i) => (owns(d, i.id) ? '' : i.price ? `<b>${money}${i.price}</b>` : `<b>${i.pack === undefined ? I.lock : PACK}</b>`);
+    const card = (id, picture, more = '', has = true) => `<button data-do="item" data-v="${id}" aria-pressed="${(on ?? '') === id}" class="${has ? '' : 'new'}">${picture}<span>${id ? t('items', {}, id) : t('none')}</span>${more}</button>`;
+    const box = this.$('.items'), at = box.scrollLeft; box.innerHTML = (none ? card('', `<i class="blob empty">${I.close}</i>`) : '') + ITEMS.filter((i) => i.slot === this.slot).map((i) => card(i.id, this.#picture(i), tag(i), owns(d, i.id))).join(''); box.scrollLeft = at; closeStudio();
+    const i = this.trial && ITEM[this.trial], main = this.$('[data-do=closet]'), tell = this.$('.tell'), short = i?.price ? i.price - purse(d) : 0, land = i && t('lands', {}, i.gift ?? Math.floor((i.pack ?? 0) / PER_ISLAND));
+    main.disabled = !!i && (!i.price || short > 0); main.innerHTML = i?.price ? `${t('get')} ${money}${i.price}` : t('done2'); main.hidden = !!i && !i.price;
+    tell.innerHTML = !i ? '' : i.gift ? t('inGift', { land }) : !i.price ? t('inPack', { land }) : short > 0 ? `${t('short', { n: short })} ${money}` : t('tryOn');
+    this.$('.closet').classList.toggle('trying', !!i);
+  }
+  #item(id) {
+    const g = this.game, d = g.save.data;
+    if (!id || owns(d, id)) { this.trial = null; wear(d, this.slot, id || null); g.save.write(); g.clothe(); } else { this.trial = id; g.clothe({ [this.slot]: id }); }
+    (this.who === 'kid' ? g.kid : g.dragon).jump(); this.#fill();
+  }
+  #closet() {
+    const g = this.game, d = g.save.data; if (!this.trial) { this.leave(); return; }
+    if (!buy(d, this.trial)) return; wear(d, this.slot, this.trial); this.trial = null; g.save.write(); g.clothe(); g.sound.fanfare(); this.confetti(); g.dragon.jump(); g.kid.jump(); this.hearts(purse(d), true); this.#fill();
+  }
+  leave() { this.trial = null; this.game.home(); }
+
   /** Asks for a name; resolves to what was typed, which may be empty. */
   player() { const p = this.choose(`<h2>${t('who')}</h2><p>${t('whoSub')}</p><form>${field('who', t('yourName'), '')}<button class="main">${t('ok')}</button></form>`); this.#form(() => this.picked?.(this.#typed('who'))); return p; }
   async name() {
@@ -142,7 +205,7 @@ export class Hud {
   finish(land) {
     const { name, player } = this.game.save.data, last = land === LANDS.length - 1, fill = { name: esc(name), player: esc(player ?? '') };
     const head = land ? t('got', { ...fill, gift: t('gift', {}, land) }) : player ? t('donePlayer', fill) : t('done', fill);
-    return this.choose(`${HEART}<h2>${head}</h2>${last ? `<h3>${t('endAll')}</h3>` : ''}<p>${t(last ? 'endSub' : 'nextSub', fill)}</p>${last ? '' : `<button class="main" data-do="pick" data-v="next">${t('flyTo', { land: t('lands', {}, land + 1) })}</button>`}<button class="${last ? 'main' : 'quiet'}" data-do="pick" data-v="home">${t('home')}</button>`);
+    return this.choose(`${CHARMS[this.game.outfit.charm]}<h2>${head}</h2>${last ? `<h3>${t('endAll')}</h3>` : ''}<p>${t(last ? 'endSub' : 'nextSub', fill)}</p>${last ? '' : `<button class="main" data-do="pick" data-v="next">${t('flyTo', { land: t('lands', {}, land + 1) })}</button>`}<button class="${last ? 'main' : 'quiet'}" data-do="pick" data-v="home">${t('home')}</button>`);
   }
   paused() { const m = this.game.save.data.muted; this.sheet(`<h2>${t('break')}</h2><button class="main" data-do="resume">${t('on')}</button><button class="quiet" data-do="mute">${m ? I.muted : I.sound}${t(m ? 'soundOff' : 'soundOn')}</button><button class="quiet" data-do="home">${t('home')}</button>`); }
   map() {

@@ -3,7 +3,7 @@
 A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses four islands by solving sums: plus and minus up to 20, plus and minus up to 100, and the tables up to 10 × 10. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
 
     npm install && npm run build   # writes dist/index.html, one file that also works offline
-    npm test                       # checks the learning, the report and the saving
+    npm test                       # checks the learning, the report, the saving and the wardrobe
 
 ## Put a version online
 
@@ -12,6 +12,10 @@ Create a release on GitHub with a new version as its tag, such as `v1.0`, or pus
 This needs one setting, once: Settings, Pages, Source: **GitHub Actions**.
 
 On that page, names and progress stay in the player's own browser. Nothing is sent anywhere.
+
+## Hearts, stars and the wardrobe
+
+The player chooses a girl or a boy, who walks beside the dragon and rides it once it can fly, and collects hearts or stars. Those pay for clothes, colours and trails in the wardrobe. Some things cannot be bought: they lie in packages on the path, or are presents for finishing an island. `src/wardrobe.js` lists everything with its price, `src/clothes.js` draws it, `src/kid.js` is the child. To add something, give it a line in the first two and a name in `src/lang.js`. No real money is involved.
 
 ## For parents
 

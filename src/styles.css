@@ -39,7 +39,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .languages [aria-pressed=true] { background: var(--teal); color: #fff; box-shadow: 0 4px 0 var(--teal-deep); }
 
 .top { position: absolute; top: var(--t); left: 14px; display: flex; flex-direction: column; gap: 6px; }
-.count { display: flex; align-items: center; gap: 6px; transform-origin: 0 50%; } .count > svg { width: 42px; filter: drop-shadow(0 3px 0 rgba(90, 10, 30, .4)); } .count .big { height: 46px; width: auto; }
+.count { display: flex; align-items: center; gap: 6px; transform-origin: 0 50%; } .charm svg { display: block; width: 42px; filter: drop-shadow(0 3px 0 rgba(90, 10, 30, .4)); } .count .big { height: 46px; width: auto; }
 .track { display: flex; gap: 5px; filter: drop-shadow(0 2px 0 rgba(90, 52, 24, .45)); }
 .track i { width: 20px; height: 13px; border-radius: 7px; background: rgba(255, 255, 255, .65); border: 2.5px solid #fff; transition: background .3s; } .track .on { background: var(--orange); }
 .round { width: 50px; height: 50px; flex: none; border-radius: 50%; background: var(--cream); display: grid; place-items: center; box-shadow: 0 4px 0 #cda766; } .round svg { width: 26px; }
@@ -82,6 +82,19 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 /* Typing an answer */
 .answers.keys { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px 7px; } .answers.keys button { min-height: 54px; font-size: 28px; border-radius: 14px; } .keys svg { width: 28px; display: block; margin: auto; } .keys [data-k=back] { background: #e9d3a0; color: var(--ink); box-shadow: 0 5px 0 #cda766; } .keys .go { background: var(--green); box-shadow: 0 5px 0 var(--green-deep); }
 
+/* The child, the wardrobe and what can be earned */
+.pair { display: flex; gap: 10px; margin-bottom: 14px; } .pair .place { margin: 0; min-width: 0; } .pair .place span { min-width: 0; } .dressing { flex: 0 0 auto; width: auto; padding: 8px 14px 8px 10px; gap: 9px; } .dressing i svg { height: 40px; } .dressing b { font-size: 22px; margin-top: 2px; } .place.dressing b svg { width: 22px; }
+.two-up { grid-template-columns: 1fr 1fr; } .two-up button { font-size: 23px; } .two-up img, .two-up svg { display: block; width: 100%; height: 130px; object-fit: contain; margin-bottom: 6px; } .two-up svg { padding: 18px; }
+.prize { display: grid; place-items: center; width: 150px; height: 150px; margin: 0 auto 12px; border-radius: 50%; background: #f7e3b4; } .prize img, .prize svg { width: 116px; height: 116px; object-fit: contain; }
+.closet { position: absolute; left: 0; right: 0; bottom: var(--b); width: min(100% - 20px, 600px); margin: auto; padding: 12px 14px 18px; background: var(--cream); border-radius: 26px; box-shadow: 0 6px 0 #cda766; }
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } .tabs button { min-height: 46px; padding: 4px 6px; border-radius: 14px; background: #f7e3b4; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tabs [aria-pressed=true] { background: var(--teal); color: #fff; }
+.slots, .items { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 8px 14px 0; pointer-events: auto; touch-action: pan-x; } .slots::-webkit-scrollbar, .items::-webkit-scrollbar { display: none; }
+.slots { gap: 2px; } .slots button { flex: 1 0 auto; min-height: 44px; padding: 4px 9px; background: none; font: 800 16px "Nunito", sans-serif; color: #7a4d26; border-bottom: 4px solid transparent; } .slots [aria-pressed=true] { color: var(--teal-deep); border-color: var(--teal); }
+.items { gap: 9px; padding: 9px 14px 6px; } .items button { position: relative; flex: 0 0 96px; min-height: 122px; padding: 8px 5px 7px; border-radius: 18px; background: #f7e3b4; border: 4px solid transparent; font: 800 14.5px/1.1 "Nunito", sans-serif; } .items [aria-pressed=true] { border-color: var(--teal); background: #fffaf0; }
+.items img, .items button > svg, .blob { display: block; width: 68px; height: 68px; margin: 0 auto 5px; object-fit: contain; } .blob { width: 54px; height: 54px; margin: 7px auto 12px; border-radius: 50%; border: 3px solid rgba(90, 52, 24, .25); } .blob.empty { display: grid; place-items: center; background: none; color: #b08a55; } .blob.empty svg { width: 28px; }
+.items b { position: absolute; top: -3px; right: -3px; display: flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 12px; background: var(--ink); color: #fff; font: 400 16px "Lilita One", sans-serif; } .items b svg { width: 17px; }
+.tell { min-height: 24px; margin-top: 3px; text-align: center; font-size: 17px; color: #7a4d26; } .tell svg { width: 19px; vertical-align: -3px; } .closet .main { margin-top: 6px; } .closet .main svg { width: 28px; vertical-align: -5px; margin-left: 6px; } .closet .main:disabled { background: #e9d3a0; color: #7a5a30; box-shadow: none; } .trying .main:enabled { background: var(--green); box-shadow: 0 6px 0 var(--green-deep); }
+
 /* Islands on the map */
 .land { margin-top: 12px; text-align: left; } .land summary, .land.shut { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 50px; padding: 8px 14px; border-radius: 16px; background: var(--teal); color: #fff; font: 400 20px "Lilita One", sans-serif; cursor: pointer; list-style: none; }
 .land summary::-webkit-details-marker { display: none; } .land small { font: 800 14px "Nunito", sans-serif; text-align: right; } .land.shut { background: #ecd9a8; color: #7a5a30; cursor: default; } .land .stops { margin-top: 8px; }
@@ -103,7 +116,11 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
   .ask, .talk { left: auto; right: 14px; top: 0; bottom: 0; margin: auto 0; width: 41vw; height: max-content; max-height: calc(100% - 16px); overflow: auto; padding: 12px 14px 16px; } .pause { right: calc(41vw + 28px); }
   .sum { font-size: 38px; gap: 10px; } .answers { grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; } .answers button { min-height: 52px; font-size: 30px; } .answers.keys { grid-template-columns: repeat(4, 1fr); gap: 7px; } .answers.keys button { min-height: 44px; } .keys [data-k=back] { order: 1; } .keys .go { order: 2; } .talk p { font-size: 18px; }
   .title { padding-top: 6px; } .title .big { width: 300px; } .title header p { font-size: 18px; margin: 0; } .depart { width: 100%; max-width: 640px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } .depart .languages { margin-top: 10px; } .place { margin: 0; } .place[hidden] + .main { grid-column: 1 / -1; }
+  .pair { margin: 0; } .place[hidden] + .main { grid-column: auto; } .pair[hidden] + .main { grid-column: 1 / -1; }
   .cheer { right: 41vw; top: 40%; }
 }
+/* The wardrobe stands beside the picture whenever there is more width than height. */
+@media (orientation: landscape) { .dress .pause { right: calc(min(46vw, 460px) + 28px); } .closet { left: auto; right: 14px; top: 0; bottom: 0; margin: auto 0; width: 46vw; max-width: 460px; height: max-content; max-height: calc(100% - 16px); overflow-y: auto; } }
+@media (orientation: landscape) and (max-height: 560px) { .closet { padding: 8px 12px 12px; } .tabs button { min-height: 38px; } .slots { padding-top: 3px; } .slots button { min-height: 38px; } .items { padding: 6px 14px 4px; } .items button { min-height: 106px; } .items img, .items button > svg { height: 56px; } .blob { width: 46px; height: 46px; margin: 4px auto 8px; } .closet .main { padding: 7px 16px 9px; font-size: 22px; } }
 @media (max-height: 700px) and (orientation: portrait) { .sum { font-size: 42px; } .answers button { min-height: 58px; } .answers { margin: 6px 0 12px; } .talk, .ask { padding: 12px 16px 16px; } }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } .cheer.on, .sum .got, .answers button { animation-duration: .01s; } .cheer.on { animation: none; opacity: 1; } }

@@ -145,7 +145,7 @@ class Nests extends Stop {
 class Stack extends Stop {
   speed = 0.8;
   constructor(i, [A, AL, B, BL, roof, roofLow]) {
-    super(i); this.x = 2.4; this.z = -11;
+    super(i); this.x = 6; this.z = -11; this.aim = 3.4; // beside the path, so nobody walks through it
     const step = 1.02, block = (n) => { const k = new Kit(), r = 2.1 - n * 0.12, [c, l] = n % 2 ? [B, BL] : [A, AL]; if (n < 7) { k.cyl(r - 0.05, r, step, c, { low: l, seg: 14 }); if (n % 3 === 1) for (const q of [-0.5, 0.55]) k.round(0.55, 0.62, 0.2, 0.08, '#5b3a4a', { p: [Math.sin(q) * r * 0.97, step / 2, Math.cos(q) * r * 0.97], r: [0, q, 0], low: '#3a2430' }); }
       else { k.add(new THREE.ConeGeometry(2, 2.4, 14), roof, { p: [0, 1.2, 0], low: roofLow }).ball(0.32, '#ffd15a', { p: [0, 2.5, 0], seg: 12, rows: 8 }); } return k.geometry(); };
     const f = new Kit(); f.cyl(2.5, 2.8, 0.35, AL, { p: [0, -0.1, 0], seg: 16 }); this.add(f.mesh(paint), this.x, 0, this.z);

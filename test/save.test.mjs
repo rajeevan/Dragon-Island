@@ -10,5 +10,5 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await save.connect((x) => { save.data = x; return true; }); assert.equal(d.data.hearts, 50);
   const late = server({ ...far, updated: 1 }), s2 = new Save(device({ version: 1, id: 'a', updated: 5, hearts: 7 }), [server(null, false), { open: async () => { throw new Error('test: server is down'); } }, late]);
   const warn = console.warn; console.warn = () => {}; await s2.connect(() => assert.fail()); console.warn = warn; await wait(2700); assert.equal(late.data.hearts, 7); }
-{ const s = new Save(device({ version: 1, updated: 5, hearts: 7, done: 6 }), []); assert.ok(s.data.id && s.data.history, 'saves from version 1.0 still load'); assert.equal(s.data.done, 6); }
+{ const s = new Save(device({ version: 1, updated: 5, hearts: 7, done: 6 }), []); assert.ok(s.data.id && s.data.history, 'saves from version 1.0 still load'); assert.equal(s.data.done, 6); assert.deepEqual([s.data.spent, s.data.owned, s.data.wears], [0, [], {}]); }
 console.log('saving: all checks passed');

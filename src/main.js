@@ -3,6 +3,7 @@ import './styles.css';
 import { Board } from './board.js';
 import { Dragon } from './dragon.js';
 import { Hud } from './hud.js';
+import { Kid, spot } from './kid.js';
 import { Island, RIVER, STOPS_AT, onPath } from './island.js';
 import { deviceLanguage, setLanguage, t } from './lang.js';
 import { History } from './history.js';
@@ -14,6 +15,7 @@ import { Sound } from './audio.js';
 import { Sparks } from './sparks.js';
 import { PIECES, makeStops } from './stops.js';
 import { clamp, damp, lerp, smooth } from './util.js';
+import { ITEM, ITEMS, find, outfit, owns, packAfter, purse, wear } from './wardrobe.js';
 
 const SIZE = [0.8, 0.8, 0.95, 1, 1.05, 1.1, 1.15]; // by stops finished on the first island
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -24,7 +26,7 @@ class Game {
     this.renderer.shadowMap.enabled = true; this.ratio = Math.min(window.devicePixelRatio || 1, 2);
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.3, 1900);
     this.save = save; this.#read(); this.sound = new Sound(save.data.muted); this.sound.setTheme('island');
-    this.dragon = new Dragon(); this.board = new Board(); this.#build(this.#landOf(save.data.done));
+    this.dragon = new Dragon(); this.kid = new Kid(); this.kidAt = V(2.3, 0, 1.5); this.kidSide = 1; this.glide = 0; this.shift = 0; this.board = new Board(); this.#build(this.#landOf(save.data.done));
     this.time = 0; this.timers = []; this.keys = new Set(); this.run = 0; this.eye = V(0, 5, 10); this.aim = V(0, 0, 0); this.off = [0, 0];
     this.hud = new Hud(this); this.#input(); addEventListener('resize', () => this.resize()); this.resize(); this.home();
     save.connect((far) => { if (this.mode !== 'title' || this.hud.over.classList.contains('on')) return false; save.data = far; this.#read(); setLanguage(far.lang ?? deviceLanguage()); this.hud.relabel(); this.sound.setMuted(far.muted); this.home(); return true; });
@@ -34,9 +36,9 @@ class Game {
   /** Builds one island and puts the dragon on it. */
   #build(land) {
     if (this.land === land) return;
-    if (this.island) { this.scene.remove(this.dragon.group, this.board.group); this.island.dispose(); }
+    if (this.island) { this.scene.remove(this.dragon.group, this.kid.group, this.board.group); this.island.dispose(); }
     this.land = land; this.island = new Island(land); this.scene = this.island.scene; this.stops = makeStops(land); this.sparks = new Sparks(this.scene);
-    this.scene.add(this.dragon.group, this.board.group, ...this.stops.map((s) => s.group)); if (this.hud) this.resize();
+    this.scene.add(this.dragon.group, this.kid.group, this.board.group, ...this.stops.map((s) => s.group)); this.clothe(); if (this.hud) this.resize();
   }
   /** The same, behind a cover, because building holds up the page for a moment. */
   async #travel(go, land) {
@@ -53,24 +55,36 @@ class Game {
   // ---- Buttons
   home() {
     this.#stopStory(); this.hud.cover(null); this.mode = 'title'; const d = this.save.data; this.#build(this.#landOf(d.done)); const from = this.land * PER_ISLAND, n = Math.min(d.done - from, 5);
-    this.dragon.paint(d.color ?? 'ember'); this.#dress(d.done); this.#place(STOPS_AT[n]);
+    this.#dress(d.done); this.#place(STOPS_AT[n]);
     if (!d.name) this.dragon.setEgg(true, 0); else this.dragon.setEgg(false);
     this.stops.forEach((s, i) => s.reset(from + i < d.done)); this.board.hide(); this.paused = false; this.cut = true; this.hud.show('title');
   }
-  async start() {
+  async start(at) {
     const d = this.save.data;
     // Older saves have no player name yet, so everyone is asked once. An empty answer is fine.
     if (d.player === null) { const my = this.run, who = await this.hud.player(); if (my !== this.run) return; d.player = who; this.save.write(); }
-    if (!d.color) { const my = this.run, c = await this.hud.eggs(); if (my !== this.run) return; d.color = c; this.save.write(); this.dragon.paint(c); this.dragon.setEgg(true, 0); }
+    if (!d.color) { const my = this.run, c = await this.hud.eggs(); if (my !== this.run) return; d.color = c; this.save.write(); this.clothe(); this.dragon.setEgg(true, 0); }
+    if (!d.wears.look) { const my = this.run, k = await this.hud.kids(); if (my !== this.run) return; d.wears.look = k; this.save.write(); this.clothe(); }
+    if (!d.wears.charm) { const my = this.run, c = await this.hud.charms(); if (my !== this.run) return; d.wears.charm = c; this.save.write(); this.clothe(); }
+    if (at !== undefined) return this.playFrom(at);
     if (d.name && this.learner.due().length >= 3) return this.#story(async (go) => { await this.#snack(go); if (d.done < LESSONS.length) await this.#journey(go, d.done); else this.home(); });
     this.playFrom(Math.min(d.done, LESSONS.length - 1));
   }
-  playFrom(i) { const d = this.save.data; if (!d.color || d.player === null) return this.start(); this.#story((go) => this.#journey(go, i)); }
+  playFrom(i) { const d = this.save.data; if (!d.color || d.player === null || !d.wears.look || !d.wears.charm) return this.start(i); this.#story((go) => this.#journey(go, i)); }
   speak(l) { this.save.data.lang = l; this.save.write(); setLanguage(l); this.hud.relabel(); this.hud.show('title'); }
-  pause() { if (this.mode === 'title' || this.paused || this.hud.over.classList.contains('on')) return; this.paused = true; this.save.write(); this.hud.paused(); }
+  pause() { if (this.calm || this.paused || this.hud.over.classList.contains('on')) return; this.paused = true; this.save.write(); this.hud.paused(); }
   resume() { this.paused = false; }
   mute() { const d = this.save.data; d.muted = !d.muted; this.save.write(); this.sound.setMuted(d.muted); }
   erase() { this.save.erase(); this.#read(); this.home(); }
+
+  /** Dresses everyone. `trial` is worn on top of it, to see how something looks. */
+  clothe(trial = {}) {
+    const d = this.save.data, o = { ...outfit(d), ...trial }, dragon = this.dragon, egg = dragon.inEgg, n = dragon.cracked; this.outfit = o;
+    if ((o.color ?? 'ember') !== this.painted) { this.painted = o.color ?? 'ember'; dragon.paint(this.painted); dragon.setEgg(egg, n); }
+    dragon.wear(o); dragon.saddled = d.done >= PER_ISLAND && !!d.wears.look; dragon.saddle.visible = dragon.saddled;
+    this.kid.dress(o); this.kid.group.visible = !!d.wears.look; this.sparks.setCharm(o.charm); this.hud?.charm(o.charm);
+  }
+  wardrobe() { this.mode = 'dress'; this.look = null; this.hud.wardrobe(); }
 
   // ---- The story, written as a script. It is dropped when the child goes home.
   #stopStory() { this.run++; this.timers = []; this.leg = null; }
@@ -86,11 +100,20 @@ class Game {
     const d = this.save.data;
     for (let land = this.#landOf(first); ; land++) {
       await this.#travel(go, land); const start = Math.max(0, first - land * PER_ISLAND);
-      this.#dress(Math.max(first, land * PER_ISLAND)); this.#place(STOPS_AT[start]); this.stops.forEach((s, i) => s.reset(i < start)); this.sparks.refill(); this.cut = true;
-      this.dragon.setEgg(first === 0 && land === 0, 0); this.hud.show('play'); this.hud.hearts(d.hearts); this.mode = 'story';
+      this.#dress(Math.max(first, land * PER_ISLAND)); this.#place(STOPS_AT[start]); this.stops.forEach((s, i) => s.reset(i < start)); this.sparks.refill(); this.#hidePacks(land); this.cut = true;
+      this.dragon.setEgg(first === 0 && land === 0, 0); this.hud.show('play'); this.hud.hearts(purse(d)); this.mode = 'story';
       for (let i = start; i < PER_ISLAND; i++) { this.at = i; await this.#stop(go, i); if (i < PER_ISLAND - 1) await this.#walk(go, i); }
       if ((await this.#fly(go)) !== 'next') { this.home(); return; }
     }
+  }
+  /** Packages that were not found yet lie halfway along the path. */
+  #hidePacks(land) {
+    const d = this.save.data;
+    this.sparks.setPacks(STOPS_AT.slice(1).flatMap((to, i) => { const item = packAfter(land * PER_ISLAND + i); return item && !owns(d, item.id) ? [{ s: (STOPS_AT[i] + to) / 2 + 9, id: item.id }] : []; }));
+  }
+  async #found(id) {
+    const d = this.save.data; find(d, id); this.save.write(); this.sound.fanfare(); this.paused = true; const my = this.run, on = await this.hud.found(id); if (my !== this.run) return;
+    if (on) { wear(d, ITEM[id].slot, id); this.save.write(); this.clothe(); this.dragon.jump(); this.kid.jump(); } this.paused = false;
   }
   async #stop(go, i) {
     const stop = this.stops[i], all = this.land * PER_ISLAND + i, { skill, easy } = LESSONS[all], d = this.save.data, name = d.name ?? '';
@@ -121,7 +144,9 @@ class Game {
       this.dragon.hatch(); this.sparks.burst(this.#near(0, 2, 0), 40, undefined, 1.5); await go(this.wait(2.9)); this.dragon.jump();
       if (!d.name) { d.name = await go(this.hud.name()); this.save.write(); this.dragon.jump(); }
     } else this.dragon.jump();
-    d.done = Math.max(d.done, all + 1); this.dragon.wantSize = Math.max(this.dragon.wantSize, SIZE[Math.min(6, all + 1)]); if (i === PER_ISLAND - 1) this.dragon.wear(this.land);
+    const news = all + 1 > d.done; d.done = Math.max(d.done, all + 1); this.dragon.wantSize = Math.max(this.dragon.wantSize, SIZE[Math.min(6, all + 1)]); 
+    // A present is worn straight away. What was worn before is still in the wardrobe.
+    const gift = i === PER_ISLAND - 1 && news && ITEMS.find((x) => x.gift === this.land); if (gift) delete d.wears[gift.slot]; this.clothe();
     this.#earn(5); this.save.write(); this.hud.show('play'); if (!first) this.hud.cheer(t('outro', { name: d.name }, all)); await go(this.wait(2.2)); this.hud.progress(null);
   }
   /** One sum, with as much help as it takes. Resolves to true for a quick, unaided answer. */
@@ -144,22 +169,22 @@ class Game {
           this.hud.words(t(tries > 1 ? 'together' : 'retry')); if (tries > 1) count(); return false;
         }
         counting++; const ms = (this.time - from) * 1000, quick = this.learner.solved(q, { tries, helped, ms }); this.history.answer(q, { tries, helped, ms, given, waited }); this.#earn(1); this.save.write();
-        this.sound.heart(this.learner.streak, quick); this.dragon.jump(); this.sparks.burst(this.dragon.inEgg ? this.#near(0, 2.5, 1) : this.dragon.mouth, 12);
+        this.sound.heart(this.learner.streak, quick); this.dragon.jump(); this.kid.jump(); this.sparks.burst(this.dragon.inEgg ? this.#near(0, 2.5, 1) : this.dragon.mouth, 12);
         this.wait(0.75).then(() => { this.hud.ask(null); this.board.hide(); done(quick); }); return true;
       },
       help: () => { helped = true; if (q.help < 2) showAll(); else count(); },
     })));
   }
-  #earn(n) { this.save.data.hearts += n; this.hud.hearts(this.save.data.hearts, true); }
+  #earn(n) { this.save.data.hearts += n; this.hud.hearts(purse(this.save.data), true); }
   async #walk(go, i) {
-    this.mode = 'walk'; this.hud.show('play'); this.hud.progress(null); this.lat = this.target = 0; this.hud.hint(t('steer'));
+    this.mode = 'walk'; this.hud.show('play'); this.hud.progress(null); this.lat = this.target = 0; this.hud.hint(t('steer', {}, this.outfit.charm));
     await go(new Promise((done) => { this.leg = { to: STOPS_AT[i + 1], done }; })); this.hud.hint(''); this.save.write();
   }
   /** Sums from earlier days. The dragon is hungry for exactly these. */
   async #snack(go) {
     const d = this.save.data, name = d.name, n = Math.min(6, this.learner.due().length), from = this.#landOf(d.done) * PER_ISLAND; await this.#travel(go, this.#landOf(d.done)); this.at = Math.min(d.done - from, 5);
     this.#dress(d.done); this.#place(STOPS_AT[this.at]); this.stops.forEach((s, i) => s.reset(from + i < d.done)); this.cut = true; this.dragon.setEgg(false); this.learner.begin();
-    this.hud.show('play'); this.hud.hearts(d.hearts); this.hud.progress(0, n); this.mode = 'story'; await go(this.wait(0.4)); await go(this.hud.talk(`${t('snack', { name })} ${t('snackSub')}`, t('ready')));
+    this.hud.show('play'); this.hud.hearts(purse(d)); this.hud.progress(0, n); this.mode = 'story'; await go(this.wait(0.4)); await go(this.hud.talk(`${t('snack', { name })} ${t('snackSub')}`, t('ready')));
     for (let i = 0; i < n; i++) { const q = this.learner.nextReminder(); if (!q) break; await this.#sum(go, q); this.mode = 'story'; this.dragon.chomp(); this.hud.cheer(this.#praise()); this.hud.progress(i + 1, n); await go(this.wait(1.1)); }
     this.sound.fanfare(); this.hud.confetti(); this.dragon.jump(); this.#earn(5); this.save.write(); await go(this.wait(2));
   }
@@ -169,18 +194,20 @@ class Game {
   }
 
   // ---- Moving things
-  #dress(done) { const w = done >= 6 ? 1 : 0.4, size = SIZE[Math.min(6, done)]; Object.assign(this.dragon, { size, wantSize: size, wings: w, flying: 0 }); this.dragon.wear(this.#landOf(this.save.data.done) - (this.save.data.done < LESSONS.length ? 1 : 0)); }
-  #place(s) { this.s = s; this.lat = this.target = 0; this.speed = 0; this.turn = 0; this.flight = null; this.face = this.mode === 'title' ? 1 : 0; }
+  #dress(done) { const w = Math.max(done, this.save.data.done) >= PER_ISLAND ? 1 : 0.4, size = SIZE[Math.min(6, done)]; Object.assign(this.dragon, { size, wantSize: size, wings: w, flying: 0 }); this.clothe(); }
+  #place(s) { this.s = s; this.lat = this.target = 0; this.speed = 0; this.turn = 0; this.flight = null; this.face = this.mode === 'title' ? 1 : 0; this.kid.ride = this.glide = 0; this.kidSide = 1; }
   /** A point near the dragon, in the frame of the path. */
   #near(x, y, z) { const p = onPath(this.s), c = Math.cos(p.yaw), s = Math.sin(p.yaw); return V(p.x + x * c + z * s, p.y + y, p.z - x * s + z * c); }
+  /** On the start screen and in the wardrobe, everyone stands still and looks at the player. */
+  get calm() { return this.mode === 'title' || this.mode === 'dress'; }
   get wide() { return innerWidth > innerHeight; }
   #boardSpot() {
     const b = this.board, d = this.dragon, p = onPath(this.s); b.group.rotation.y = p.yaw;
-    b.low = this.wide ? 1 : d.inEgg ? 2.9 : 4.3 * d.size + (d.gear === 2 ? 0.7 : 0); b.group.position.copy(this.#near(0, b.low + b.h / 2, -1.6));
+    b.low = this.wide ? 1 : d.inEgg ? 2.9 : 4.3 * d.size + d.tall; b.group.position.copy(this.#near(0, b.low + b.h / 2, -1.6));
   }
   #input() {
     const el = this.renderer.domElement; let id = null, x = 0;
-    el.addEventListener('pointerdown', (e) => { if (id !== null) return; id = e.pointerId; x = e.clientX; el.setPointerCapture(id); this.sound.start(); if (this.mode === 'title' && !this.dragon.inEgg) { this.dragon.jump(); this.sound.shimmer(); } else if (this.dragon.inEgg) this.dragon.wobble = 1; });
+    el.addEventListener('pointerdown', (e) => { if (id !== null) return; id = e.pointerId; x = e.clientX; el.setPointerCapture(id); this.sound.start(); if (this.calm && !this.dragon.inEgg) { this.dragon.jump(); this.kid.jump(); this.sound.shimmer(); } else if (this.dragon.inEgg) this.dragon.wobble = 1; });
     el.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; if (this.mode === 'walk') this.target += ((e.clientX - x) / Math.min(innerWidth, 560)) * 13; x = e.clientX; });
     for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, (e) => { if (e.pointerId === id) id = null; });
     addEventListener('keydown', (e) => this.keys.add(e.key)); addEventListener('keyup', (e) => this.keys.delete(e.key));
@@ -188,7 +215,7 @@ class Game {
   }
   step(dt) {
     if (this.paused) dt = 0;
-    if (this.mode !== 'title' && dt) { this.unsaved = (this.unsaved ?? 0) + dt; if (this.unsaved > 5) { this.history.played(this.unsaved); this.unsaved = 0; } }
+    if (!this.calm && dt) { this.unsaved = (this.unsaved ?? 0) + dt; if (this.unsaved > 5) { this.history.played(this.unsaved); this.unsaved = 0; } }
     this.time += dt; const T = this.time, d = this.dragon, g = d.group;
     const due = this.timers.filter((x) => x.at <= T); if (due.length) { this.timers = this.timers.filter((x) => x.at > T); due.forEach((x) => x.done()); }
     if (this.mode === 'walk') {
@@ -197,42 +224,63 @@ class Game {
       this.target = clamp(this.target + dir * 7 * dt, -lim, lim); if (left < 9) this.target = damp(this.target, 0, 3, dt);
       this.speed = damp(this.speed, clamp(left * 1.6, 0, 8.5), 3, dt); this.s += this.speed * dt; const was = this.lat; this.lat = damp(this.lat, this.target, 7, dt); this.turn = damp(this.turn, dt ? clamp((this.lat - was) / dt / 7, -1, 1) : 0, 8, dt);
       const got = this.sparks.collect(g.position); if (got) { this.#earn(got); this.streak = T - (this.last ?? 0) < 0.9 ? this.streak + 1 : 0; this.last = T; this.sound.heart(this.streak, false); this.hud.hint(''); }
+      const pack = this.sparks.open(this.s); if (pack) this.#found(pack);
       if (this.leg && left < 0.15) { const { done } = this.leg; this.leg = null; done(); }
     } else { this.speed = damp(this.speed, 0, 8, dt); this.turn = damp(this.turn, 0, 8, dt); this.lat = damp(this.lat, 0, 4, dt); }
     d.size = damp(d.size, d.wantSize, 2, dt);
     // The dragon turns to the child for a question, and to the path for everything else.
-    const ask = this.mode === 'ask'; this.face = damp(this.face, ask || d.shell.visible || this.mode === 'title' || (this.mode === 'story' && this.stops[this.at ?? 0].wantOpen) ? 1 : 0, 6, dt);
+    const ask = this.mode === 'ask'; this.face = damp(this.face, ask || d.shell.visible || this.calm || (this.mode === 'story' && this.stops[this.at ?? 0].wantOpen) ? 1 : 0, 6, dt);
     const p = onPath(this.s, this.lat), stand = ask && this.board.show ? 1 : 0; this.side = damp(this.side ?? 0, stand, 5, dt);
-    const home = this.#near(this.wide ? -(this.board.w / 2 + 1.7) * this.side : -1.5 * this.side, 0, (this.wide ? 0 : 1.2) * this.side);
+    const kid = this.kid.group.visible, still = this.cut ? 1 : 1 - Math.exp(-5 * dt), aside = kid && (this.calm || (ask && !stand)) ? -1.1 : 0; this.shift = lerp(this.shift, aside, still);
+    const home = this.#near(this.shift + (this.wide ? -(this.board.w / 2 + 1.7) * this.side : -1.5 * this.side), 0, (this.wide ? 0 : 1.2) * this.side);
     if (this.mode === 'fly') {
       this.flight += dt; const f = this.flight, up = smooth(0.4, 3, f), a = Math.max(0, f - 1) * 0.62, r = 20 * smooth(0, 4, f), c = this.#near(0, 0, -12); d.flying = up;
       const at = (q) => V(c.x + Math.sin(q) * r, 2.2 + up * (13 + Math.sin(T) * 1.2), c.z + 12 - (1 - Math.cos(q)) * r); const now = at(a), then = at(a + 0.05);
       g.position.copy(now); g.rotation.set(0, lerp(g.rotation.y, Math.atan2(-(then.x - now.x), -(then.z - now.z)), 1), -0.25 * up);
-      if (Math.random() < dt * 25) this.sparks.burst(g.position, 1, undefined, 0.3);
+      if (this.outfit.trail) this.sparks.trail(this.outfit.trail, g.position, T, dt); else if (Math.random() < dt * 25) this.sparks.burst(g.position, 1, undefined, 0.3);
     } else {
-      d.flying = this.mode === 'title' && this.save.data.done >= 6 ? 0.25 : 0;
-      g.position.set(home.x + (p.x - onPath(this.s).x), 2.32, home.z + (p.z - onPath(this.s).z)); g.rotation.set(0, p.yaw + this.face * (Math.PI - (this.mode === 'title' || !this.wide ? 0.25 : -0.35) * 1) - this.turn * 0.6, 0);
+      // Once the dragon can fly, it glides low over the path instead of walking.
+      const wings = this.save.data.done >= PER_ISLAND && !d.inEgg; this.glide = damp(this.glide, wings && this.mode === 'walk' && this.leg && this.leg.to - this.s > 7 ? 1 : 0, 3, dt);
+      d.flying = Math.max(this.glide * 0.6, this.calm && wings ? 0.25 : 0);
+      g.position.set(home.x + (p.x - onPath(this.s).x), 2.32 + this.glide * (1.1 + Math.sin(T * 2) * 0.12), home.z + (p.z - onPath(this.s).z)); g.rotation.set(0, p.yaw + this.face * (Math.PI - (this.calm || !this.wide ? 0.25 : -0.35) * 1) - this.turn * 0.6, 0);
     }
-    d.update(dt, T, { speed: this.speed, turn: this.turn });
+    if (this.outfit.trail && (this.mode === 'walk' || (this.mode === 'dress' && this.look === 'more'))) this.sparks.trail(this.outfit.trail, V(g.position.x, g.position.y + 0.8, g.position.z), T, dt);
+    d.update(dt, T, { speed: this.speed * (1 - this.glide), turn: this.turn }); if (kid) this.#kid(dt, T, p, ask, stand, still);
     this.stops.forEach((s, i) => { s.group.visible = Math.abs(STOPS_AT[i] - this.s) < 130; if (s.group.visible) s.update(dt, T); });
     this.board.update(dt, T); this.#look(dt || 0.016); this.island.update(T, g.position, this.camera); this.sparks.update(dt, T, this.s, this.mode === 'walk');
   }
+  /** The child stands or walks next to the dragon, and sits on its back when it flies. */
+  #kid(dt, T, p, ask, stand, still) {
+    const { kid, dragon: d } = this, walking = this.mode === 'walk';
+    if (walking) { // Keep to the free side of the path, and go behind the dragon to change sides or cross the bridge.
+      if (this.lat > 0.9) this.kidWant = -1; else if (this.lat < -0.9) this.kidWant = 1;
+      const bridge = this.s > RIVER[0] - 7 && this.s < RIVER[1] + 4; this.kidSide = damp(this.kidSide, bridge ? 0 : this.kidWant ?? 1, 3, dt);
+    } else { this.kidWant = 1; this.kidSide = damp(this.kidSide, 1, 3, dt); }
+    const b = -(this.board.w / 2 + 3.1), to = walking ? V(this.lat + 2.3 * this.kidSide, 0, 1.6 + 1.7 * (1 - Math.abs(this.kidSide))) : this.calm ? V(1.75, 0, 1) : ask ? (stand && this.wide ? V(b, 0, 1.7) : V(1.75, 0, 1.6)) : V(2.4, 0, 1.4);
+    this.kidAt.lerp(to, walking ? 1 - Math.exp(-9 * dt) : still);
+    const g = this.#near(this.kidAt.x, 0, this.kidAt.z); g.y = 2.32; d.group.updateMatrixWorld(true);
+    const seat = { p: d.seat.getWorldPosition(V(0, 0, 0)), q: d.seat.getWorldQuaternion(new THREE.Quaternion()) }; seat.q.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), d.flying * 0.4));
+    kid.update(dt, T, { speed: this.speed, ground: spot(g, p.yaw + this.face * (Math.PI + (stand && this.wide ? -0.35 : 0.2)) - this.turn * 0.6 * (1 - this.face)), seat, riding: this.mode === 'fly' || (walking && this.glide > 0.02 && this.leg && this.leg.to - this.s > 4) });
+  }
   #look(dt) {
-    const w = innerWidth, h = innerHeight, tan = Math.tan((this.camera.fov * Math.PI) / 360), [cr, cb] = this.hud.covered(), m = this.mode, g = this.dragon.group.position;
+    const w = innerWidth, h = innerHeight, tan = Math.tan((this.camera.fov * Math.PI) / 360), [cr, cb] = this.hud.covered(), m = this.mode, g = this.dragon.group.position, kid = this.kid.group.visible;
     let eye, aim, off = [0, 0], rate = 3;
     if (m === 'ask') {
       // Fit the dragon and the board into the part of the screen the buttons leave free.
       const b = this.board, on = b.show, wide = this.wide, top = 84, W = w - cr, H = Math.max(160, h - cb - top);
-      const x0 = on ? (wide ? -(b.w / 2 + 3.3) : Math.min(-3.3, -(b.w / 2 + 0.2))) : -2.6, x1 = on ? b.w / 2 + 0.2 : 2.6, y0 = -0.3, y1 = on ? b.low + b.h + 0.2 : 4.6;
+      const x0 = on ? (wide ? -(b.w / 2 + (kid ? 4.5 : 3.3)) : Math.min(-3.3, -(b.w / 2 + 0.2))) : kid ? -3.3 : -2.6, x1 = on ? Math.max(b.w / 2 + 0.2, kid && !wide ? 2.5 : 0) : 2.6, y0 = -0.3, y1 = Math.max(on ? b.low + b.h + 0.2 : 4.6, wide && !this.dragon.inEgg ? (4.2 + this.dragon.tall) * this.dragon.size : 0);
       const D = Math.max((y1 - y0) / 2 / tan / (H / h), (x1 - x0) / 2 / (tan * (w / h)) / (W / w)) + (wide ? 0.4 : 1.6), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       eye = this.#near(cx, cy + D * 0.06, D); aim = this.#near(cx, cy, 0); off = [cr / 2, h / 2 - (top + H / 2)]; rate = 4;
     } else if (m === 'story') {
       const far = this.wide ? 1 : 1.5, open = this.stops[this.at]?.wantOpen, close = this.at === 0;
-      eye = close ? this.#near(1.5, 4, 10.5 * far) : open ? this.#near(3.4, 4.2, 9.5 * far) : this.#near(6.2, 6.2, 9.5 * far); aim = close ? this.#near(0, 1.9, 0) : open ? this.#near(0, 2.4, -1) : this.#near(0.4, 1.4, this.at === 5 ? -5 : -6); off = [cr / 2, cb / 2 * 0.8];
-    } else if (m === 'walk') { const b = onPath(this.s - 9.5, this.lat * 0.5), a = onPath(this.s + 9, this.lat * 0.4); const far = this.wide ? 1 : 1.35; eye = V(lerp(a.x, b.x, far), 7.1 * (this.wide ? 1 : 1.12), lerp(a.z, b.z, far)); aim = V(a.x, 2.6, a.z); rate = 5; }
-    else if (m === 'fly') { const f = smooth(0, 2.5, this.flight); eye = this.#near(lerp(5, 9, f), lerp(4, 17, f), lerp(11, 25, f)); aim = g.clone().lerp(this.#near(0, 9, -14), 0.35 * f); rate = 2.5; }
+      eye = close ? this.#near(1.5, 4, 10.5 * far) : open ? this.#near(3.4, 4.2, 9.5 * far) : this.#near(6.2, 6.2, 9.5 * far); aim = close ? this.#near(0, 1.9, 0) : open ? this.#near(this.stops[this.at].aim ?? 0, 2.4, -1) : this.#near(this.stops[this.at]?.aim ?? 0.4, 1.4, this.at === 5 ? -5 : -6); off = [cr / 2, cb / 2 * 0.8];
+    } else if (m === 'walk') { const b = onPath(this.s - 9.5, this.lat * 0.5), a = onPath(this.s + 9, this.lat * 0.4); const far = this.wide ? 1 : 1.35; eye = V(lerp(a.x, b.x, far), 7.1 * (this.wide ? 1 : 1.12) + this.glide * 1.8, lerp(a.z, b.z, far)); aim = V(a.x, 2.6, a.z); rate = 5; }
+    else if (m === 'fly') { // Stays close, so the child can be seen riding while the island turns below.
+      const f = smooth(0, 2.5, this.flight), far = this.wide ? 1 : 1.35, e = this.#near(lerp(5, 7, f) * far, 0, lerp(11, 13, f) * far).sub(this.#near(0, 0, 0)); eye = g.clone().add(e); eye.y += lerp(2, 5.5, f); aim = g.clone(); aim.y += 1.6; rate = 4; }
     else { // Keep the dragon in the gap between the title and the buttons.
-      const [a, b] = this.hud.gap(), s = Math.sin(this.time * 0.25) * 1.2, D = Math.max(9.6, 2.5 / tan / ((b - a) / h), 2.4 / (tan * (w / h))); eye = this.#near(s - 1, 3.4, D); aim = this.#near(0, 2.1, 0); off = [0, h / 2 - (a + b) / 2]; }
+      // The wardrobe looks at whoever is being dressed: [middle x, y, half the width, half the height].
+      const [a, b, r = 0] = this.hud.gap(), s = Math.sin(this.time * 0.25) * 1.2, [mx, my, mw, mh] = m === 'dress' && this.look === 'kid' ? [1.5, 1.45, 1.7, 1.75] : m === 'dress' && this.look === 'dragon' ? [-0.9, 2.35 + this.dragon.tall / 2, 2.5, 2.7 + this.dragon.tall / 2] : [0, 2.1, kid ? 3 : 2.4, 2.5];
+      const D = Math.max(m === 'dress' ? 5 : 9.6, mh / tan / ((b - a) / h) + 1, mw / (tan * ((w - r) / h)) + (kid ? 1 : 0)); eye = this.#near(mx + s - 1, my + 1.3, D); aim = this.#near(mx, my, 0); off = [r / 2, h / 2 - (a + b) / 2]; }
     const cut = this.cut; this.cut = false; const k = cut ? 1 : 1 - Math.exp(-rate * dt);
     this.eye.lerp(eye, k); this.aim.lerp(aim, k); this.off = this.off.map((v, i) => lerp(v, off[i], k));
     this.camera.position.copy(this.eye); this.camera.lookAt(this.aim); this.camera.setViewOffset(w, h, this.off[0], this.off[1], w, h);
