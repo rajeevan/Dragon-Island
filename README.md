@@ -1,6 +1,6 @@
 # Dragon Island
 
-A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses four islands by solving sums: plus and minus up to 20, plus and minus up to 100, and the tables up to 10 × 10. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
+A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses seven islands by solving sums: plus and minus up to 20, plus and minus up to 100, and the tables up to 10 × 10. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
 
     npm install && npm run build   # writes dist/index.html, one file that also works offline
     npm test                       # checks the learning, the report, the saving, the earning, the wardrobe and moving between devices
@@ -24,10 +24,11 @@ The player chooses a girl or a boy, who walks beside the dragon and rides it onc
 ## How it is made
 
 - `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop.
-- A stop is finished when every one of its sums was answered right and at least 90% are known: right a few times and quickly, or remembered on another day. `need` in `src/lessons.js` sets how often. It is played in rounds of six (`ROUND`), with something fun after each, and can be left and picked up at any time.
+- A stop is short: eight sums, one for each piece, and one or two more after mistakes (`SUMS` and `EXTRA` in `src/lessons.js`). Sums the child has not had come first. Weak ones, sums whose day has come and sums that were left out return in later stops and in the dragon's meal. Halfway there is a treat.
+- `src/world.js` is the map of all islands. `src/route.js` gives saves from when there were four islands today's stop numbers.
 - `src/split.js` works a hard sum out the way school does: 48 + 12 is 48 + 10 and then + 2, and 7 x 8 is 5 x 8 and 2 x 8. The child fills in the steps after a slip, or when asking for help.
 - `src/history.js` keeps the diary behind the report (sums per day, mistakes, memory). `src/report.js` draws it.
-- `src/lands.js` describes the four islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way and their order, `src/wonders.js` the ones of the later islands, `src/stop.js` what they share, `src/dragon.js` the dragon, `src/board.js` the picture board.
+- `src/lands.js` describes the seven islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way and their order, `src/wonders.js` and `src/errands.js` the ones of the later islands, `src/stop.js` what they share, `src/dragon.js` the dragon, `src/board.js` the picture board.
 - `src/save.js` saves the player, `src/stores.js` says where.
 - `src/lang.js` holds all texts in English, Dutch and German.
 - `kit.js`, `util.js`, `audio.js` and parts of `island.js` and `sparks.js` come from Tour Bus (GPL-3.0).

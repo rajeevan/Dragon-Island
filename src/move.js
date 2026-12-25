@@ -1,6 +1,7 @@
 // Moves a player to another device as one piece of text, in a file or pasted: DRAGON1:<check>:<everything, as base64>.
 // Reading trusts nothing: a damaged text is refused, and only fields the game knows, with values it expects, come through.
 import { LESSONS } from './lessons.js';
+import { ROUTE, upgrade } from './route.js';
 import { ITEM, SLOTS } from './wardrobe.js';
 
 const MARK = 'DRAGON';
@@ -24,12 +25,12 @@ const stops = (v) => map(v, COUNT, (x, k) => (+k < LESSONS.length ? int(x, 99) :
 function clean(p) {
   const known = (id, slot) => typeof id === 'string' && Object.hasOwn(ITEM, id) && (!slot || ITEM[id].slot === slot), done = int(p.done, LESSONS.length), hearts = int(p.hearts, 1e6), e = p.earned;
   return {
-    version: 1, id: /^[\w-]{4,60}$/.test(p.id) ? p.id : null, updated: num(p.updated), hearts, done, spent: int(p.spent, hearts), player: text(p.player, 12), name: text(p.name, 12) || (done ? 'Pip' : null), color: known(p.color, 'color') ? p.color : done ? 'ember' : null,
+    version: 1, route: int(p.route, ROUTE, 1) || 1, id: /^[\w-]{4,60}$/.test(p.id) ? p.id : null, updated: num(p.updated), hearts, done, spent: int(p.spent, hearts), player: text(p.player, 12), name: text(p.name, 12) || (done ? 'Pip' : null), color: known(p.color, 'color') ? p.color : done ? 'ember' : null,
     lang: ['en', 'nl', 'de'].includes(p.lang) ? p.lang : null, muted: p.muted === true, openAll: p.openAll === true, reviewPays: p.reviewPays !== false,
     owned: [...new Set(Array.isArray(p.owned) ? p.owned.filter((id) => known(id)) : [])],
     wears: map(p.wears, /^\w+$/, (id, slot) => (SLOTS[slot] && known(id, slot) ? id : null)), off: Object.keys(SLOTS).filter((s) => SLOTS[s].none && p.wears?.[s] === null),
     earned: isMap(e) ? { stops: stops(e.stops), path: map(e.path, COUNT, (x) => int(x, 2 ** 31 - 1, -1)), review: isMap(e.review) && DAY.test(e.review.day) ? { day: e.review.day, n: int(e.review.n, 99), bonus: e.review.bonus === true } : null } : null,
-    learn: { facts: map(p.learn?.facts, SUM, (f) => (isMap(f) ? { box: int(f.box, 9), due: num(f.due), n: int(f.n), miss: int(f.miss) } : null)), levels: map(p.learn?.levels, SKILL, (x) => num(x, 1)), stops: map(p.learn?.stops, COUNT, (s, k) => (+k < LESSONS.length ? map(s, SUM, (x) => num(x, 9)) : null)) },
+    learn: { facts: map(p.learn?.facts, SUM, (f) => (isMap(f) ? { box: int(f.box, 9), due: num(f.due), n: int(f.n), miss: int(f.miss) } : null)), levels: map(p.learn?.levels, SKILL, (x) => num(x, 1)) },
     history: {
       days: map(p.history?.days, DAY, (d) => (isMap(d) ? { sec: num(d.sec), skills: map(d.skills, SKILL, (s) => fields(s, ['n', 'right', 'timed', 'ms'])) } : null)),
       misses: map(p.history?.misses, SUM, (m) => (isMap(m) && ['+', '-', 'x'].includes(m.op) ? { op: m.op, a: int(m.a, 999), b: int(m.b, 999), n: int(m.n), given: map(m.given, COUNT, (x) => int(x)), ...(DAY.test(m.last) ? { last: m.last } : {}) } : null)),
@@ -44,6 +45,6 @@ export function unpack(input) {
   try {
     const p = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0)))); if (!isMap(p)) return { error: 'bad' };
     if (p.version > 1) return { error: 'newer' }; if (p.version !== 1) return { error: 'bad' };
-    const { off, ...player } = clean(p); for (const slot of off) player.wears[slot] = null; return { player };
+    const { off, ...player } = clean(p); for (const slot of off) player.wears[slot] = null; return { player: upgrade(player) };
   } catch { return { error: 'bad' }; }
 }

@@ -6,8 +6,8 @@ const player = (x = {}) => ({ hearts: 0, done: 0, color: 'rose', spent: 0, owned
 { // Buying costs once, and never more than there is.
   const d = player({ hearts: 30 }); assert.equal(buy(d, 'cap'), true); assert.equal(purse(d), 5); assert.equal(buy(d, 'cap'), false); assert.equal(buy(d, 'cape'), false); assert.equal(buy(d, 'dino'), false); assert.equal(purse(d), 5); assert.equal(d.hearts, 30); }
 { // Presents: worn by themselves, until the player chooses. Taking everything off is a choice too.
-  const d = player({ done: 24 }); assert.deepEqual([outfit(d).neck, outfit(d).hat], ['scarf', 'crown']); wear(d, 'hat', null); assert.equal(outfit(d).hat, null); wear(d, 'hat', 'woolly'); assert.equal(outfit(d).hat, 'woolly');
-  assert.equal(owns(player({ done: 11 }), 'scarf'), false); assert.equal(owns(player({ done: 12 }), 'scarf'), true); assert.equal(outfit(player()).hat, null); }
+  const d = player({ done: 42 }); assert.deepEqual([outfit(d).neck, outfit(d).hat], ['crystals', 'crown']); wear(d, 'hat', null); assert.equal(outfit(d).hat, null); wear(d, 'hat', 'woolly'); assert.equal(outfit(d).hat, 'woolly');
+  assert.equal(owns(player({ done: 17 }), 'scarf'), false); assert.equal(owns(player({ done: 18 }), 'scarf'), true); assert.equal(outfit(player()).hat, null); }
 { // The dragon keeps the colour it hatched with.
   const d = player({ hearts: 60 }); buy(d, 'forest'); wear(d, 'color', 'forest'); assert.equal(outfit(d).color, 'forest'); assert.ok(owns(d, 'rose')); wear(d, 'color', 'rose'); assert.ok(owns(d, 'forest')); }
 { const d = player(); find(d, 'dino'); find(d, 'dino'); assert.deepEqual(d.owned, ['dino']); assert.equal(packAfter(2).id, 'dino'); }

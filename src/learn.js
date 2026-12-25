@@ -4,7 +4,6 @@ const DAY = 864e5;
 /** Days until a sum returns, by how often it was remembered. */
 export const RETURN_AFTER = [0, 1, 3, 7, 14, 30];
 export const SOLID = 3; // remembered on three separate days or more
-const KNOWN = 9, ENOUGH = 0.9, WINDOW = 7;
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const pairs = (as, bs, ok) => as.flatMap((a) => bs.filter((b) => ok(a, b)).map((b) => [a, b]));
@@ -42,30 +41,17 @@ export class Learner {
   /** `data` is plain JSON that the caller saves. */
   constructor(data = {}, { now = () => Date.now(), random = Math.random } = {}) {
     this.data = data; this.now = now; this.random = random;
-    data.facts ??= {}; data.levels ??= {}; data.stops ??= {};
+    data.facts ??= {}; data.levels ??= {};
     this.begin();
   }
-  /** Forgets the short-term queue, keeps everything learned. With a stop, its sums are worked through until they are known. */
-  begin(stop = null, lesson = null) { this.asked = 0; this.recent = []; this.retry = []; this.streak = 0; this.rough = 0; this.gentle = false; this.form = 'answer'; this.course = lesson && this.plan(stop, lesson); }
-  /** All sums of a stop, from easy to hard, with how far each one is. That part is saved. */
-  plan(stop, { skill, need, upto = 9 }) {
-    const ids = [skill].flat(), list = ids.flatMap((id) => { const s = byId.get(id); return s.facts.map(([a, b]) => [key(s.op, a, b), s.hard(a, b)]); }).filter(([, h]) => h <= upto).sort((x, y) => x[1] - y[1]);
-    // What was learned before this stop was opened counts, except in a mix: a mix is a test.
-    const got = (this.data.stops[stop] ??= ids.length > 1 ? {} : Object.fromEntries(list.filter(([k]) => this.data.facts[k]?.box > 0).map(([k]) => [k, this.data.facts[k].box > 1 ? KNOWN : Math.min(1, need - 1)]).filter(([, n]) => n)));
-    return { keys: list.map(([k]) => k), need, got };
+  /** Forgets the short-term queue, keeps everything learned. With a lesson, a stop of `sums` questions starts; `earlier` are the skills from before. */
+  begin(lesson = null, sums = 8, earlier = []) {
+    this.asked = 0; this.recent = []; this.retry = []; this.streak = 0; this.misses = 0; this.form = 'answer'; this.earlier = earlier; this.sums = sums; this.course = null; if (!lesson) return;
+    const { skill, from = 0, upto = 9 } = lesson; this.course = [skill].flat().flatMap((id) => { const x = byId.get(id); return x.facts.map(([a, b]) => ({ k: key(x.op, a, b), h: x.hard(a, b) })); }).filter(({ h }) => h >= from && h <= upto).sort((x, y) => x.h - y.h);
   }
-  /** How far a stop is: `part` runs from 0 to 1. It is `done` when every sum was right and nearly all are known; the rest returns in reviews. */
-  progress({ keys, need, got } = this.course) {
-    const known = keys.filter((k) => got[k] === KNOWN).length, done = keys.every((k) => got[k] >= 1) && known >= keys.length * ENOUGH;
-    return { known, total: keys.length, done, part: done ? 1 : Math.min(0.99, keys.reduce((n, k) => n + Math.min(need, got[k] ?? 0), 0) / (keys.length * need)) };
-  }
-  /** After a hard round, the next one has easy wins and pictures in it. */
-  nextRound(form) { this.gentle = this.rough >= 3; this.rough = 0; this.form = form; }
-  /** Forgets the bookkeeping of a stop that is finished. */
-  close(stop) { delete this.data.stops[stop]; this.course = null; }
   level(id) { return this.data.levels[id] ?? 0; }
-  /** The sums of one skill that were asked before, as pairs. */
-  met(id) { return byId.get(id).facts.filter(([a, b]) => this.data.facts[key(byId.get(id).op, a, b)]); }
+  /** Whether sums of this skill were asked before, of the kind that `test` picks. */
+  met(id, test) { const s = byId.get(id); return s.facts.some(([a, b]) => this.data.facts[key(s.op, a, b)] && test(a, b)); }
   record(k) { return this.data.facts[k]; }
 
   /** Sums learned earlier that are ready to be remembered again, most overdue first. */
@@ -75,14 +61,15 @@ export class Learner {
       .filter(([k, f]) => f.box > 0 && f.due <= now && skillOf.has(k) && !except.includes(skillOf.get(k).id))
       .sort((a, b) => a[1].due - b[1].due).map(([k]) => k);
   }
-  /** `skills` is one skill, or a few to mix. During a stop, its own sums come from the plan. */
+  /** `skills` is one skill, or a few to mix. During a stop, sums come from its lesson. */
   next(skills) {
     const ids = [skills].flat();
     this.asked++;
-    const again = this.retry.findIndex((r) => r.at <= this.asked);
+    // What went wrong returns before the stop ends.
+    const again = this.retry.findIndex((r) => r.at <= this.asked || (this.course && this.asked > this.sums && r.key !== this.recent.at(-1)));
     if (again >= 0) return this.#question(this.retry.splice(again, 1)[0].key, 'again');
     if (this.asked % 4 === 0) {
-      const old = this.#fresh(this.due(ids))[0] ?? this.#shaky(ids) ?? (this.course && this.#fresh(this.due()).find((k) => this.course.got[k] === KNOWN));
+      const old = this.#fresh(this.due(ids))[0] ?? this.#shaky(ids) ?? (this.asked % 8 === 4 ? this.#skipped(ids) : undefined);
       if (old) return this.#question(old, 'reminder');
     }
     if (this.course) return this.#question(this.#step(), 'learn');
@@ -93,7 +80,7 @@ export class Learner {
     this.asked++;
     const again = this.retry.findIndex((r) => r.at <= this.asked);
     if (again >= 0) return this.#question(this.retry.splice(again, 1)[0].key, 'again');
-    const k = this.#fresh(this.due())[0];
+    const k = this.#fresh(this.due())[0], left = k ? null : this.#skipped([]); if (left) return this.#question(left, 'learn');
     return k ? this.#question(k, 'reminder') : null;
   }
   #fresh(keys) { return keys.filter((k) => !this.recent.includes(k)); }
@@ -101,13 +88,15 @@ export class Learner {
   #shaky(except) {
     return this.#fresh(Object.keys(this.data.facts)).find((k) => this.data.facts[k].box === 0 && skillOf.has(k) && !except.includes(skillOf.get(k).id));
   }
-  /** The next sum of the plan: a few at a time, easy ones first, so each returns soon but never at once. */
+  /** A sum from an earlier lesson that never had its turn. */
+  #skipped(except) {
+    const list = this.earlier.filter((id) => !except.includes(id)).flatMap((id) => { const s = byId.get(id); return s.facts.map(([a, b]) => key(s.op, a, b)); }).filter((k) => !this.data.facts[k] && !this.recent.includes(k));
+    return list[Math.floor(this.random() * list.length)];
+  }
+  /** The next sum of a stop: new ones first, from easy to hard, and easier ones after mistakes. */
   #step() {
-    const { keys, got } = this.course, open = keys.filter((k) => got[k] !== KNOWN), any = (list) => list[Math.floor(this.random() * list.length)];
-    const wins = this.#fresh([...keys.filter((k) => got[k] === KNOWN), ...Object.keys(this.data.facts).filter((k) => this.data.facts[k].box > 1 && skillOf.has(k))]);
-    if (this.gentle && this.asked % 2 && wins.length) return any(wins);
-    const busy = open.filter((k) => got[k]), fresh = this.#fresh([...busy, ...open.filter((k) => !got[k])].slice(0, WINDOW));
-    return any(fresh) ?? any(wins) ?? any(keys.filter((k) => k !== this.recent.at(-1)));
+    const f = this.data.facts, open = this.course.filter(({ k }) => !this.recent.includes(k)), least = Math.min(...open.map(({ k }) => f[k]?.box ?? -1)), pool = open.filter(({ k }) => (f[k]?.box ?? -1) === least);
+    const at = clamp((this.asked - 1 + this.random()) / this.sums, 0, 0.999) * Math.max(0.3, 1 - this.misses * 0.25); return pool[Math.floor(at * pool.length)].k;
   }
   #choose(skill) {
     const want = this.level(skill.id);
@@ -127,13 +116,12 @@ export class Learner {
     // 2: every object is there to count. 1: one part is only a number. 0: numbers alone.
     let help = lv < 0.35 ? 2 : lv < 0.7 ? 1 : 0;
     if (why === 'again') help = 2;
-    else if ((!f && lv < 0.95) || this.gentle) help = Math.max(help, 1);
     else if (f?.miss && f.box === 0) help = Math.max(help, 1);
     // Well-known sums are typed in: remembering an answer is worth more than spotting it.
     const type = help === 0 && why !== 'again' && (f?.box >= 2 || lv >= 0.85) && this.random() < 0.6;
     const answer = answerOf(skill.op, a, b), q = { key: k, type, skill: skill.id, op: skill.op, a, b, answer, help, why, form: 'answer', want: answer };
     // The same sum the other way round: with a missing part, or by finding the sum that fits an answer.
-    if (this.form !== 'answer' && help === 0 && why === 'learn' && f?.box > 0) {
+    if (this.form !== 'answer' && help === 0 && why === 'learn') {
       const others = this.form === 'match' ? this.#others(skill, a, b, answer) : [];
       if (this.form === 'missing') Object.assign(q, { form: 'missing', want: b, type: false });
       else if (others.length === 3) { const all = [[a, b], ...others].sort((x, y) => x[0] - y[0] || x[1] - y[1]); Object.assign(q, { form: 'match', sums: all, want: all.findIndex(([x, y]) => x === a && y === b), type: false }); }
@@ -166,17 +154,9 @@ export class Learner {
   solved(q, { tries, ms, helped }) {
     const now = this.now(), f = (this.data.facts[q.key] ??= { box: 0, due: 0, n: 0, miss: 0 });
     f.n++;
-    const alone = tries === 1, again = f.box > 0 && f.due <= now, quick = alone && !helped && ms < (q.help === 2 ? 9000 : 7000) * (skillOf.get(q.key).slow ?? 1);
+    const alone = tries === 1, quick = alone && !helped && ms < (q.help === 2 ? 9000 : 7000) * (skillOf.get(q.key).slow ?? 1);
     const bump = (d) => { this.data.levels[q.skill] = Math.round(clamp(this.level(q.skill) + d) * 100) / 100; };
-    const got = this.course?.got; let learned = false;
-    if (got && this.course.keys.includes(q.key) && got[q.key] !== KNOWN) {
-      const n = alone ? (got[q.key] ?? 0) + (helped ? 0.5 : 1) : Math.max(0, (got[q.key] ?? 0) - 0.5), { need } = this.course;
-      // Known means right often enough and quickly at the end, or remembered from another day. Slow but sure is fine too, a little later.
-      learned = alone && !helped && ((quick && (n > need - 0.5 || again)) || n > need + 0.5); got[q.key] = learned ? KNOWN : n;
-      const twin = key(q.op, q.b, q.a); // 3 + 8 is nearly there once 8 + 3 is known, but it is still asked.
-      if (learned && q.op !== '-' && this.course.keys.includes(twin)) got[twin] = Math.max(got[twin] ?? 0, need - 1.1);
-    }
-    this.learned = learned; if (!alone) this.rough++;
+    if (!alone) this.misses++;
     if (alone) {
       // Moving up needs time to pass: answering twice in a row is not remembering.
       if (f.box === 0 || f.due <= now) {

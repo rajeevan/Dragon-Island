@@ -1,0 +1,70 @@
+// The map of all islands: small ones in one sea, with the dragon flying from one to the next.
+// It is a scene of its own, and borrows the dragon and the child from the game.
+import * as THREE from 'three';
+import { PLANTS, sea } from './island.js';
+import { Kit, glow, paint, paintTwoSided } from './kit.js';
+import { LANDS } from './lands.js';
+import { spot } from './kid.js';
+import { PER_ISLAND } from './lessons.js';
+import { clamp, damp, makeRng, smooth } from './util.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z), TOP = 1.5, R = 7;
+/** Where the islands lie, winding towards the last one. */
+const places = (wide, amp) => LANDS.map((_, i) => (wide ? V((i - (LANDS.length - 1) / 2) * 16, 0, i % 2 ? -amp : amp) : V(i % 2 ? 9.5 : -9.5, 0, ((LANDS.length - 1) / 2 - i) * 15)));
+/** What makes an island easy to recognise. */
+const SIGNS = {
+  palms: (k) => k.cyl(1.5, 1.7, 0.4, '#c98f52', { p: [0, 0, -1], seg: 12 }).ball(1.1, '#fff0cf', { p: [0, 1.2, -1], s: [1, 1.25, 1], low: '#cda766' }),
+  jungle: (k) => k.cyl(1.9, 2.6, 2.6, '#c9804a', { p: [0, 0, -1.5], seg: 8, low: '#8a4f30' }).cyl(2, 1.9, 0.4, '#7dcf4a', { p: [0, 2.5, -1.5], seg: 9 }).round(1, 2.7, 0.2, 0.08, '#6fd0ee', { p: [0, 1.4, 0.75], r: [-0.25, 0, 0], low: '#ffffff' }),
+  embers: (k) => k.cyl(1, 3.5, 5, '#b4503a', { p: [0, 0, -1.5], seg: 10, low: '#6a3a3a' }).cyl(0.85, 0.85, 0.12, '#ffb53a', { p: [0, 5, -1.5], seg: 10, low: '#ff6a2b' }).round(0.8, 3, 0.3, 0.1, '#ff7a2b', { p: [0.2, 3, 0.7], r: [-0.46, 0, 0], low: '#ffb53a' }),
+  town: (k) => { for (let n = 0; n < 8; n++) k.add(new THREE.ConeGeometry(2.6, 1.8, 3, 1, false, n * 0.7854, 0.7854), n % 2 ? '#ffffff' : '#f2385a', { p: [0, 3.6, -0.5], low: n % 2 ? '#e3d9d0' : '#c9203f' }); k.cyl(1.9, 1.9, 2.8, '#ffe3b0', { p: [0, 0, -0.5], seg: 12, low: '#e0a860' }).ball(0.35, '#ffd15a', { p: [0, 4.6, -0.5] }); },
+  pines: (k) => k.add(new THREE.ConeGeometry(3.6, 5.6, 9), '#ffffff', { p: [0, 2.8, -1.5], flat: true, low: '#7fa9cc' }).add(new THREE.ConeGeometry(2.1, 3.4, 8), '#ffffff', { p: [2.6, 1.7, -1], flat: true, low: '#8fb8d8' }),
+  crystals: (k) => { for (const [x, z, h, c, l] of [[0, -1.2, 5.6, '#8fe0e8', '#3a8fb8'], [1.7, -0.6, 4, '#c8a8f4', '#7a5fc0'], [-1.7, -0.7, 3.6, '#ffb0dc', '#b85f9a']]) k.add(new THREE.CylinderGeometry(h * 0.13, h * 0.17, h * 0.75, 6), c, { p: [x, h * 0.37, z], flat: true, low: l }).add(new THREE.ConeGeometry(h * 0.13, h * 0.28, 6), '#f4ecff', { p: [x, h * 0.88, z], flat: true, low: c }); },
+  mushrooms: (k) => { for (const [x, z, s, c, l] of [[0, -1.2, 1.35, '#f2557a', '#a5307a'], [2.3, 0.2, 0.75, '#6f7fe0', '#4a4a9a']]) k.cyl(0.6 * s, 0.9 * s, 2.6 * s, '#fff0e0', { p: [x, 0, z], seg: 10 }).add(new THREE.SphereGeometry(2 * s, 16, 8, 0, 6.2832, 0, 1.6), c, { p: [x, 2.3 * s, z], s: [1, 0.8, 1], low: l }); },
+};
+
+export class World {
+  constructor() {
+    const scene = (this.scene = new THREE.Scene()); scene.background = new THREE.Color('#7fd0f0'); this.time = { value: 0 }; scene.add(sea(this.time), new THREE.HemisphereLight('#d9efff', '#e8b874', 1.8));
+    const sun = (this.sun = new THREE.DirectionalLight('#fff0cf', 2.4)); sun.position.set(-45, 80, 40); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 5, far: 220 }); sun.shadow.normalBias = 0.12; scene.add(sun);
+    this.fogged = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#8fa6bc' });
+    const puff = new Kit(); for (const [x, y, z, r] of [[0, 0, 0, 1.7], [1.9, -0.2, 0.2, 1.3], [-1.9, -0.2, 0.1, 1.35], [0.8, 0.7, -0.4, 1.2]]) puff.ball(r, '#ffffff', { p: [x, y, z], s: [1, 0.7, 1], low: '#d3e2ee', seg: 12, rows: 8 }); const cloud = puff.geometry();
+    this.isles = LANDS.map((l, i) => {
+      const g = new THREE.Group(), k = new Kit(), rng = makeRng(l.seed), c = l.ground; k.cyl(R, R * 1.12, 1.6, c.beach, { p: [0, -0.9, 0], seg: 26, low: c.wet }).cyl(R * 0.82, R * 0.9, 0.9, c.grass, { p: [0, 0.6, -0.3], seg: 22, low: c.deep }); k.group({ p: [0, TOP - 0.05, -1.4] }, () => SIGNS[l.plants](k));
+      const parts = [new THREE.Mesh(k.geometry(), paintTwoSided)], [a, b] = PLANTS[l.plants]();
+      for (let n = 0; n < 7; n++) { const t = 0.35 + n * 0.72 + rng() * 0.25, m = new THREE.Mesh(n % 2 ? a : b, paintTwoSided); if (Math.sin(t) < -0.35) continue; m.position.set(Math.cos(t) * R * 0.66, TOP - 0.1, -Math.sin(t) * R * 0.62 - 0.4); m.rotation.y = rng() * 6; m.scale.setScalar(0.33 + rng() * 0.1); parts.push(m); }
+      const clouds = [[-3.4, 3.4, 1.6], [3.3, 2.8, 2.4], [0, 5.4, 0]].map((p) => { const m = new THREE.Mesh(cloud, paint); m.position.set(...p); return m; });
+      parts.forEach((m) => { m.castShadow = m.receiveShadow = true; }); g.add(...parts, ...clouds); scene.add(g); return { g, parts, clouds };
+    });
+    this.dots = Array.from({ length: (LANDS.length - 1) * 5 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff4d8' })); m.scale.y = 0.4; scene.add(m); return m; });
+    this.wave = new THREE.Mesh(new Kit().add(new THREE.TorusGeometry(R * 1.2, 0.1, 5, 40).rotateX(Math.PI / 2), '#ffffff', { low: '#ffffff' }).geometry(), glow); scene.add(this.wave); this.at = 0; this.trip = null; this.p = V(0, 0, 0); this.yaw = Math.PI;
+  }
+  /** Which islands are open, and where the dragon is. */
+  set(done, all, at) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || i * PER_ISLAND <= done; x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); }
+  isOpen(i) { return this.isles[i].open; }
+  /** Everything the camera has to keep in view, between the title and the buttons. */
+  frame(camera, w, h) {
+    const wide = w > h; places(wide, clamp(8.5 + (1.9 - w / h) * 20, 7.5, 18)).forEach((p, i) => this.isles[i].g.position.copy(p)); this.dots.forEach((m, n) => { const i = Math.floor(n / 5), u = 0.24 + (n % 5) * 0.13; m.position.lerpVectors(this.isles[i].g.position, this.isles[i + 1].g.position, u); m.position.y = 0.25; });
+    const top = wide ? 60 : 92, bottom = wide ? 64 : 92, side = wide ? 26 : 10, dir = V(0, wide ? 1.15 : 2, 1).normalize(); camera.clearViewOffset(); const v = V(0, 0, 0), test = (D, shift) => {
+      camera.position.copy(dir).multiplyScalar(D).add(V(0, 0, shift)); camera.lookAt(0, 0, shift); camera.updateMatrixWorld(); let x = 0, y0 = 1e9, y1 = -1e9;
+      for (const { g } of this.isles) for (const [a, b, c] of [[-R, 0, 0], [R, 0, 0], [0, 7, -2], [0, -1, R + 3.4]]) { v.set(a, b, c).add(g.position).project(camera); x = Math.max(x, Math.abs(v.x) * w / 2); y0 = Math.min(y0, (1 - v.y) * h / 2); y1 = Math.max(y1, (1 - v.y) * h / 2); } return [x, y0, y1];
+    };
+    let D = 40; for (; D < 400; D += 2) { const [x, a, b] = test(D, 0); if (x < w / 2 - side && b - a < h - top - bottom) break; }
+    const [, a, b] = test(D, 0); camera.setViewOffset(w, h, 0, (a + b) / 2 - (top + h - bottom) / 2, w, h); camera.updateMatrixWorld();
+  }
+  /** Where an island is on the screen: the middle, how wide it is, and where its label goes. */
+  spots(camera, w, h) { return this.isles.map(({ g }) => { const p = (x, y, z) => { const v = V(x, y, z).add(g.position).project(camera); return [(v.x + 1) * w / 2, (1 - v.y) * h / 2]; }, [x, y] = p(0, 0.5, 0), [r] = p(R, 0, 0), [, base] = p(0, 0, R); return { x, y, r: r - x, base }; }); }
+  /** Resolves when the dragon has landed. */
+  fly(to) { if (to === this.at) return Promise.resolve(); return new Promise((done) => { const d = this.isles[to].g.position.distanceTo(this.isles[this.at].g.position); this.trip = { from: this.at, to, t: 0, long: clamp(d / 13, 1.6, 3.6), done }; }); }
+  update(dt, t, dragon, kid, riding) {
+    this.time.value = t; const spotOf = (i) => V(0, TOP, 2.9).add(this.isles[i].g.position), trip = this.trip; let up = 0;
+    if (trip) {
+      trip.t += dt / trip.long; const u = smooth(0, 1, trip.t), a = spotOf(trip.from), b = spotOf(trip.to); this.p.lerpVectors(a, b, u); up = Math.min(1, Math.sin(clamp(trip.t, 0, 1) * Math.PI) * 2.2); this.p.y += Math.sin(u * Math.PI) * 6.5;
+      const want = trip.t > 0.88 ? Math.PI : Math.atan2(-(b.x - a.x), -(b.z - a.z)); this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-8 * dt));
+      if (trip.t >= 1) { this.at = trip.to; this.trip = null; dragon.jump(); trip.done(); }
+    } else { this.p.copy(spotOf(this.at)); this.yaw = damp(this.yaw, Math.PI, 6, dt); }
+    dragon.group.position.copy(this.p); dragon.group.rotation.set(up * -0.12, this.yaw, 0); dragon.flying = up; dragon.update(dt, t, { speed: 0, turn: 0 }); dragon.group.updateMatrixWorld(true);
+    if (kid.group.visible) kid.update(dt, t, { ground: spot(this.p.clone().add(V(2.6, 0, 0.6)), Math.PI), seat: { p: dragon.seat.getWorldPosition(V(0, 0, 0)), q: dragon.seat.getWorldQuaternion(new THREE.Quaternion()) }, riding: riding || trip ? 'now' : false });
+    this.wave.position.copy(this.isles[this.trip?.to ?? this.at].g.position).setY(0.15); this.wave.scale.setScalar(1 + Math.sin(t * 2.5) * 0.03);
+    this.isles.forEach(({ clouds }, i) => clouds.forEach((m, n) => { m.position.x += Math.sin(t * 0.6 + i + n * 2) * dt * 0.25; }));
+  }
+}

@@ -11,17 +11,17 @@ const device = () => ({ data: null, old: null, read() { return this.data; }, wri
 const a = new Save(device(), []), d = a.data; Object.assign(d, { player: 'Zoë 😀', name: 'Pip', color: 'rose', lang: 'nl', hearts: 300, done: 9 }); buy(d, 'cap'); wear(d, 'cap', 'cap'); wear(d, 'hat', null); wear(d, 'look', 'boy');
 const learner = new Learner(d.learn), history = new History(d.history);
 for (const l of LESSONS) for (let i = 0; i < 6; i++) { const q = learner.next(l.skill, l), given = i % 3 ? [] : [q.answer + 1]; learner.solved(q, { tries: given.length + 1, helped: false, ms: 2100 }); history.answer(q, { tries: given.length + 1, helped: false, ms: 2100, given, waited: i % 2 ? 3 : 0 }); }
-learner.begin(9, LESSONS[9]); for (let i = 0; i < 9; i++) learner.solved(learner.next('sub100'), { tries: 1, ms: 2000 }); history.played(61.5); payPiece(d, 9, 0); payStop(d, 3); a.write();
+history.played(61.5); payPiece(d, 9, 0); payStop(d, 3); a.write();
 { // Everything arrives, also after mail programs broke the lines.
-  const got = unpack(`Hello!\n${pack(d).replace(/(.{70})/g, '$1\r\n')}`); assert.deepEqual(got.player, JSON.parse(JSON.stringify(d))); assert.ok(Object.keys(got.player.learn.stops[9]).length > 3); }
+  const got = unpack(`Hello!\n${pack(d).replace(/(.{70})/g, '$1\r\n')}`); assert.deepEqual(got.player, JSON.parse(JSON.stringify(d))); }
 { // Damaged, foreign and newer texts are refused.
   const s = pack(d); for (const bad of ['', 'hello', s.slice(0, -40), s.replace(/.$/, ''), `${s.slice(0, 60)}${s[60] === 'A' ? 'B' : 'A'}${s.slice(61)}`, pack(null), pack([]), pack({ hearts: 5 })]) assert.equal(unpack(bad).error, 'bad', bad.slice(0, 20));
   assert.equal(unpack(pack({ version: 2 })).error, 'newer'); assert.equal(unpack('DRAGON2:abc:AAAA').error, 'newer'); }
 { // Values that make no sense, or try to slip something in, do not come through.
-  const evil = '<img src=x onerror=alert(1)>', { player: p } = unpack(pack({ version: 1, done: 900, hearts: -4, spent: 50, color: evil, name: 7, lang: evil, owned: ['cap', evil, 'constructor'], wears: { cap: evil, hat: 'cap', evil: 'cap', neck: null }, earned: { stops: { 0: 'x', 80: 1 } }, learn: { facts: { [evil]: {}, '3+4': { box: 'a' } }, levels: { [evil]: 1, add10: 5 }, stops: { 2: { [evil]: 1, '5-2': evil }, 99: { '3+4': 1 } } }, history: { days: { [evil]: {}, '2026-12-01': { sec: evil, skills: { [evil]: {}, x7: { n: evil } } } }, misses: { '3+4': { op: evil }, '4+4': { op: '+', a: evil, b: 4, given: { [evil]: 1 } } }, memory: { [evil]: {} } } }));
-  assert.ok(!JSON.stringify(p).includes('<')); assert.deepEqual([p.done, p.hearts, p.spent, p.color, p.name, p.owned, p.wears], [24, 0, 0, 'ember', 'Pip', ['cap'], { neck: null }]); assert.equal(p.learn.levels.add10, 1); new History(p.history).overview(); }
+  const evil = '<img src=x onerror=alert(1)>', { player: p } = unpack(pack({ version: 1, done: 900, hearts: -4, spent: 50, color: evil, name: 7, lang: evil, owned: ['cap', evil, 'constructor'], wears: { cap: evil, hat: 'cap', evil: 'cap', neck: null }, earned: { stops: { 0: 'x', 80: 1 } }, learn: { facts: { [evil]: {}, '3+4': { box: 'a' } }, levels: { [evil]: 1, add10: 5 } }, history: { days: { [evil]: {}, '2026-12-01': { sec: evil, skills: { [evil]: {}, x7: { n: evil } } } }, misses: { '3+4': { op: evil }, '4+4': { op: '+', a: evil, b: 4, given: { [evil]: 1 } } }, memory: { [evil]: {} } } }));
+  assert.ok(!JSON.stringify(p).includes('<')); assert.deepEqual([p.done, p.hearts, p.spent, p.color, p.name, p.owned, p.wears], [42, 0, 0, 'ember', 'Pip', ['cap'], { neck: null }]); assert.equal(p.learn.levels.add10, 1); new History(p.history).overview(); }
 { // Loading sets the player who was here aside, and undoing brings them back.
   const b = new Save(device(), []); Object.assign(b.data, { player: 'Sam', done: 2 }); b.write(); b.replace(unpack(pack(d)).player); assert.equal(b.device.data.player, 'Zoë 😀'); assert.equal(b.data.id, d.id); b.replace(b.before); assert.equal(b.data.player, 'Sam'); assert.equal(b.before.player, 'Zoë 😀'); }
 { // Older saves, from before the wardrobe.
-  const { player: p } = unpack(pack({ version: 1, done: 6, hearts: 80, name: 'Pip', player: 'Mia', color: 'ember', updated: 5 })); assert.equal(p.earned, null); assert.equal(payStop(p, 5), 0); }
+  const { player: p } = unpack(pack({ version: 1, done: 6, hearts: 80, name: 'Pip', player: 'Mia', color: 'ember', updated: 5 })); assert.equal(p.route, 2); assert.equal(payStop(p, 5), 0); }
 console.log('moving: all checks passed');

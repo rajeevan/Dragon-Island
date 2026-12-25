@@ -101,7 +101,7 @@ function path() {
   }
   return out;
 }
-function sea(time) {
+export function sea(time) {
   const m = new THREE.MeshLambertMaterial({ color: land.sea });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = time;
@@ -166,9 +166,25 @@ function mushroom(cap, low) {
   return k.geometry();
 }
 const lump = (top, low) => { const k = new Kit(); for (const [x, y, z, r] of [[0, 0.4, 0, 0.9], [0.8, 0.3, 0.2, 0.62], [-0.7, 0.28, 0.1, 0.6]]) k.ball(r, top, { p: [x, y, z], s: [1, 0.75, 1], seg: 9, rows: 6, low }); return k.geometry(); };
+function broad(leaf, low, size) {
+  const k = new Kit(); k.cyl(0.42, 0.8, 5.2, '#8a5a33', { p: [0, -0.4, 0], seg: 7, low: '#5f3d22' });
+  for (const [x, y, z, r] of [[0, 6.3, 0, 2.3], [1.7, 5.4, 0.3, 1.6], [-1.6, 5.5, -0.3, 1.7], [0.2, 5.2, 1.6, 1.4], [-0.3, 5.3, -1.6, 1.4]]) k.ball(r * size, leaf, { p: [x, y, z], s: [1, 0.72, 1], seg: 11, rows: 7, low });
+  for (const [x, z, h] of [[1.9, 0.9, 2.3], [-1.8, 0.7, 1.7], [0.4, -2, 2]]) k.cyl(0.06, 0.06, h, '#4f9a35', { p: [x, 5.2 - h, z], seg: 4 }); return k.geometry();
+}
+function fern() { const k = new Kit(); for (let i = 0; i < 7; i++) { const a = i * 0.898; k.ball(0.75, i % 2 ? '#7dcf4a' : '#58b03a', { p: [Math.cos(a) * 0.62, 0.5, Math.sin(a) * 0.62], s: [1.15, 0.14, 0.4], r: [0, -a, 0.6], seg: 8, rows: 5, low: '#2f7a35' }); } return k.geometry(); }
+function house(wall, low, roof, roofLow) {
+  const k = new Kit(); k.box(3.2, 3.6, 3, wall, { p: [0, -0.3, 0], low }).add(new THREE.ConeGeometry(2.75, 1.9, 4), roof, { p: [0, 4.2, 0], r: [0, Math.PI / 4, 0], low: roofLow });
+  for (let s = 0; s < 4; s++) k.group({ r: [0, s * Math.PI / 2, 0] }, () => { const z = s % 2 ? 1.61 : 1.51; if (s === 0) k.round(0.85, 1.6, 0.14, 0.05, '#8a5a3a', { p: [0, 0.7, z] }); for (const x of [-0.95, 0.95]) k.round(0.62, 0.75, 0.12, 0.05, '#6fc4e0', { p: [x, 2.2, z], low: '#3a8fb8' }).box(0.78, 0.14, 0.24, '#ffffff', { p: [x, 1.68, z] }); }); return k.geometry();
+}
+function crystals(sets) {
+  const k = new Kit(); sets.forEach(([x, z, h, c, low], i) => k.group({ p: [x, -0.3, z], r: [z * 0.16, i, -x * 0.16] }, () => k.add(new THREE.CylinderGeometry(h * 0.13, h * 0.17, h * 0.75, 6), c, { p: [0, h * 0.375, 0], flat: true, low }).add(new THREE.ConeGeometry(h * 0.13, h * 0.26, 6), '#f4ecff', { p: [0, h * 0.88, 0], flat: true, low: c }))); return k.geometry();
+}
 /** Two trees, two rocks, a bush and two flowers for each kind of land. */
-const PLANTS = {
+export const PLANTS = {
   palms: () => [palm(1), palm(-0.6), rock(1, '#d9a560', '#9a6236'), rock(9, '#c98f52', '#87502d'), shrub(), flower('#ff7d9b'), flower('#ffffff')],
+  jungle: () => [broad('#58b03a', '#256a30', 1), broad('#7dcf4a', '#2f7a35', 0.85), rock(1, '#9aa07a', '#59624a'), rock(9, '#7f8f6a', '#465540'), fern(), flower('#ff5a8a'), flower('#ffb02e')],
+  town: () => [house('#ffd9a0', '#e8a868', '#f0602a', '#b83a1a'), house('#a8dcf0', '#6fb0d0', '#f2557a', '#b0284a'), rock(1, '#f0c8a0', '#b8805a'), rock(9, '#e0b088', '#a87050'), shrub(), flower('#f2385a'), flower('#ffffff')],
+  crystals: () => [crystals([[0, 0, 6.5, '#8fe0e8', '#3a8fb8'], [1.2, 0.5, 4.2, '#c8a8f4', '#7a5fc0'], [-1.1, 0.6, 3.6, '#8fe0e8', '#3a8fb8'], [0.2, -1.2, 3, '#ffb0dc', '#b85f9a']]), crystals([[0, 0, 5.2, '#c8a8f4', '#7a5fc0'], [-1.2, 0.2, 3.7, '#ffb0dc', '#b85f9a'], [0.9, -0.8, 3, '#8fe0e8', '#3a8fb8']]), rock(1, '#a8a0dc', '#5f5a9c'), rock(9, '#8fb0d0', '#4f709c'), lump('#a8e8dc', '#4f9fb0'), flower('#c8a8f4'), flower('#ffffff')],
   embers: () => [palm(1, ['#f2a03a', '#c9622a', '#ffc85a', '#e0852f']), palm(-0.6, ['#e0702f', '#a8432a', '#ffb04a', '#d9702f']), rock(1, '#a8604a', '#5f3434'), rock(9, '#8a4a40', '#4a2a30'), lump('#e8a03c', '#a8552a'), flower('#ff5a3c'), flower('#ffd54a')],
   pines: () => [pine(), pine(), rock(1, '#d6ecfa', '#7fa9cc'), rock(9, '#bfe0f5', '#6f9cc4'), lump('#ffffff', '#cfe3f2'), flower('#6fb6ee'), flower('#ff8fa8')],
   mushrooms: () => [mushroom('#f2557a', '#a5307a'), mushroom('#6f7fe0', '#4a4a9a'), rock(1, '#b88ad0', '#6a4a90'), rock(9, '#8f9ae0', '#4f559a'), lump('#6fc8a8', '#3a8a8f'), flower('#ffe08a'), flower('#9fe8ff')],

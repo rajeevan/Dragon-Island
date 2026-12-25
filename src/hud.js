@@ -1,6 +1,7 @@
 // Every screen and button. The game tells it what to show; it answers with promises.
 import { LANG, language, lessonName, sign, t } from './lang.js';
 import { options } from './split.js';
+import { clamp } from './util.js';
 import { LESSONS, PER_ISLAND } from './lessons.js';
 import { reportHtml, trendHtml } from './report.js';
 import { COLORS } from './dragon.js';
@@ -38,7 +39,7 @@ export class Hud {
           <div class="languages" role="group">${Object.keys(LANG).map((l) => `<button data-do="speak" data-lang="${l}" lang="${l}">${LANG[l].language}</button>`).join('')}</div>
           <button class="quiet pale" data-do="parents"></button></div></section>
       <section class="screen play" data-screen="play">
-        <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div><div class="known"></div></div>
+        <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div></div>
         <button class="round pause" data-do="pause">${I.pause}</button>
         <div class="cheer" aria-live="polite"></div><div class="hint"></div>
         <div class="talk"><p></p><button class="main" data-do="ok"></button></div>
@@ -48,12 +49,13 @@ export class Hud {
         <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div></div><button class="round pause" data-do="leave">${I.close}</button>
         <div class="closet"><div class="tabs" role="group"></div><div class="slots" role="group"></div><div class="items"></div><p class="tell" aria-live="polite"></p><button class="main" data-do="closet"></button></div>
       </section>
+      <section class="screen world" data-screen="world"><header><h2></h2><p aria-live="polite"></p></header><div class="isles"></div><button class="main" data-do="home"></button></section>
       <section class="screen sheet" data-screen="sheet"><div class="card"></div></section>
       <div class="bubbles"></div>
       <div class="confetti" aria-hidden="true"></div>`;
     this.$ = (q) => root.querySelector(q); this.card = this.$('.card'); this.over = this.$('.sheet');
     const acts = {
-      start: () => game.start(), map: () => this.map(), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
+      start: () => game.start(), map: () => game.openWorld(), isle: (b) => game.visit(+b.dataset.n), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
       ok: () => this.done?.(true), answer: (b) => this.onAnswer?.(+b.dataset.n, b), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
       resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
@@ -81,11 +83,12 @@ export class Hud {
   show(name) {
     this.root.querySelectorAll('.screen:not(.sheet)').forEach((s) => s.classList.toggle('on', s.dataset.screen === name));
     this.ask(null); this.talk(null); this.hint(''); this.cheer('');
+    if (name === 'world') { this.$('.world h2').textContent = t('world'); this.$('.world p').textContent = t('worldSub'); this.$('.world .main').textContent = t('back'); this.$('.world').classList.remove('away'); }
     if (name === 'title') {
       const land = t('lands', {}, this.game.land); this.$('h1').innerHTML = big(land, 'gt', Math.max(400, land.length * 36), 84, 66, '#ffc2cf');
       const who = this.game.save.data.player; this.$('.title header p').textContent = who ? t('hello', { player: who }) : t('sub');
       const g = this.game, d = g.save.data, all = d.done >= LESSONS.length, due = g.learner.due().length >= 3 && d.name;
-      this.$('[data-do=start]').innerHTML = !d.color ? t('start') : `${due ? t('feed', { name: esc(d.name) }) : all ? t('again') : t('go')}<small>${due ? t('snackSub') : all ? t('stops', {}, LESSONS.length - 1) : `${t('next', { stop: t('stops', {}, d.done) })}${this.#far(d.done)}`}</small>`;
+      this.$('[data-do=start]').innerHTML = !d.color ? t('start') : `${due ? t('feed', { name: esc(d.name) }) : all ? t('again') : t('go')}<small>${due ? t('snackSub') : all ? t('stops', {}, LESSONS.length - 1) : `${t('next', { stop: t('stops', {}, d.done) })}`}</small>`;
       this.$('.place').innerHTML = `<i>${egg(COLORS[d.color] ?? COLORS.ember)}</i><span>${d.name ? esc(d.name) : t('map')}<small>${d.name ? t('map') : `${d.done} / ${LESSONS.length}`}</small></span>`; this.$('.pair').hidden = !d.color;
       const w = this.$('.dressing'); w.hidden = !d.name || !d.wears.look; w.setAttribute('aria-label', `${t('wardrobe')}, ${purse(d)}`); w.innerHTML = `<i>${SHIRT}</i><span><small>${t('wardrobe')}</small><b>${CHARMS[g.outfit.charm]}${purse(d)}</b></span>`;
     }
@@ -93,11 +96,10 @@ export class Hud {
   /** Hearts or stars, everywhere they are counted. */
   charm(kind) { this.root.querySelectorAll('.charm').forEach((e) => { e.innerHTML = CHARMS[kind]; }); }
   hearts(n, bump) { this.root.querySelectorAll('.num').forEach((e, i) => { e.innerHTML = big(String(n), `gn${i}`, 44 + 46 * String(n).length, 92, 86, '#8fe04a'); }); if (bump) this.$('.count').animate?.([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); }
-  /** How far this stop is, from 0 to 1, in `of` parts. `sums` adds how many are known. */
-  progress(part, sums, of = 8) {
-    const e = this.$('.track'), s = this.$('.known'); e.hidden = part === null; s.hidden = part === null || !sums; if (part === null) return;
-    if (e.children.length !== of) e.innerHTML = '<i><u></u></i>'.repeat(of); [...e.children].forEach((c, i) => { c.firstChild.style.width = `${Math.min(1, Math.max(0, part * of - i)) * 100}%`; });
-    e.setAttribute('aria-valuenow', Math.round(part * 100)); e.setAttribute('aria-valuemax', 100); if (sums) s.textContent = t('known', sums);
+  /** How far this stop is, from 0 to 1, in `of` parts. */
+  progress(part, of = 8) {
+    const e = this.$('.track'); e.hidden = part === null; if (part === null) return;
+    if (e.children.length !== of) e.innerHTML = '<i><u></u></i>'.repeat(of); [...e.children].forEach((c, i) => { c.firstChild.style.width = `${Math.min(1, Math.max(0, part * of - i)) * 100}%`; }); e.setAttribute('aria-valuenow', Math.round(part * 100));
   }
   hint(text) { const h = this.$('.hint'); if (text) h.textContent = text; h.classList.toggle('on', !!text); }
   cheer(text) { const c = this.$('.cheer'); c.classList.remove('on'); if (!text) return; c.textContent = text; void c.offsetWidth; c.classList.add('on'); }
@@ -113,7 +115,7 @@ export class Hud {
     this.$('.why').textContent = q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = q.why === 'learn';
     this.$('.sum b').innerHTML = q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
     const label = (n) => (q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match');
-    this.words(q.form === 'missing' ? t('missing') : q.form === 'match' ? t('match', q) : t(q.op === '+' ? 'plus' : q.op === '-' ? 'minus' : q.b > 3 ? (q.a === 1 ? 'rows1' : 'rows') : q.a === 1 ? 'times1' : 'times', q)); box.classList.toggle('long', q.a > 9 && q.b > 9);
+    const tale = t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]); this.words(tale && !(q.op === 'x' && q.a === 1) ? tale : q.form === 'missing' ? t('missing') : q.form === 'match' ? t('match', q) : t(q.op === '+' ? 'plus' : q.op === '-' ? 'minus' : q.b > 3 ? (q.a === 1 ? 'rows1' : 'rows') : q.a === 1 ? 'times1' : 'times', q)); box.classList.toggle('long', q.a > 9 && q.b > 9);
     this.onHelp = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.helpLabel(q.split ? 'split' : q.help); this.sayNow = () => { const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : s(q.b)); };
     const right = (n) => { this.$('.sum i').textContent = label(n); this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = this.onKey = null; }, wrong = [];
     const pick = () => {
@@ -233,8 +235,6 @@ export class Hud {
   }
   #typed(id) { return document.getElementById(id).value.trim().slice(0, LONGEST); }
   #form(done) { this.card.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); this.game.sound.start(); this.game.sound.tap(); done(); }); }
-  /** After a good while of play. Resolves to 'on' or 'home'. */
-  rest(name, p) { return this.choose(`<h2>${t('rest', { name: esc(name || t('dragonWord')) })}</h2><p>${t('restSub', p)}</p><button class="main" data-do="pick" data-v="home">${t('restHome')}</button><button class="quiet" data-do="pick" data-v="on">${t('restOn')}</button>`); }
   /** Bubbles to pop, just for fun. Resolves when they are gone, or after a while. */
   bubbles(n, pop) {
     const box = this.$('.bubbles'); clearTimeout(this.bubbleTime); box.innerHTML = ''; this.bubblesDone?.(); this.bubblesDone = null; if (!n) return null;
@@ -250,13 +250,19 @@ export class Hud {
     return this.choose(`${CHARMS[this.game.outfit.charm]}<h2>${head}</h2>${last ? `<h3>${t('endAll')}</h3>` : ''}<p>${t(last ? 'endSub' : 'nextSub', fill)}</p>${last ? '' : `<button class="main" data-do="pick" data-v="next">${t('flyTo', { land: t('lands', {}, land + 1) })}</button>`}<button class="${last ? 'main' : 'quiet'}" data-do="pick" data-v="home">${t('home')}</button>`);
   }
   paused() { const m = this.game.save.data.muted; this.sheet(`<h2>${t('break')}</h2><button class="main" data-do="resume">${t('on')}</button><button class="quiet" data-do="mute">${m ? I.muted : I.sound}${t(m ? 'soundOff' : 'soundOn')}</button><button class="quiet" data-do="home">${t('home')}</button>`); }
-  map() {
-    const d = this.game.save.data, open = (i) => d.openAll || i <= d.done;
-    const stop = (s, i) => `<li><button data-do="stop" data-n="${i}" ${open(i) ? '' : 'disabled'} class="${i < d.done ? 'was' : ''}"><i>${i < d.done ? I.check : open(i) ? I.play : I.lock}</i><span>${s}<small>${open(i) ? lessonName(LESSONS[i].skill) + this.#far(i) : t('locked')}</small></span></button></li>`;
-    this.sheet(`<h2>${t('map')}</h2>${t('lands').map((name, l) => { const from = l * PER_ISLAND; return open(from) ? `<details class="land" ${l === this.game.land ? 'open' : ''}><summary>${name}<small>${Math.min(PER_ISLAND, Math.max(0, d.done - from))} / ${PER_ISLAND}</small></summary><ol class="stops">${t('stops').slice(from, from + PER_ISLAND).map((s, i) => stop(s, from + i)).join('')}</ol></details>` : `<p class="land shut">${name}<small>${t('islandLocked')}</small></p>`; }).join('')}<button class="quiet" data-do="names">${t('names2')}</button><button class="main" data-do="shut">${t('close')}</button>`);
+  /** The names on the map, which are also the buttons. */
+  labels(spots) {
+    const w = this.game.world, d = this.game.save.data; this.$('.isles').innerHTML = t('lands').map((name, i) => { const { x, y, r, base } = spots[i], n = clamp(d.done - i * PER_ISLAND, 0, PER_ISLAND), open = w.isOpen(i); return `<button data-do="isle" data-n="${i}" class="${open ? '' : 'shut'}" style="left:${x - r}px;top:${y - r * 0.9}px;width:${r * 2}px;height:${base - y + r * 0.9 + 26}px"><span>${open ? '' : I.lock}${name}<small>${open ? (n === PER_ISLAND ? I.check : `${n} / ${PER_ISLAND}`) : ''}</small></span></button>`; }).join('');
   }
-  /** How many sums of a stop are known, once it was started. */
-  #far(i) { const L = this.game.learner; if (!L.data.stops[i]) return ''; const { known, total } = L.progress(L.plan(i, LESSONS[i])); return ` · ${known} / ${total}`; }
+  closed() { const p = this.$('.world p'); p.textContent = t('islandLocked'); p.animate?.([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 300 }); }
+  flying(land) { this.$('.world p').textContent = t('flyTo', { land: t('lands', {}, land) }); this.$('.world').classList.add('away'); }
+  /** One island, with its six stops. */
+  island(l) {
+    const d = this.game.save.data, open = (i) => d.openAll || i <= d.done;
+    const stop = (s, i) => `<li><button data-do="stop" data-n="${i}" ${open(i) ? '' : 'disabled'} class="${i < d.done ? 'was' : ''}"><i>${i < d.done ? I.check : open(i) ? I.play : I.lock}</i><span>${s}<small>${open(i) ? lessonName(LESSONS[i].skill) : t('locked')}</small></span></button></li>`;
+    const from = l * PER_ISLAND, next = d.done >= from && d.done < from + PER_ISLAND ? d.done : from;
+    this.sheet(`<h2>${t('lands', {}, l)}</h2><button class="main" data-do="stop" data-n="${next}">${t(next > from ? 'go' : d.done > from ? 'again' : 'ready')}</button><ol class="stops">${t('stops').slice(from, from + PER_ISLAND).map((s, i) => stop(s, from + i)).join('')}</ol><button class="quiet" data-do="names">${t('names2')}</button><button class="quiet" data-do="shut">${t('back')}</button>`);
+  }
   /** A small lock: a sum that is easy for a grown-up and out of reach for a young child. */
   parents(again) {
     const a = 13 + Math.floor(Math.random() * 6), b = 6 + Math.floor(Math.random() * 4);
@@ -265,7 +271,7 @@ export class Hud {
   }
   report(sure) {
     const g = this.game, d = g.save.data;
-    this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t('openHow')}</p><p class="note">${t(g.save.ready.length ? 'stayCopy' : 'stay')}</p>
+    this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t(g.save.ready.length ? 'stayCopy' : 'stay')}</p>
       <section><h3>${t('tPay')}</h3><p>${t('payHow')}</p><button class="switch" role="switch" data-do="reviews" aria-checked="${d.reviewPays !== false}"><span>${t('payReview')}</span><i></i></button></section>
       <section><h3>${t('tMove')}</h3><p>${t('moveSub')}</p><button class="stop full" data-do="move">${t('moveGo')}</button></section>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);

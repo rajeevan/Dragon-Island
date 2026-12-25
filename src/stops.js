@@ -1,6 +1,7 @@
-// The places on Dragon Island and Volcano Island, and the list of every stop. See src/stop.js for what they share.
+// The first places, and the list of every stop. See src/stop.js for what they share.
 import * as THREE from 'three';
 import { Kit, glow, paint } from './kit.js';
+import { Bubbles, Chest, Door, Feeding, Fireflies, Garden, Ladder, Lost, Raft, Sails, Scale, Shop, Slide, Sphinx, Stones, Treehouse, Vines, Zip } from './errands.js';
 import { RIVER, STOPS_AT } from './island.js';
 import { ACROSS, BOW, PIECES, Stop, eyes } from './stop.js';
 import { makeRng, smooth } from './util.js';
@@ -63,8 +64,8 @@ class Block extends Stop {
 /** 4. A river. Planks fall into place, one by one. */
 class Bridge extends Stop {
   speed = 0.8;
-  constructor(i) {
-    super(i); const [post, postLow, rail, plank, plankLow] = [wood, woodLow, '#fff0cf', '#f0a050', '#c0703a'], k = new Kit(), z0 = -(RIVER[0] - STOPS_AT[i] - 1.2), len = RIVER[1] - RIVER[0] + 2.4; this.deep = len / PIECES;
+  constructor(i, colors = [wood, woodLow, '#fff0cf', '#f0a050', '#c0703a']) {
+    super(i); const [post, postLow, rail, plank, plankLow] = colors, k = new Kit(), z0 = -(RIVER[0] - STOPS_AT[i] - 1.2), len = RIVER[1] - RIVER[0] + 2.4; this.deep = len / PIECES;
     for (const s of [-1, 1]) {
       for (const u of [0, 0.5, 1]) k.cyl(0.24, 0.28, 6.2, post, { p: [s * 2.7, -4.6, z0 - u * len], seg: 8, low: postLow }).ball(0.32, '#ffd15a', { p: [s * 2.7, 1.75, z0 - u * len], seg: 8, rows: 6 });
       for (const y of [-0.3, 1.1]) k.box(0.16, 0.16, len, y > 0 ? rail : post, { p: [s * 2.7, y, z0 - len / 2], low: postLow });
@@ -155,9 +156,12 @@ class Lanterns extends Stop {
 
 /** Six stops for each island. The fourth always crosses the river, because that is where it runs. */
 const PLACES = [
-  [Hatch, Berries, [Block, crab], Bridge, Gate, Nests],
+  [Hatch, Berries, [Block, crab], Stones, Gate, Nests],
+  [Vines, Garden, Lost, Raft, Ladder, Treehouse],
   [[Block, boulder], Geysers, Stack, Turtles, Cart, Lanterns],
+  [Shop, Scale, Chest, Zip, Bubbles, Sails],
   [[Block, penguin], Snowman, Mammoth, Floes, Tree, Aurora],
+  [Slide, Sphinx, Feeding, [Bridge, ['#b8a5e8', '#6f5fb0', '#ffffff', '#a8f0ea', '#4fa8c4']], Door, Fireflies],
   [Mushrooms, Comets, Planets, Rainbow, Rocket, Dragonstars],
 ];
 export const makeStops = (land) => PLACES[land].map((place, i) => { const [C, shape] = [place].flat(); return new C(i, shape); });

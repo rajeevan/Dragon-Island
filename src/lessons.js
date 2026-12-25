@@ -1,12 +1,27 @@
 // What each stop teaches, in order: six stops for each island. A list of skills mixes them.
-// `need` is how often every sum must be right before it counts as known, and `upto` leaves out harder ones.
-// Sums up to 100 are about a way of working, not about facts to know by heart, so there each one counts once.
+// `from` and `upto` leave out easier or harder sums. `forms` are the ways a sum is asked in the first and the second half.
+// Every stop is short. Sums a child has not had yet come first, and what is left out or went wrong returns in later stops.
+const M = ['missing', 'answer'], F = ['match', 'missing'];
 export const LESSONS = [
-  { skill: 'add10', need: 2, upto: 0.4 }, { skill: 'add10', need: 2 }, { skill: 'sub10', need: 2 }, { skill: 'add20', need: 2 }, { skill: 'sub20', need: 2 }, { skill: 'x2', need: 3 },
-  { skill: 'tens+', need: 1 }, { skill: 'tens-', need: 1 }, { skill: 'add100', need: 1 }, { skill: 'sub100', need: 1 }, { skill: 'both+', need: 1 }, { skill: 'both-', need: 1 },
-  { skill: 'x10', need: 3 }, { skill: 'x5', need: 3 }, { skill: ['x2', 'x5', 'x10'], need: 1 }, { skill: 'x3', need: 3 }, { skill: 'x4', need: 3 }, { skill: ['x2', 'x3', 'x4', 'x5'], need: 1 },
-  { skill: 'x6', need: 3 }, { skill: 'x9', need: 3 }, { skill: ['x3', 'x6', 'x9'], need: 1 }, { skill: 'x7', need: 3 }, { skill: 'x8', need: 3 }, { skill: ['x3', 'x4', 'x6', 'x7', 'x8', 'x9'], need: 1 },
+  // Dragon Island
+  { skill: 'add10', upto: 0.4 }, { skill: 'add10' }, { skill: 'sub10' }, { skill: 'add20' }, { skill: 'sub20' }, { skill: 'x2' },
+  // Jungle Island: practice up to 20
+  { skill: ['add10', 'sub10'], from: 0.4 }, { skill: 'x2', forms: ['answer', 'missing'] }, { skill: 'sub20', from: 0.3, forms: M }, { skill: 'add20', from: 0.3, forms: M }, { skill: ['add10', 'sub10'], from: 0.4, forms: F }, { skill: ['add20', 'sub20', 'x2'], from: 0.3 },
+  // Volcano Island
+  { skill: 'tens+' }, { skill: 'tens-' }, { skill: 'add100' }, { skill: 'sub100' }, { skill: 'both+' }, { skill: 'both-' },
+  // Market Island: practice up to 100
+  { skill: ['tens-', 'sub100'] }, { skill: ['add20', 'add100'], from: 0.2, forms: M }, { skill: 'both+' }, { skill: ['tens+', 'add100'] }, { skill: ['sub20', 'sub100'], from: 0.2, forms: F }, { skill: ['both+', 'both-'], from: 0.2 },
+  // Snow Island
+  { skill: 'x10' }, { skill: 'x5' }, { skill: ['x2', 'x5', 'x10'] }, { skill: 'x3' }, { skill: 'x4' }, { skill: ['x2', 'x3', 'x4', 'x5'] },
+  // Crystal Island: practice of the first tables, also backwards
+  { skill: ['x5', 'x10'], forms: F }, { skill: ['x3', 'x4'], forms: M }, { skill: ['x2', 'x5'], forms: M }, { skill: ['both+', 'both-'], from: 0.3 }, { skill: ['x3', 'x4', 'x5'], forms: ['match', 'missing'] }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'], from: 0.25 },
+  // Star Island
+  { skill: 'x6' }, { skill: 'x9' }, { skill: ['x3', 'x6', 'x9'] }, { skill: 'x7' }, { skill: 'x8' }, { skill: ['x3', 'x4', 'x6', 'x7', 'x8', 'x9'] },
 ];
 export const PER_ISLAND = 6;
-/** Questions in one round. After every round something fun happens. */
-export const ROUND = 6;
+/** Sums in one stop: one for each piece. A mistake adds one more, but never more than EXTRA. */
+export const SUMS = 8, EXTRA = 2;
+/** How a stop asks when its lesson does not say. Only sums that no longer need pictures are asked in another way. */
+export const formsOf = (stop) => LESSONS[stop].forms ?? ['answer', stop % 2 ? 'missing' : 'match'];
+/** Everything that came before a stop, to look back at. */
+export const before = (stop) => [...new Set(LESSONS.slice(0, stop).flatMap((l) => l.skill))];
