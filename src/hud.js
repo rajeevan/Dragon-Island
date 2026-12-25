@@ -240,14 +240,16 @@ export class Hud {
     this.card.classList.add('wide');
     this.card.querySelector('#file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; let s = ''; try { if (f.size < 5e6) s = await f.text(); } catch { /* shown as unreadable below */ } this.#check(s); });
   }
-  #tell(text) { const p = this.card.querySelector('.said'); p.textContent = text; this.card.scrollTop = 0; }
-  #saveFile() {
+  #tell(text) { const p = this.card.querySelector('.said'); if (!p) return; p.textContent = text; this.card.scrollTop = 0; }
+  async #saveFile() {
     const d = this.game.save.data, a = document.createElement('a'), date = new Date(), day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    // On claude.ai a page may only save files through its own service; everywhere else a plain link does it.
+    if (window.claude?.use) { try { const s = await claude.use('downloads'); if (!s) throw new Error('no downloads'); await s.save({ filename: `dragon-island-${day}.txt`, data: pack(d) }); this.#tell(t('savedFile', { file: `dragon-island-${day}.txt` })); } catch { this.#copyText(); } return; }
     a.href = URL.createObjectURL(new Blob([pack(d)], { type: 'text/plain' })); a.download = `dragon-island-${day}.txt`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); this.#tell(t('savedFile', { file: a.download }));
   }
   async #copyText() {
     const text = pack(this.game.save.data); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch { /* not allowed here: try the old way */ }
-    const box = this.card.querySelector('#code'); if (!ok) { box.value = text; box.select(); try { ok = document.execCommand('copy'); } catch { /* the text stays selected */ } if (ok) box.value = ''; }
+    const box = this.card.querySelector('#code'); if (!box) return; if (!ok) { box.value = text; box.select(); try { ok = document.execCommand('copy'); } catch { /* the text stays selected */ } if (ok) box.value = ''; }
     this.#tell(t(ok ? 'copied' : 'copySelf'));
   }
   #check(input) { const { player, error } = unpack(input); if (error) this.#tell(t(error === 'newer' ? 'moveNewer' : 'moveBad')); else this.#compare(player, 'swapAsk'); }
