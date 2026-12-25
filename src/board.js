@@ -9,6 +9,7 @@ const berry = (color, low) => geo((k) => {
   k.ball(0.44, color, { low, s: [1, 0.96, 0.8], seg: 18, rows: 12 }).ball(0.1, '#ffffff', { low: '#ffffff', p: [-0.15, 0.17, 0.31], s: [1.2, 0.8, 0.4], seg: 8, rows: 6 });
   for (let i = 0; i < 4; i++) k.ball(0.14, '#63b52f', { p: [Math.cos(i * 1.57 + 0.8) * 0.13, 0.42, Math.sin(i * 1.57 + 0.8) * 0.1], s: [1.3, 0.4, 1], seg: 7, rows: 5, low: '#34701a' });
 });
+const stick = (i) => (4.5 - i) * 0.31 + (i < 5 ? 0.04 : -0.04);
 const shapes = {
   red: berry('#f2385a', '#a5173a'), gold: berry('#ffc62e', '#e0851a'),
   gone: geo((k) => { k.add(new THREE.TorusGeometry(0.34, 0.045, 6, 22), '#cda766', { low: '#cda766' }); }),
@@ -17,6 +18,12 @@ const shapes = {
     const rng = makeRng(8); k.ball(0.66, '#8a5a33', { s: [1, 0.72, 0.4], low: '#6d4426', seg: 16, rows: 10 });
     for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; k.cyl(0.05, 0.05, 0.62, i % 2 ? '#c98f52' : '#a87445', { centered: true, p: [Math.cos(a) * 0.66, Math.sin(a) * 0.47, 0.18 + rng() * 0.12], r: [0, 0, a + (rng() - 0.5) * 0.7], seg: 5 }); }
   }),
+  dot: geo((k) => k.ball(0.23, '#f2385a', { low: '#a5173a', seg: 12, rows: 8 })), sun: geo((k) => k.ball(0.23, '#ffc62e', { low: '#e0851a', seg: 12, rows: 8 })),
+  none: geo((k) => k.add(new THREE.TorusGeometry(0.17, 0.03, 5, 14), '#cda766', { low: '#cda766' })),
+  // A stick of ten berries, with a small gap after the fifth.
+  rodRed: geo((k) => { k.round(0.44, 3.26, 0.1, 0.05, '#a5173a', { p: [0, 0, -0.1] }); for (let i = 0; i < 10; i++) k.ball(0.16, '#f2385a', { p: [0, stick(i), 0], low: '#c4204a', seg: 9, rows: 6 }); }),
+  rodSun: geo((k) => { k.round(0.44, 3.26, 0.1, 0.05, '#c96f12', { p: [0, 0, -0.1] }); for (let i = 0; i < 10; i++) k.ball(0.16, '#ffc62e', { p: [0, stick(i), 0], low: '#e0851a', seg: 9, rows: 6 }); }),
+  rodNone: geo((k) => { for (const x of [-1, 1]) k.box(0.05, 3.2, 0.05, '#cda766', { p: [x * 0.2, 0, 0], centered: true }); for (const y of [-1, 1]) k.box(0.45, 0.05, 0.05, '#cda766', { p: [0, y * 1.6, 0], centered: true }); }),
   egg: geo((k) => { k.ball(0.235, '#ffffff', { s: [1, 1.3, 0.9], low: '#dcd3ff', seg: 14, rows: 10 }); for (const [x, y] of [[-0.08, 0.1], [0.1, -0.02], [-0.06, -0.14]]) k.ball(0.04, '#1f93b2', { p: [x, y, 0.2], seg: 6, rows: 4, low: '#1f93b2' }); }),
 };
 const mesh = (name) => { const m = new THREE.Mesh(shapes[name], paint); m.castShadow = name !== 'cell'; m.receiveShadow = true; return m; };
@@ -24,7 +31,7 @@ const mesh = (name) => { const m = new THREE.Mesh(shapes[name], paint); m.castSh
 /** A wooden number tile, for when a part is no longer drawn out. */
 function tile(text, size) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d');
-  x.font = `${String(text).length > 1 ? 150 : 180}px "Lilita One"`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 22; x.strokeStyle = '#5a3418'; x.strokeText(text, 128, 136); x.fillStyle = '#fff'; x.fillText(text, 128, 136);
+  x.font = `${[180, 150, 112][String(text).length - 1]}px "Lilita One"`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = 22; x.strokeStyle = '#5a3418'; x.strokeText(text, 128, 136); x.fillStyle = '#fff'; x.fillText(text, 128, 136);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const g = new THREE.Group(), k = new Kit(); k.round(1, 1, 0.22, 0.1, '#f0602a', { low: '#c94416' });
   const f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: t, transparent: true })); f.position.z = 0.125;
@@ -36,18 +43,36 @@ export class Board {
   hide() { this.show = 0; }
   /** Lays out a question. `help` is 2 for everything, 1 when the first part is only a number. */
   set(q) {
-    this.group.traverse((o) => { o.userData.free?.(); }); this.group.clear(); this.items = []; this.counted = [];
+    this.group.traverse((o) => { o.userData.free?.(); }); this.group.clear(); this.items = []; this.counted = []; this.steps = null;
     const face = new THREE.Group(); this.face = face; this.group.add(face);
     const add = (name, x, y, z = 0.32) => { const m = mesh(name); m.position.set(x, y, z); m.userData = { x, y, z, pulse: 0, in: -this.items.length * 0.035 }; m.scale.setScalar(0.001); face.add(m); this.items.push(m); return m; };
-    const { a, b, op, help } = q, spots = [];
+    const { a, b, op } = q, help = q.help || 2, spots = [];
     let w, h;
-    if (op === 'x') {
+    if (op === 'x' && help === 2 && b > 3) {
+      // Rows and columns, with a gap after five, so a child can see 7 as 5 and 2.
+      const C = 0.54, at = (i, n) => (i - (n - 1) / 2) * C + ((i > 4 ? 0.09 : -0.09) * (n > 5 ? 1 : 0)); w = Math.max(3, b * C + 0.7); h = a * C + 0.6;
+      for (let r = 0; r < a; r++) this.counted.push(Array.from({ length: b }, (_, c) => add(r % 2 ? 'sun' : 'dot', at(c, b), -at(r, a), 0.34)));
+      for (const m of this.items) m.castShadow = false;
+      this.step = b;
+    } else if (op !== 'x' && Math.max(a, q.answer) > 20) {
+      // Tens as sticks, ones as loose berries. Taking away may need to open a stick first.
+      const plus = op === '+', big = help === 1 ? 2.1 : 0, R = 0.52, U = 0.52, ta = Math.floor(a / 10), ua = a % 10, tb = Math.floor(b / 10), ub = b % 10, open = !plus && help === 2 && ua < ub ? 1 : 0;
+      const sticks = help === 1 ? Array(tb).fill(plus ? 'rodSun' : 'rodNone') : plus ? [...Array(ta).fill('rodRed'), ...Array(tb).fill('rodSun')] : [...Array(ta - open - tb).fill('rodRed'), ...Array(tb).fill('rodNone')];
+      const loose = help === 1 ? Array(ub).fill(plus ? 'sun' : 'none') : plus ? [...Array(ua).fill('dot'), ...Array(ub).fill('sun')] : [...Array(ua + open * 10 - ub).fill('dot'), ...Array(ub).fill('none')];
+      const ww = sticks.length * R, uw = loose.length ? 5 * U : 0, gap = ww && uw ? 0.35 : 0, bg = big ? 0.35 : 0; w = Math.max(3, big + bg + ww + gap + uw + 0.6); h = 3.9;
+      const left = -(big + bg + ww + gap + uw) / 2; this.steps = [];
+      if (big) { const tl = tile(a, 1.95); tl.position.set(left + big / 2, 0, 0.36); face.add(tl); }
+      const lay = (name, x, y, n) => { const m = add(name, x, y, 0.36); if (!name.endsWith('one')) { this.counted.push([m]); this.steps.push(n); } };
+      sticks.forEach((k, i) => lay(k, left + big + bg + (i + 0.5) * R, 0, 10));
+      loose.forEach((k, i) => lay(k, left + big + bg + ww + gap + ((i % 5) + 0.5) * U, 1.36 - Math.floor(i / 5) * U - (i > 9 ? 0.3 : 0), 1));
+      this.step = 1;
+    } else if (op === 'x') {
       const cols = Math.min(5, a), rows = Math.ceil(a / 5), W = 1.72, H = 1.5; w = Math.max(3, cols * W) + 0.5; h = rows * H + 0.5;
       for (let i = 0; i < a; i++) {
         const row = Math.floor(i / 5), n = row === rows - 1 ? a - row * 5 : 5, x = ((i % 5) - (n - 1) / 2) * W, y = ((rows - 1) / 2 - row) * H - 0.12;
-        const nest = add('nest', x, y, 0.3); nest.userData.count = help === 2 ? 0 : b;
+        const nest = b > 3 ? null : add('nest', x, y, 0.3);
         if (help === 2) for (let e = 0; e < b; e++) this.counted.push([add('egg', x + (e - (b - 1) / 2) * 0.46, y + 0.2, 0.62)]);
-        else { const t = tile(b, 0.72); t.position.set(x, y + 0.14, 0.72); face.add(t); this.counted.push([nest]); }
+        else { const t = tile(b, 0.72); t.position.set(x, y + 0.14, 0.72); face.add(t); if (nest) this.counted.push([nest]); }
       }
       // Count in groups, because that is what multiplying is.
       if (help === 2) this.counted = Array.from({ length: a }, (_, i) => this.counted.slice(i * b, i * b + b).flat());
@@ -76,10 +101,7 @@ export class Board {
     face.add(k.mesh(paint));
     this.w = w + 0.5; this.h = h + 0.5; this.show = 1; this.grow = 0;
   }
-  /** Counting is possible unless a take-away starts from a number tile. */
-  get countable() { return this.counted.length > 0 && !(this.items.some((m) => m.geometry === shapes.gone) && !this.counted.length); }
-  pulse(i) { for (const m of this.counted[i] ?? []) m.userData.pulse = 1; return this.start + (i + 1) * this.step; }
-  /** Moves one red berry's worth of attention: where the first thing sits, in the world. */
+  pulse(i) { for (const m of this.counted[i] ?? []) m.userData.pulse = 1; return this.start + (this.steps ? this.steps.slice(0, i + 1).reduce((x, y) => x + y, 0) : (i + 1) * this.step); }
   update(dt, t) {
     this.grow = damp(this.grow, this.show, this.show ? 9 : 14, dt); this.group.visible = this.grow > 0.02; if (!this.group.visible || !this.face) return;
     this.face.scale.setScalar(this.grow); this.face.rotation.x = (1 - this.grow) * -0.6;

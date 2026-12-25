@@ -1,33 +1,34 @@
-// Progress lives in this browser. On a claude.ai page it is also kept with the account, so it follows to another device.
-const KEY = 'dragon-island';
-const blank = () => ({ version: 1, updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {} });
+// The player's progress: always on the device first, then copied to every other store that is available.
+import { COPIES, deviceStore } from './stores.js';
+
+const newId = () => globalThis.crypto?.randomUUID?.() ?? `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+const blank = () => ({ version: 1, id: newId(), updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {}, history: {} });
 
 export class Save {
-  constructor() {
-    let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage is off: play on */ }
-    this.data = { ...blank(), ...(old?.version === 1 ? old : {}) };
+  constructor(device = deviceStore, copies = COPIES) {
+    this.device = device; this.copies = copies; this.ready = [];
+    const old = device.read(); this.data = { ...blank(), ...(old?.version === 1 ? old : {}) };
   }
-  write() {
-    this.data.updated = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* storage is off */ }
-    this.#later();
-  }
-  erase() { const { lang, muted } = this.data; this.data = { ...blank(), lang, muted }; this.write(); }
-  /** Looks for newer progress from another device and hands it to `found`. */
+  write() { this.data.updated = Date.now(); this.device.write(this.data); this.#later(); }
+  /** Starts over as the same player. */
+  erase() { const { id, lang, muted } = this.data; this.data = { ...blank(), id, lang, muted }; this.write(); }
+  /** Looks in the other stores for newer progress and hands it to `found`, which returns false when it is not a good moment. */
   async connect(found) {
-    try {
-      if (!window.claude?.use) return;
-      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]); if (!db || !user) return;
-      const id = await user.id(); if (!id) return;
-      const doc = db.doc(`data/users/${id}/${KEY}`), snap = await doc.get();
-      if (snap.metadata?.fromCache && !snap.exists) return;
-      const far = snap.exists ? JSON.parse(snap.data().json) : null;
-      if (far?.version === 1 && far.updated > this.data.updated) { if (!found({ ...blank(), ...far })) return; try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* storage is off */ } }
-      this.doc = doc; if (this.data.updated && (!far || this.data.updated > far.updated)) this.#later();
-    } catch (e) { console.warn('Progress stays in this browser', e); }
+    for (const store of this.copies) {
+      try {
+        if (!(await store.open(this.data.id))) continue;
+        const far = await store.load();
+        if (far?.version === 1 && far.updated > this.data.updated) { if (!found({ ...blank(), ...far })) continue; this.device.write(this.data); }
+        this.ready.push(store); if (this.data.updated && (!far || this.data.updated > far.updated)) this.#later();
+      } catch (e) { console.warn('A copy of the progress could not be reached', e); }
+    }
   }
   #later() {
-    if (!this.doc || this.timer) return;
-    this.timer = setTimeout(async () => { const json = JSON.stringify(this.data); try { await this.doc.set({ json }); } catch (e) { console.warn('Could not save to the account', e); } this.timer = null; if (json !== JSON.stringify(this.data)) this.#later(); }, 2500);
+    if (!this.ready.length || this.timer) return;
+    this.timer = setTimeout(async () => {
+      const sent = this.data.updated;
+      for (const s of this.ready) try { await s.save(this.data); } catch (e) { console.warn('A copy of the progress could not be saved', e); }
+      this.timer = null; if (sent !== this.data.updated) this.#later();
+    }, 2500);
   }
 }

@@ -1,9 +1,9 @@
 # Dragon Island
 
-A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses an island by solving sums.
+A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses four islands by solving sums: plus and minus up to 20, plus and minus up to 100, and the tables up to 10 × 10. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
 
     npm install && npm run build   # writes dist/index.html, one file that also works offline
-    npm test                       # checks the learning engine
+    npm test                       # checks the learning, the report and the saving
 
 ## Put a version online
 
@@ -13,11 +13,36 @@ This needs one setting, once: Settings, Pages, Source: **GitHub Actions**.
 
 On that page, names and progress stay in the player's own browser. Nothing is sent anywhere.
 
+## For parents
+
+"For parents" on the first screen opens a report, behind a sum for grown-ups: days and minutes played, progress per week, mistakes and what lies behind them, what was remembered after days without practice, and tips.
+
 ## How it is made
 
-- `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. Add a skill to `SKILLS` and use it in `LESSONS` in `src/main.js`.
-- `src/stops.js` holds the six places, `src/dragon.js` the dragon, `src/board.js` the picture board, `src/island.js` the land.
+- `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop.
+- `src/history.js` keeps the diary behind the report (sums per day, mistakes, memory). `src/report.js` draws it.
+- `src/lands.js` describes the four islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way, `src/dragon.js` the dragon, `src/board.js` the picture board.
+- `src/save.js` saves the player, `src/stores.js` says where.
 - `src/lang.js` holds all texts in English, Dutch and German.
 - `kit.js`, `util.js`, `audio.js` and parts of `island.js` and `sparks.js` come from Tour Bus (GPL-3.0).
+
+## Keep progress on a central server
+
+Progress is one JSON object per player, with an `id` and the time of the last change in `updated`. It is always saved on the device first and then copied to every store in `COPIES` in `src/stores.js`. A store has three functions, so a server needs only this:
+
+```js
+export const serverStore = {
+  async open(id) { this.url = `https://example.com/players/${id}`; return true; },
+  async load() { const r = await fetch(this.url); if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return r.json(); },
+  async save(data) { const r = await fetch(this.url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }); if (!r.ok) throw new Error(r.status); },
+};
+export const COPIES = [claudeStore, serverStore];
+```
+
+Before you use this for real:
+
+- Add a sign-in. In this example, anyone who knows an id can read and change that player.
+- To continue on a second device, that device must use the same `id`, for example from the sign-in.
+- The newest save wins as a whole. Playing on two devices at the same moment loses what was done on one of them.
 
 Fonts: Lilita One and Nunito (SIL Open Font License). three.js is MIT licensed.

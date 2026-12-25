@@ -86,7 +86,15 @@ export class Dragon {
       k.ball(0.075, '#ffffff', { p: [-s * 0.03 + 0.06, 0.1, -0.18], s: [1, 1, 0.5], seg: 8, rows: 6, low: '#ffffff' });
       g.add(k.mesh(paint, false)); this.head.add(g); return g;
     });
-    this.#egg(c);
+    this.#egg(c); this.gear = -1; this.wear(this.worn ?? -1);
+  }
+  /** A present for every finished island: 1 a scarf, 2 a woolly hat as well, 3 a crown instead of the hat. */
+  wear(n) {
+    this.worn = n; if (this.gear === n) return; this.gear = n; this.clothes?.forEach((m) => m.parent?.remove(m)); this.clothes = [];
+    const on = (k, to) => { const m = k.mesh(paint); to.add(m); this.clothes.push(m); };
+    if (n >= 1) { const k = new Kit(); k.add(new THREE.TorusGeometry(0.72, 0.2, 10, 26).rotateX(Math.PI / 2), '#f2385a', { p: [0, 2.02, -0.08], s: [1, 0.95, 0.95], low: '#b81f40' }); k.round(0.36, 0.95, 0.16, 0.07, '#f2385a', { p: [0.38, 1.5, -0.98], r: [0.12, 0, 0.12], low: '#b81f40' }); k.round(0.38, 0.14, 0.18, 0.05, '#fff0cf', { p: [0.43, 1.12, -1.03], r: [0.12, 0, 0.12] }); on(k, this.body); }
+    if (n === 2) { const k = new Kit(); k.add(new THREE.SphereGeometry(0.8, 20, 10, 0, 6.2832, 0, 1.6), '#1f93b2', { p: [0, 1.22, 0.02], s: [1, 0.95, 0.95], low: '#11607a' }); k.add(new THREE.TorusGeometry(0.8, 0.16, 8, 24).rotateX(Math.PI / 2), '#fff0cf', { p: [0, 1.22, 0.02], s: [1, 1, 0.95], low: '#e3cfa0' }); k.ball(0.26, '#fff0cf', { p: [0, 2.08, 0.02], low: '#e3cfa0' }); on(k, this.head); }
+    if (n >= 3) { const k = new Kit(); k.add(new THREE.CylinderGeometry(0.62, 0.55, 0.34, 20, 1, true), GOLD, { p: [0, 1.62, 0], low: '#e0922a' }); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.add(new THREE.ConeGeometry(0.17, 0.46, 4), GOLD, { p: [Math.sin(a) * 0.6, 1.98, Math.cos(a) * 0.6], low: '#f0b040' }).ball(0.09, i % 2 ? '#f2385a' : '#1f93b2', { p: [Math.sin(a) * 0.62, 1.62, Math.cos(a) * 0.62], seg: 8, rows: 6 }); } on(k, this.head); }
   }
   #egg(c) {
     const on = this.shell?.visible ?? false, n = this.cracked ?? 0;

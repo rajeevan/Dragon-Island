@@ -14,6 +14,17 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
     L.solved(q, { tries: 1, ms: 3000 });
   }
 }
+{ // No sum belongs to two skills, all tables are there, and nothing goes past 100.
+  const keys = SKILLS.flatMap((s) => s.facts.map(([a, b]) => `${a}${s.op}${b}`)); assert.equal(new Set(keys).size, keys.length);
+  for (let a = 1; a <= 10; a++) for (let b = 2; b <= 10; b++) assert.ok(keys.includes(`${a}x${b}`));
+  for (const s of SKILLS) for (const [a, b] of s.facts) { const n = s.op === '+' ? a + b : s.op === '-' ? a - b : a * b; assert.ok(n >= 1 && n <= 100 && a <= 100, `${a}${s.op}${b}`); }
+  for (const s of SKILLS) { const h = s.facts.map(([a, b]) => s.hard(a, b)); assert.ok(Math.min(...h) < 0.3 && Math.max(...h) > 0.6, `${s.id} runs from easy to hard`); }
+}
+{ // Mixed stops use every skill they name, and only known sums are typed.
+  const { L } = make(9), ids = ['x2', 'x5', 'x10'], seen = new Set();
+  for (let i = 0; i < 40; i++) { const q = L.next(ids); seen.add(q.skill); if (q.type) assert.equal(q.help, 0); L.solved(q, { tries: 1, ms: 2000 }); }
+  assert.deepEqual([...seen].sort(), ids.sort());
+}
 { // A missed sum returns three questions later, with its pictures.
   const { L } = make(); L.data.levels.add10 = 1; const q = L.next('add10');
   assert.equal(q.help, 0); L.solved(q, { tries: 2, ms: 9000 });
@@ -42,5 +53,8 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   c.t += 2 * DAY; L.begin();
   const why = Array.from({ length: 8 }, () => { const q = L.next('sub10'); L.solved(q, { tries: 1, ms: 2000 }); return q; }).filter((q) => q.why === 'reminder');
   assert.equal(why.length, 2); assert.ok(why.every((q) => q.skill === 'add10'));
+}
+{ // Memory tests are told apart from ordinary practice.
+  const { L, c } = make(); const q = L.next('add10'); assert.equal(L.waited(q), 0); L.solved(q, { tries: 1, ms: 2000 }); assert.equal(L.waited(q), 0); c.t += DAY; assert.equal(L.waited(q), 1);
 }
 console.log('learning engine: all checks passed');

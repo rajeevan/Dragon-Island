@@ -62,7 +62,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .answers .right { background: var(--green); box-shadow: 0 5px 0 var(--green-deep); animation: pop .4s; } .answers .wrong { background: #e9d3a0; color: #a9824a; box-shadow: none; animation: shake .35s; cursor: default; }
 .answers .point { background: #ffd54a; color: var(--ink); box-shadow: 0 5px 0 #c98f1c; animation: glow 1s infinite; }
 @keyframes shake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } } @keyframes glow { 50% { transform: scale(1.08); } }
-.help { min-height: 48px; padding: 8px 22px 10px; border-radius: 16px; background: #f7e3b4; font-size: 19px; box-shadow: 0 4px 0 #cda766; }
+.long .sum { font-size: 46px; gap: 12px; } .help { min-height: 48px; padding: 8px 22px 10px; border-radius: 16px; background: #f7e3b4; font-size: 19px; box-shadow: 0 4px 0 #cda766; }
 
 .sheet { display: grid; place-items: center; padding: calc(var(--t) + 4px) 16px calc(var(--b) + 4px); background: rgba(60, 34, 12, .38); } .sheet.on { pointer-events: auto; }
 .card { width: min(100%, 440px); max-height: 100%; overflow: auto; padding: 24px 22px; background: var(--cream); border-radius: 26px; text-align: center; pointer-events: auto; }
@@ -79,10 +79,29 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .how { font-size: 15px; color: #7a4d26; } .two { display: flex; gap: 12px; margin-top: 14px; } .stop { flex: 1; min-height: 50px; padding: 8px; border-radius: 16px; background: #f7e3b4; font-size: 17px; box-shadow: 0 4px 0 #cda766; } .stop.go { background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-deep); } .stop:disabled { opacity: .6; box-shadow: none; }
 .confetti { overflow: hidden; } .confetti i { position: absolute; top: -20px; width: 11px; height: 16px; border-radius: 2px; animation: fall linear both; } @keyframes fall { to { transform: translateY(105vh) rotate(900deg); } }
 
+/* Typing an answer */
+.answers.keys { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px 7px; } .answers.keys button { min-height: 54px; font-size: 28px; border-radius: 14px; } .keys svg { width: 28px; display: block; margin: auto; } .keys [data-k=back] { background: #e9d3a0; color: var(--ink); box-shadow: 0 5px 0 #cda766; } .keys .go { background: var(--green); box-shadow: 0 5px 0 var(--green-deep); }
+
+/* Islands on the map */
+.land { margin-top: 12px; text-align: left; } .land summary, .land.shut { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 50px; padding: 8px 14px; border-radius: 16px; background: var(--teal); color: #fff; font: 400 20px "Lilita One", sans-serif; cursor: pointer; list-style: none; }
+.land summary::-webkit-details-marker { display: none; } .land small { font: 800 14px "Nunito", sans-serif; text-align: right; } .land.shut { background: #ecd9a8; color: #7a5a30; cursor: default; } .land .stops { margin-top: 8px; }
+
+/* The parents' report */
+.card.wide { width: min(100%, 680px); } .wide section { margin-top: 24px; text-align: left; } .wide section > h3 { font-size: 23px; margin-bottom: 8px; } .wide h4 { font: 800 16px "Nunito", sans-serif; margin: 12px 0 2px; } .note { font-size: 14.5px; color: #7a4d26; } .now { font-size: 16px; } .now b { color: var(--teal-deep); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; } .tiles div { padding: 10px 12px 12px; border-radius: 16px; background: #f7e3b4; text-align: left; } .tiles span { display: block; font-size: 14.5px; line-height: 1.2; } .tiles b { display: block; font: 400 34px/1.15 "Lilita One", sans-serif; } .tiles small { font-size: 13.5px; color: #7a4d26; }
+.tips { padding: 0; list-style: none; display: grid; gap: 8px; } .tips li { padding: 11px 14px; border-radius: 14px; background: #dff0ea; font-size: 16px; line-height: 1.4; }
+.wide select { width: 100%; min-height: 48px; padding: 0 12px; border: 3px solid #cda766; border-radius: 14px; background: #fff; color: var(--ink); font: 800 16px "Nunito", sans-serif; }
+.plot { position: relative; } .plot svg { display: block; width: 100%; overflow: visible; } .plot text { font: 800 15px "Nunito", sans-serif; fill: #7a4d26; } .plot .end { font-size: 17px; fill: var(--ink); } .grid { stroke: #e6d3a4; stroke-width: 1; } .plot circle { stroke: var(--cream); stroke-width: 2; }
+.plot button { position: absolute; width: 32px; height: 44px; margin: -22px 0 0 -16px; padding: 0; background: none; } .plot button span { position: absolute; left: 50%; bottom: 38px; z-index: 2; width: max-content; padding: 6px 12px; border-radius: 10px; background: var(--ink); color: #fff; font: 800 14px/1.35 "Nunito", sans-serif; transform: translateX(-50%); visibility: hidden; pointer-events: none; } .plot button b { display: block; font-size: 17px; } .plot button:first-of-type span { left: 0; transform: none; } .plot button:last-of-type:not(:first-of-type) span { left: auto; right: 0; transform: none; } .plot button:hover span, .plot button:focus span { visibility: visible; }
+.wide summary { min-height: 40px; padding-top: 9px; font-size: 15px; color: var(--teal-deep); cursor: pointer; } .wide table { width: 100%; border-collapse: collapse; font-size: 14.5px; } .wide th, .wide td { padding: 5px 6px; text-align: left; border-bottom: 1px solid #e6d3a4; }
+.misses { list-style: none; padding: 0; } .misses li { display: flex; flex-wrap: wrap; gap: 2px 14px; justify-content: space-between; align-items: baseline; padding: 7px 0; border-bottom: 1px solid #e6d3a4; } .misses b { font: 400 21px "Lilita One", sans-serif; } .misses span { font-size: 15px; }
+.bars { list-style: none; padding: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(32px, max-content); gap: 9px 10px; align-items: center; margin: 6px 0; font-size: 15px; line-height: 1.25; } .bars li { display: contents; } .bars i { height: 14px; border-radius: 4px; background: #f3e2b6; } .bars u { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--teal); }
+.bar { gap: 2px; }
+
 /* A phone on its side: the question moves to the right, the picture stays on the left. */
 @media (orientation: landscape) and (max-height: 560px) {
   .ask, .talk { left: auto; right: 14px; top: 0; bottom: 0; margin: auto 0; width: 41vw; height: max-content; max-height: calc(100% - 16px); overflow: auto; padding: 12px 14px 16px; } .pause { right: calc(41vw + 28px); }
-  .sum { font-size: 38px; gap: 10px; } .answers { grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; } .answers button { min-height: 52px; font-size: 30px; } .talk p { font-size: 18px; }
+  .sum { font-size: 38px; gap: 10px; } .answers { grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; } .answers button { min-height: 52px; font-size: 30px; } .answers.keys { grid-template-columns: repeat(4, 1fr); gap: 7px; } .answers.keys button { min-height: 44px; } .keys [data-k=back] { order: 1; } .keys .go { order: 2; } .talk p { font-size: 18px; }
   .title { padding-top: 6px; } .title .big { width: 300px; } .title header p { font-size: 18px; margin: 0; } .depart { width: 100%; max-width: 640px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } .depart .languages { margin-top: 10px; } .place { margin: 0; } .place[hidden] + .main { grid-column: 1 / -1; }
   .cheer { right: 41vw; top: 40%; }
 }
