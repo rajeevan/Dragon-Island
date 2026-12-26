@@ -3,14 +3,16 @@
 import * as THREE from 'three';
 import { PLANTS, sea } from './island.js';
 import { Kit, glow, paint, paintTwoSided } from './kit.js';
-import { LANDS } from './lands.js';
+import { LANDS, SHAPES, SHAPE_LAND } from './lands.js';
 import { spot } from './kid.js';
 import { PER_ISLAND } from './lessons.js';
 import { clamp, damp, makeRng, smooth } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TOP = 1.5, R = 7;
+/** Every island on the map: the islands of the journey, then Shape Island, the side quest. */
+const ALL = [...LANDS, SHAPE_LAND];
 /** Where the islands lie, with room between them for a bridge. They wind in rows: of five on a wide screen, of three on a tall one. */
-const places = (w, h) => { const per = w > h ? 5 : 3, rows = Math.ceil(LANDS.length / per); return LANDS.map((_, i) => {
+const places = (w, h) => { const per = w > h ? 5 : 3, rows = Math.ceil(ALL.length / per); return ALL.map((_, i) => {
   const row = Math.floor(i / per), n = i % per, k = row % 2 ? per - 1 - n : n, mid = (per - 1) / 2;
   return w > h ? V((k - mid) * 26, 0, ((rows - 1) / 2 - row) * 25 + (k % 2 ? 2.5 : -2.5)) : V((k - mid) * 22, 0, ((rows - 1) / 2 - row) * 26 + (k === 1 ? -2.5 : 2.5));
 }); };
@@ -41,6 +43,7 @@ const SIGNS = {
   measure: (k) => { k.group({ p: [0, 0, -0.9], r: [0, 0, 0.35] }, () => { k.box(1.7, 6.6, 0.45, '#ffd982', { low: '#f0b84a' }); for (let n = 1; n < 12; n++) k.box(n % 2 ? 0.55 : 0.95, 0.12, 0.08, '#5a3418', { p: [-0.55 + (n % 2 ? -0.02 : 0.18), n * 0.54, 0.25], low: '#5a3418' }); }); k.group({ p: [1.6, 0, -0.4], r: [0, 0, -0.32] }, () => k.cyl(0.6, 0.6, 4, '#f0602a', { seg: 6, low: '#ac3510' }).add(new THREE.ConeGeometry(0.6, 1.1, 6), '#f7d9a8', { p: [0, 4.55, 0], low: '#e0b070' }).add(new THREE.ConeGeometry(0.22, 0.42, 6), '#3a2115', { p: [0, 4.92, 0], low: '#3a2115' })); },
   weight: (k) => { k.cyl(0.28, 0.5, 5.2, '#a87445', { p: [0, 0, -0.8], seg: 8, low: '#6d4426' }).ball(0.42, '#ffd15a', { p: [0, 5.3, -0.8] }); k.group({ p: [0, 5, -0.8], r: [0, 0, 0.14] }, () => k.box(6.4, 0.32, 0.4, '#c98f52', { centered: true, low: '#8a5a33' })); for (const [s, y] of [[-1, 2.1], [1, 2.95]]) { k.cyl(0.05, 0.05, 2.4, '#6d4426', { p: [s * 3, y, -0.8], seg: 5 }).cyl(1.35, 0.8, 0.45, '#ffd15a', { p: [s * 3, y - 0.3, -0.8], seg: 18, low: '#c98a1c' }); } k.box(1.1, 1, 1, '#f2385a', { p: [-3, 2.2, -0.8], low: '#a5173a' }).cyl(0.35, 0.55, 0.7, '#5b6f80', { p: [3, 3.05, -0.8], seg: 12, low: '#33414f' }); },
   story: (k) => { for (const s of [-1, 1]) k.group({ p: [0, 1.5, -0.6], r: [0.75, 0, s * 0.22] }, () => k.round(3.2, 0.3, 4.4, 0.08, '#9a3f5f', { p: [s * 1.62, -0.2, 0], low: '#6a2440' }).round(3, 0.4, 4.1, 0.08, '#fff4d8', { p: [s * 1.55, 0.05, 0], low: '#e8d4a8' }).box(2, 0.06, 1.5, s < 0 ? '#8fd8f0' : '#ffc4dc', { p: [s * 1.6, 0.27, -0.8], low: s < 0 ? '#8fd8f0' : '#ffc4dc' }).box(2.2, 0.06, 0.2, '#b08a5a', { p: [s * 1.6, 0.27, 0.6] }).box(2.2, 0.06, 0.2, '#b08a5a', { p: [s * 1.6, 0.27, 1.2] })); k.add(new THREE.OctahedronGeometry(0.8), '#ffd84a', { p: [0, 5, -0.6], s: [0.8, 1.2, 0.5], flat: true, low: '#e0922a' }); },
+  shapes: (k) => { k.round(2.4, 2.4, 2.4, 0.2, '#f08a5a', { p: [-0.9, 0, -1.4], low: '#b4532c' }).round(1.6, 1.6, 1.6, 0.15, '#5fc0d8', { p: [-0.9, 2.4, -1.4], r: [0, 0.5, 0], low: '#2f7f9a' }).add(new THREE.ConeGeometry(1.7, 3.2, 4), '#ffcf5a', { p: [1.9, 1.6, -0.8], r: [0, 0.4, 0], flat: true, low: '#c98f2a' }).ball(0.8, '#f27a96', { p: [0.9, 0.8, 0.8], low: '#b0405e' }); },
   clock: (k) => { k.box(2.6, 4.4, 2.2, '#e6d0a8', { p: [0, 0, -1], low: '#c2a06c' }).add(new THREE.ConeGeometry(2.05, 2.2, 4), '#1f93b2', { p: [0, 5.5, -1], r: [0, Math.PI / 4, 0], low: '#11607a' }).cyl(1.15, 1.15, 0.22, '#ffd15a', { centered: true, p: [0, 3.1, 0.14], r: [Math.PI / 2, 0, 0], seg: 18, low: '#e0922a' }).cyl(0.95, 0.95, 0.26, '#fffaf0', { centered: true, p: [0, 3.1, 0.16], r: [Math.PI / 2, 0, 0], seg: 18, low: '#fffaf0' }).box(0.14, 0.65, 0.08, '#1f93b2', { p: [0, 3.1, 0.34] }).box(0.14, 0.45, 0.08, '#f0602a', { p: [0.16, 3.1, 0.36], r: [0, 0, -1.2] }); },
 };
 
@@ -51,7 +54,7 @@ export class World {
     const sun = (this.sun = new THREE.DirectionalLight('#fff0cf', 2.4)); sun.position.set(-45, 80, 40); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 5, far: 220 }); sun.shadow.normalBias = 0.12; scene.add(sun);
     this.fogged = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#8fa6bc' });
     const puff = new Kit(); for (const [x, y, z, r] of [[0, 0, 0, 1.7], [1.9, -0.2, 0.2, 1.3], [-1.9, -0.2, 0.1, 1.35], [0.8, 0.7, -0.4, 1.2]]) puff.ball(r, '#ffffff', { p: [x, y, z], s: [1, 0.7, 1], low: '#d3e2ee', seg: 12, rows: 8 }); const cloud = puff.geometry();
-    this.isles = LANDS.map((l, i) => {
+    this.isles = ALL.map((l, i) => {
       const g = new THREE.Group(), k = new Kit(), rng = makeRng(l.seed), c = l.ground; k.cyl(R, R * 1.12, 1.6, c.beach, { p: [0, -0.9, 0], seg: 26, low: c.wet }).cyl(R * 0.82, R * 0.9, 0.9, c.grass, { p: [0, 0.6, -0.3], seg: 22, low: c.deep }); k.group({ p: [0, TOP - 0.05, -1.4] }, () => SIGNS[l.sign ?? l.plants](k));
       const parts = [new THREE.Mesh(k.geometry(), paintTwoSided)], [a, b] = PLANTS[l.plants]();
       for (let n = 0; n < 7; n++) { const t = 0.35 + n * 0.72 + rng() * 0.25, m = new THREE.Mesh(n % 2 ? a : b, paintTwoSided); if (Math.sin(t) < -0.35) continue; m.position.set(Math.cos(t) * R * 0.66, TOP - 0.1, -Math.sin(t) * R * 0.62 - 0.4); m.rotation.y = rng() * 6; m.scale.setScalar(0.33 + rng() * 0.1); parts.push(m); }
@@ -62,7 +65,7 @@ export class World {
     this.wave = new THREE.Mesh(new Kit().add(new THREE.TorusGeometry(R * 1.2, 0.1, 5, 40).rotateX(Math.PI / 2), '#ffffff', { low: '#ffffff' }).geometry(), glow); scene.add(this.wave); this.at = 0; this.trip = null; this.p = V(0, 0, 0); this.yaw = REST;
   }
   /** Which islands are open, and where the dragon is. */
-  set(done, all, at) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || i * PER_ISLAND <= done; x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); this.laid = null; }
+  set(done, all, at) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || (i === SHAPES ? done >= PER_ISLAND : i * PER_ISLAND <= done); x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); this.laid = null; }
   isOpen(i) { return this.isles[i].open; }
   /** Everything the camera has to keep in view, between the title and the buttons. */
   frame(camera, w, h) {
@@ -77,7 +80,7 @@ export class World {
   /** Bridges for the islands as they lie now: rope close up, stepping stones from far. */
   #bridges() {
     const key = `${this.close}${this.isles.map((x) => +x.open).join('')}${this.isles[1].g.position.x}`; if (key === this.laid) return; this.laid = key;
-    this.joins.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); }); this.joins = this.isles.slice(1).map((x, i) => { const m = bridge(this.close, this.isles[i].g.position, x.g.position, x.open); this.scene.add(m); return m; });
+    this.joins.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); }); this.joins = this.isles.slice(1, LANDS.length).map((x, i) => { const m = bridge(this.close, this.isles[i].g.position, x.g.position, x.open); this.scene.add(m); return m; });
   }
   /** Points the camera at the part of the map that is in view. */
   look(camera) { const v = this.view; if (!v) return; camera.clearViewOffset(); camera.position.copy(v.dir).multiplyScalar(v.D / this.zoom).add(this.pan); camera.lookAt(this.pan); camera.setViewOffset(v.w, v.h, 0, v.off / this.zoom, v.w, v.h); camera.updateMatrixWorld(); }

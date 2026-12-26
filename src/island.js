@@ -251,7 +251,7 @@ function stars(scene) {
 
 export class Island {
   constructor(index = 0) {
-    land = LANDS[index]; this.index = index;
+    land = typeof index === 'object' ? index : LANDS[index]; this.index = index;
     const scene = (this.scene = new THREE.Scene()); scene.fog = new THREE.Fog(land.sky.fog, 130, 900);
     this.time = { value: 0 };
     this.sky = sky(scene); scene.add(ground(), path(), sea(this.time)); plants(scene); this.smoke = peaks(scene); if (land.lava) scene.add(lava(this.time)); if (land.stars) stars(this.sky);
