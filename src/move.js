@@ -26,7 +26,7 @@ function clean(p) {
   const known = (id, slot) => typeof id === 'string' && Object.hasOwn(ITEM, id) && (!slot || ITEM[id].slot === slot), done = int(p.done, LESSONS.length), hearts = int(p.hearts, 1e6), e = p.earned;
   return {
     version: 1, route: int(p.route, ROUTE, 1) || 1, id: /^[\w-]{4,60}$/.test(p.id) ? p.id : null, updated: num(p.updated), hearts, done, spent: int(p.spent, hearts), player: text(p.player, 12), name: text(p.name, 12) || (done ? 'Pip' : null), color: known(p.color, 'color') ? p.color : done ? 'ember' : null,
-    lang: ['en', 'nl', 'de'].includes(p.lang) ? p.lang : null, muted: p.muted === true, openAll: p.openAll === true, reviewPays: p.reviewPays !== false, lineNumbers: p.lineNumbers !== false, bow: int(p.bow, 1e4),
+    lang: ['en', 'nl', 'de'].includes(p.lang) ? p.lang : null, muted: p.muted === true, openAll: p.openAll === true, reviewPays: p.reviewPays !== false, lineNumbers: p.lineNumbers !== false, hideAnswers: p.hideAnswers === true, bow: int(p.bow, 1e4),
     owned: [...new Set(Array.isArray(p.owned) ? p.owned.filter((id) => known(id)) : [])],
     wears: map(p.wears, /^\w+$/, (id, slot) => (SLOTS[slot] && known(id, slot) ? id : null)), off: Object.keys(SLOTS).filter((s) => SLOTS[s].none && p.wears?.[s] === null),
     earned: isMap(e) ? { stops: stops(e.stops), path: map(e.path, COUNT, (x) => int(x, 2 ** 31 - 1, -1)), review: isMap(e.review) && DAY.test(e.review.day) ? { day: e.review.day, n: int(e.review.n, 99), bonus: e.review.bonus === true } : null } : null,

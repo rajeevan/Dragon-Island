@@ -150,10 +150,10 @@ class Game {
     const more = again && opening ? ` ${t('practice', {}, this.outfit.charm)}` : ''; await go(this.hud.talk(t('intro', { name }, all) + more, t('ready')));
     // One sum for every piece. After mistakes, one or two more come before the last piece. Halfway there is a treat.
     for (let n = 1, half = false; done < PIECES; n++) {
-      if (shoots(all) && done === PIECES - 1 && n >= SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(1.4)); await this.#shoot(go, lesson); this.#earn(payPiece(d, all, done)); this.#piece(i, done++); this.hud.progress(1); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35))); break; }
-      L.form = formsOf(all)[done < PIECES / 2 ? 0 : 1]; await this.#sum(go, L.next(lesson.skill)); this.mode = 'story'; this.hud.cheer(this.#praise());
+      if (shoots(all) && done === PIECES - 1 && n >= SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(1.4)); const wrong = await this.#shoot(go, lesson); this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress(1); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35))); break; }
+      L.form = formsOf(all)[done < PIECES / 2 ? 0 : 1]; const wrong = await this.#sum(go, L.next(lesson.skill)); this.mode = 'story'; this.hud.cheer(this.#praise());
       if (done === PIECES - 1 && n < SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(0.8)); continue; }
-      this.#earn(payPiece(d, all, done)); this.#piece(i, done++); this.hud.progress(done / PIECES); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35)));
+      this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress(done / PIECES); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35)));
       if (done === PIECES / 2 && !half) { half = true; await this.#event(go, this.events = (this.events ?? -1) + 1); }
     }
     await this.#reward(go, i);
@@ -190,21 +190,21 @@ class Game {
     const gift = i === PER_ISLAND - 1 && news && ITEMS.find((x) => x.gift === this.land); if (gift) delete d.wears[gift.slot]; this.clothe();
     this.#earn(payStop(d, all)); this.save.write(); this.hud.show('play'); if (!first) this.hud.cheer(t('outro', { name: d.name }, all)); await go(this.wait(2.2)); this.hud.progress(null);
   }
-  /** One sum, with as much help as it takes. Resolves to true for a quick, unaided answer. */
+  /** One sum, with as much help as it takes. Resolves to the number of wrong picks. When parents hide the answers, a wrong pick never leads to the right one being shown. */
   #sum(go, q) {
     q.split = q.form === 'answer' ? split(q.op, q.a, q.b) : null; this.mode = 'ask'; this.hud.cheer(''); if (q.help) this.board.set(q); else this.board.hide(); this.#boardSpot();
-    q.stop = q.why === 'learn' && this.learner.course ? this.land * PER_ISLAND + this.at : -1; this.question = q; let tries = 0, helped = false, counting = 0; const from = this.time, given = [], waited = this.learner.waited(q);
-    const showAll = () => { q.help = 2; this.board.set(q); this.#boardSpot(); this.hud.helpLabel(2); };
+    q.stop = q.why === 'learn' && this.learner.course ? this.land * PER_ISLAND + this.at : -1; this.question = q; let tries = 0, wrong = 0, helped = false, counting = 0; const secret = this.save.data.hideAnswers === true, from = this.time, given = [], waited = this.learner.waited(q);
+    const showAll = () => { q.help = 2; this.board.set(q); this.#boardSpot(); this.hud.helpLabel(secret && wrong ? null : 2); };
     const count = async () => {
-      if (q.form !== 'answer') { await this.wait(1.2); if (this.question === q) this.hud.point(q.want); return; }
+      if (q.form !== 'answer') { await this.wait(1.2); if (this.question === q && !secret) this.hud.point(q.want); return; }
       const my = ++counting, run = this.run, live = () => my === counting && run === this.run && this.mode === 'ask';
       await this.wait(q.op === '-' && q.a <= 20 ? 1.3 : 0.5);
       for (let i = 0; i < this.board.counted.length; i++) { if (!live()) return; const n = this.board.pulse(i); this.hud.words(String(n), true); this.sound.count(i); await this.wait(q.op === 'x' || this.board.steps?.[i] === 10 ? 0.75 : 0.42); }
-      if (live() && tries > 1) this.hud.point(q.answer);
+      if (live() && tries > 1 && !secret) this.hud.point(q.answer);
     };
     // Bigger sums are worked out in small steps, after a slip or a question. For plus and minus, the first sum of a new kind offers it.
     const guide = () => {
-      counting++; q.help = 2; q.guided = true; this.board.set(q); this.hud.guide(q, { step: (part) => this.board.focus(q, part), good: (i) => { this.sound.count(i * 3 + 2); this.dragon.chomp(); }, slip: () => { this.sound.hmm(); this.dragon.wonder(); }, answer: on.answer }); this.#boardSpot();
+      counting++; q.help = 2; q.guided = true; this.board.set(q); this.hud.guide(q, { step: (part) => this.board.focus(q, part), good: (i) => { this.sound.count(i * 3 + 2); this.dragon.chomp(); }, slip: () => { wrong++; this.sound.hmm(); this.dragon.wonder(); }, answer: on.answer }); this.#boardSpot();
     };
     // For plus and minus the child chooses how: splitting, the number line, or trying alone.
     const choose = () => { counting++; this.board.hide(); this.hud.ways(q, { split: guide, self: () => {}, other: choose, move: (n) => this.sound.count(n % 10) }); };
@@ -213,20 +213,21 @@ class Game {
       answer: (n) => {
         tries++;
         if (n !== q.want) {
+          wrong++;
           if (q.form === 'answer') given.push(n);
-          this.sound.hmm(); this.dragon.wonder(); if (this.hud.guiding === 'line') { this.hud.words(t('lineEnd')); return false; } if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return false; } if (q.help < 2) showAll(); else if (tries === 1) this.board.set(q); this.#boardSpot();
+          this.sound.hmm(); this.dragon.wonder(); if (this.hud.guiding === 'line') { this.hud.words(t('lineEnd')); return false; } if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return false; } if (q.help < 2) showAll(); else if (tries === 1) this.board.set(q); this.#boardSpot(); if (secret) { counting++; this.hud.helpLabel(null); this.hud.words(t('retry')); return false; }
           this.hud.words(t(tries > 1 ? 'together' : 'retry')); if (tries > 1) count(); return false;
         }
         counting++; this.question = null; const ms = (this.time - from) * 1000, quick = this.learner.solved(q, { tries, helped, ms }); this.history.answer(q, { tries, helped, ms, given, waited }); this.save.write();
         this.sound.heart(this.learner.streak, quick); this.dragon.jump(); this.kid.jump(); this.sparks.burst(this.dragon.inEgg ? this.#near(0, 2.5, 1) : this.dragon.mouth, 12);
-        this.wait(0.75).then(() => { this.hud.ask(null); this.board.hide(); done(quick); }); return true;
+        this.wait(0.75).then(() => { this.hud.ask(null); this.board.hide(); done(wrong); }); return true;
       },
       help: () => { helped = true; if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return; } if (q.help < 2) showAll(); else count(); },
     }); if (teach) on.help(); }));
   }
-  /** The bow and arrow puzzle: shoot the number that is missing, or both once the child is ahead and makes no mistakes. Resolves when it is solved. A miss costs nothing. */
+  /** The bow and arrow puzzle: shoot the number that is missing, or both once the child is ahead and makes no mistakes. Resolves to the number of wrong shots once it is solved. */
   async #shoot(go, lesson) {
-    const d = this.save.data, ahead = d.bow >= CLEAN && !this.learner.misses, p = puzzle(lesson, (id) => ahead && this.learner.level(id) >= READY), how = t(p.slots === 1 ? 'aimOne' : 'aim'), A = this.archery, at = onPath(this.s); let hit = [], slips = 0, helped = false;
+    const d = this.save.data, ahead = d.bow >= CLEAN && !this.learner.misses, p = puzzle(lesson, (id) => ahead && this.learner.level(id) >= READY), how = t(p.slots === 1 ? 'aimOne' : 'aim'), A = this.archery, at = onPath(this.s); let hit = [], slips = 0, secret = d.hideAnswers === true, helped = false;
     A.group.position.copy(this.#near(this.wide ? BESIDE.x : 0, 0, 0)); A.group.rotation.y = at.yaw; this.mode = 'shoot'; this.sound.shimmer(); A.set(p.numbers, this.wide);
     const numbers = () => hit.map((i) => p.numbers[i]), show = (state) => this.hud.shoot(p, numbers(), state);
     const hint = () => { let way = solution(p, hit); if (!way) { hit = []; A.again(); show(); way = solution(p); } A.glow([way.find((i) => !hit.includes(i))]); this.hud.words(t('fits')); };
@@ -237,10 +238,10 @@ class Game {
       hit.push(i); A.glow(null); this.sparks.burst(A.spot(i), 16); this.sound.count(hit.length * 3); show(); this.hud.words('');
       if (hit.length < p.slots) return;
       const made = worth(p, numbers()); if (made === p.goal) { show('right'); done(); return; }
-      show('wrong'); this.sound.hmm(); this.dragon.wonder(); this.hud.words(t('makes', { n: made, goal: p.goal })); await go(this.wait(2.2)); hit = []; slips++; A.again(); show(); if (slips > 1) hint(); else this.hud.words(how);
+      show('wrong'); this.sound.hmm(); this.dragon.wonder(); this.hud.words(t('makes', { n: made, goal: p.goal })); await go(this.wait(2.2)); hit = []; slips++; A.again(); show(); if (slips > 1 && !secret) hint(); else this.hud.words(how);
     }; }));
     d.bow = slips || helped ? 0 : (d.bow ?? 0) + 1;
-    this.fire = null; this.sound.heart(3, true); this.dragon.jump(); this.kid.jump(); this.hud.onHelp = null; await go(this.wait(0.7)); A.leave(); this.hud.cheer(this.#praise()); await go(this.wait(0.7)); this.hud.ask(null); A.clear(); this.mode = 'story';
+    this.fire = null; this.sound.heart(3, true); this.dragon.jump(); this.kid.jump(); this.hud.onHelp = null; await go(this.wait(0.7)); A.leave(); this.hud.cheer(this.#praise()); await go(this.wait(0.7)); this.hud.ask(null); A.clear(); this.mode = 'story'; return slips;
   }
   #earn(n) { if (!n) return; this.save.data.hearts += n; this.hud.hearts(purse(this.save.data), true); }
   async #walk(go, i) {
@@ -252,7 +253,7 @@ class Game {
     const d = this.save.data, name = d.name, n = 6, from = this.#landOf(d.done) * PER_ISLAND; await this.#travel(go, this.#landOf(d.done)); this.at = Math.min(d.done - from, 5);
     this.#dress(d.done); this.#place(STOPS_AT[this.at]); this.stops.forEach((s, i) => s.reset(from + i < d.done)); this.cut = true; this.dragon.setEgg(false); this.learner.begin(null, 6, before(d.done)); this.stage = true;
     this.hud.show('play'); this.hud.hearts(purse(d)); this.hud.progress(0, n); this.mode = 'story'; await go(this.wait(0.4)); await go(this.hud.talk(`${t('snack', { name })} ${t('snackSub')}`, t('ready')));
-    for (let i = 0; i < n; i++) { const q = this.learner.nextReminder(); if (!q) break; await this.#sum(go, q); this.#earn(payReview(d, dayKey(Date.now()))); this.save.write(); this.mode = 'story'; this.dragon.chomp(); this.hud.cheer(this.#praise()); this.hud.progress((i + 1) / n, n); await go(this.wait(1.1)); }
+    for (let i = 0; i < n; i++) { const q = this.learner.nextReminder(); if (!q) break; const wrong = await this.#sum(go, q); this.#earn(payReview(d, dayKey(Date.now()), false, wrong)); this.save.write(); this.mode = 'story'; this.dragon.chomp(); this.hud.cheer(this.#praise()); this.hud.progress((i + 1) / n, n); await go(this.wait(1.1)); }
     this.sound.fanfare(); this.hud.confetti(); this.dragon.jump(); this.#earn(payReview(d, dayKey(Date.now()), true)); this.save.write(); await go(this.wait(2));
   }
   async #fly(go) {

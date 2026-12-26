@@ -111,6 +111,17 @@ export class Hud {
     box.querySelector('p').textContent = text; box.querySelector('button').textContent = button;
     return new Promise((r) => { this.done = () => { this.done = null; box.classList.remove('on'); r(); }; });
   }
+  /** Whether parents keep the answers hidden after a wrong pick. */
+  get secret() { return this.game.save.data.hideAnswers === true; }
+  /** The number keys. What is typed shows in `slot`, and goes to `give`. */
+  #keys(slot, give) {
+    let typed = ''; const a = this.$('.answers'); a.classList.remove('sums'); a.classList.add('keys'); this.onAnswer = null; slot.textContent = '?';
+    a.innerHTML = [1, 2, 3, 4, 5, 'back', 6, 7, 8, 9, 0, 'ok'].map((k) => `<button data-do="key" data-k="${k}" ${k === 'back' ? `aria-label="${t('clear')}"` : k === 'ok' ? `class="go" aria-label="${t('ok')}"` : ''}>${k === 'back' ? I.back : k === 'ok' ? I.check : k}</button>`).join('');
+    this.onKey = (k) => {
+      if (k === 'ok') { if (typed) { const n = +typed; typed = ''; give(n); } return; }
+      typed = k === 'back' ? typed.slice(0, -1) : typed.length < 3 ? (typed === '0' ? '' : typed) + k : typed; slot.textContent = typed || '?';
+    };
+  }
   /** Shows a sum. `on.answer(n)` returns true when right. */
   ask(q, choices, on) {
     const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining'); this.$('.ways').hidden = true; this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
@@ -119,28 +130,23 @@ export class Hud {
     const label = (n) => (q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match');
     const tale = t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]); this.words(tale && !(q.op === 'x' && q.a === 1) ? tale : q.form === 'missing' ? t('missing') : q.form === 'match' ? t('match', q) : t(q.op === '+' ? 'plus' : q.op === '-' ? 'minus' : q.b > 3 ? (q.a === 1 ? 'rows1' : 'rows') : q.a === 1 ? 'times1' : 'times', q)); box.classList.toggle('long', q.a > 9 && q.b > 9);
     const ways = q.split && q.op !== 'x', help = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.onHelp = help; this.helpLabel(q.split ? (ways ? 'ways' : 'hint') : q.help); this.sayNow = () => { const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : tale ? tale : t('howMuch', { sum: s(q.b) })); };
-    const right = (n) => { this.$('.sum i').textContent = label(n); this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = this.onKey = null; }, wrong = [];
+    const right = (n) => { this.$('.sum i').textContent = label(n); this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = this.onKey = null; }, wrong = [], hides = this.secret && q.form !== 'match';
+    const type = () => this.#keys(this.$('.sum i'), (n) => { if (on.answer(n)) right(n); else { wrong.push(n); if (this.guiding !== q) { this.onKey = null; pick(); } } });
     const pick = () => {
-      if (this.onAnswer || !this.onHelp) return; this.onKey = null; this.$('.sum i').textContent = '?'; const a = this.$('.answers'); a.classList.remove('keys');
+      if (this.onAnswer || !this.onHelp) return; if (hides && (wrong.length || q.type)) { if (!this.onKey) type(); return; } this.onKey = null; this.$('.sum i').textContent = '?'; const a = this.$('.answers'); a.classList.remove('keys');
       a.innerHTML = choices.map((n) => `<button data-do="answer" data-n="${n}" ${wrong.includes(n) ? 'disabled class="wrong"' : ''}>${label(n)}</button>`).join('');
-      this.onAnswer = (n, b) => { if (on.answer(n)) { b.classList.add('right'); right(n); } else { wrong.push(n); if (this.guiding !== q) { b.classList.add('wrong'); b.disabled = true; } } };
+      this.onAnswer = (n, b) => { if (on.answer(n)) { b.classList.add('right'); right(n); } else { wrong.push(n); if (this.guiding === q) return; if (hides) { this.onAnswer = null; pick(); } else { b.classList.add('wrong'); b.disabled = true; } } };
     };
-    // Back from a helper to the four answers. Wrong ones stay crossed out.
-    this.again = () => { this.guiding = this.onAnswer = null; this.onHelp = help; pick(); };
+    // Back from a helper to the four answers. Wrong ones stay crossed out. With hidden answers a wrong pick leaves the number keys, so nothing can be found by crossing out.
+    this.again = () => { this.guiding = this.onAnswer = this.onKey = null; this.onHelp = help; pick(); };
     if (!q.type) { pick(); return; }
     // Typed answers: one try from memory. After a slip the four answers and the picture come to help.
-    let typed = ''; const a = this.$('.answers'); a.classList.add('keys');
-    a.innerHTML = [1, 2, 3, 4, 5, 'back', 6, 7, 8, 9, 0, 'ok'].map((k) => `<button data-do="key" data-k="${k}" ${k === 'back' ? `aria-label="${t('clear')}"` : k === 'ok' ? `class="go" aria-label="${t('ok')}"` : ''}>${k === 'back' ? I.back : k === 'ok' ? I.check : k}</button>`).join('');
-    this.words(t('typeIt'));
-    this.onKey = (k) => {
-      if (k === 'ok') { if (!typed) return; const n = +typed; if (on.answer(n)) right(n); else { wrong.push(n); if (this.guiding !== q) pick(); } return; }
-      typed = k === 'back' ? typed.slice(0, -1) : typed.length < 3 ? (typed === '0' ? '' : typed) + k : typed; this.$('.sum i').textContent = typed || '?';
-    };
+    type(); this.words(t('typeIt'));
   }
   /** The bow and arrow puzzle: the sum with a place for every number that was hit. `state` is 'right' or 'wrong' once all are filled. */
   shoot(p, hit, state = '') {
     const box = this.$('.ask'), s = sign(p.op), slot = (i) => `<i class="slot ${hit[i] === undefined ? '' : state || 'full'}">${hit[i] ?? '?'}</i>`; box.classList.add('on', 'bow'); box.classList.toggle('long', p.lead.length + p.slots > 2); this.$('.why').hidden = true; this.$('.split').hidden = true;
-    const open = Array.from({ length: p.slots }, (_, i) => i); this.$('.sum b').innerHTML = `${[...p.lead, ...open.map(slot)].join(` ${s} `)} = ${p.goal}`; this.$('.help').textContent = t('hint'); this.$('.help').hidden = false;
+    const open = Array.from({ length: p.slots }, (_, i) => i); this.$('.sum b').innerHTML = `${[...p.lead, ...open.map(slot)].join(` ${s} `)} = ${p.goal}`; this.$('.help').textContent = t('hint'); this.$('.help').hidden = this.secret;
     const read = (a, b) => t(p.op === '+' ? 'sayPlus' : p.op === '-' ? 'sayMinus' : 'sayTimes', { a, b }), what = t('what'); this.sayNow = () => this.say(t('sayMissing', { sum: [...p.lead, ...open.map((i) => hit[i] ?? what)].reduce(read), answer: p.goal }));
   }
   /** Asks how the child wants to work out a plus or minus sum: split it, use the number line, or try alone. */
@@ -163,20 +169,21 @@ export class Hud {
   /** Works a sum out in the small steps of src/split.js the child fills in. `on.step(part)` moves the picture, `on.slip()` is a wrong pick, `on.answer(n)` ends it. */
   guide(q, on) {
     const { of, parts, steps, near, rest, left } = q.split, box = this.$('.split'), a = this.$('.answers'), line = (s, got) => { const n = (k) => (k === s.ask ? `<i class="${got ? 'got' : ''}">${got ? s[k] : '?'}</i>` : s[k]), sum = `${n('a')} ${sign(s.op)} ${n('b')}`; return s.whole ? `${n('c')} = ${sum}` : `${sum} = ${n('c')}`; };
-    this.onAnswer = this.onKey = null; this.$('.sum i').textContent = '?'; a.classList.remove('keys', 'sums'); box.hidden = false; this.helpLabel(3); box.classList.toggle('plain', !parts);
+    this.onAnswer = this.onKey = null; this.$('.sum i').textContent = '?'; a.classList.remove('keys', 'sums'); box.hidden = false; this.helpLabel(this.secret ? null : 3); box.classList.toggle('plain', !parts);
     const show = (at) => {
       // The two legs of the number fill in as soon as they are known.
       const legs = parts?.map((p, i) => (at > (steps[0].ask === 'b' && steps[1].ask === 'b' ? i : i ? 0 : -1) ? p : '?'));
       box.innerHTML = `${!parts ? '' : `<div class="legs"><b>${of}</b><svg viewBox="0 0 100 26" aria-hidden="true"><path d="M44 2 24 24M56 2l20 22"/></svg><span>${legs[0]}</span><span>${legs[1]}</span></div>`}<ol>${steps.map((s, i) => `<li class="${i === at ? 'here' : i < at ? 'did' : 'later'}">${i > at ? '&nbsp;' : line(s, i < at)}</li>`).join('')}</ol>`;
     };
     const go = (at) => {
-      const s = steps[at]; let slips = 0; show(at); on.step(s.part); this.words(t(s.say, { ...s, of, ten: s.c, rest, left, near, table: q.b, x: sign('x') }));
+      const s = steps[at]; let slips = 0; a.classList.remove('keys'); this.onKey = null; show(at); on.step(s.part); this.words(t(s.say, { ...s, of, ten: s.c, rest, left, near, table: q.b, x: sign('x') }));
       const read = (b) => t(s.op === '+' ? 'sayPlus' : s.op === '-' ? 'sayMinus' : 'sayTimes', { a: s.a, b }); this.sayNow = () => this.say(s.ask === 'b' ? t('sayMissing', { sum: read(t('what')), answer: s.c }) : t('howMuch', { sum: read(s.b) }));
-      a.innerHTML = options(s).map((n) => `<button data-do="answer" data-n="${n}">${n}</button>`).join(''); this.onHelp = () => this.point(s.want);
-      this.onAnswer = (n, b) => {
+      a.innerHTML = options(s).map((n) => `<button data-do="answer" data-n="${n}">${n}</button>`).join(''); this.onHelp = () => { if (!this.secret) this.point(s.want); };
+      const check = this.onAnswer = (n, b) => {
+        if (n !== s.want && this.secret) { on.slip(); this.#keys(box.querySelector('.here i'), check); return; }
         if (n !== s.want) { b.classList.add('wrong'); b.disabled = true; on.slip(); if (++slips > 1) this.point(s.want); return; }
-        b.classList.add('right'); if (at < steps.length - 1) { on.good(at); this.onAnswer = null; show(at + 1); const el = box.querySelector('.here'); el.className = 'later'; el.innerHTML = '&nbsp;'; clearTimeout(this.stepTime); this.stepTime = setTimeout(() => { if (this.guiding === q) go(at + 1); }, 650); return; }
-        this.guiding = null; show(steps.length); this.$('.sum i').textContent = n; this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = null; on.answer(n);
+        b?.classList.add('right'); if (at < steps.length - 1) { on.good(at); this.onAnswer = this.onKey = null; show(at + 1); const el = box.querySelector('.here'); el.className = 'later'; el.innerHTML = '&nbsp;'; clearTimeout(this.stepTime); this.stepTime = setTimeout(() => { if (this.guiding === q) go(at + 1); }, 650); return; }
+        this.guiding = null; show(steps.length); this.$('.sum i').textContent = n; this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = this.onKey = null; on.answer(n);
       };
     };
     this.guiding = q; go(0);
@@ -305,6 +312,7 @@ export class Hud {
     const g = this.game, d = g.save.data;
     this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t(g.save.ready.length ? 'stayCopy' : 'stay')}</p>
       <section><h3>${t('tPay')}</h3><p>${t('payHow')}</p><button class="switch" role="switch" data-do="switch" data-v="reviewPays" aria-checked="${d.reviewPays !== false}"><span>${t('payReview')}</span><i></i></button></section>
+      <section><h3>${t('tHide')}</h3><p>${t('hideHow')}</p><button class="switch" role="switch" data-do="switch" data-v="hideAnswers" aria-checked="${d.hideAnswers === true}"><span>${t('hideOn')}</span><i></i></button></section>
       <section><h3>${t('wayLine')}</h3><p>${t('lineHow')}</p><button class="switch" role="switch" data-do="switch" data-v="lineNumbers" aria-checked="${d.lineNumbers !== false}"><span>${t('lineShow')}</span><i></i></button></section>
       <section><h3>${t('tMove')}</h3><p>${t('moveSub')}</p><button class="stop full" data-do="move">${t('moveGo')}</button></section>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);
