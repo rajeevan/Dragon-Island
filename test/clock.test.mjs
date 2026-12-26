@@ -35,5 +35,6 @@ for (const l of Object.values(LANG)) {
   assert.equal(l.intro.length, LESSONS.length);
   assert.equal(l.outro.length, LESSONS.length);
   for (const s of CLOCK_SKILLS) assert.ok(l.skills[s.id], s.id);
+  assert.ok(l.clockAfter.includes('{delta}') && !l.clockAfter.includes('{start}')); // the child reads the start time from the clock
 }
 console.log('clock: all checks passed');
