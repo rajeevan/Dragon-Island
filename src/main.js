@@ -11,7 +11,9 @@ import { deviceLanguage, setLanguage, t } from './lang.js';
 import { finished, payBack, payExtra, payPath, payPiece, payReview, payStop, present, taken } from './earn.js';
 import { Energy, HASTY } from './energy.js';
 import { History, dayKey } from './history.js';
-import { LANDS } from './lands.js';
+import { LANDS, SHAPES, SHAPE_LAND } from './lands.js';
+import { ShapeRun } from './shapes.js';
+import { levelFor } from './shapelogic.js';
 import { EXTRA, LESSONS, PER_ISLAND, SUMS, ahead, before, formsOf, hangs, shoots } from './lessons.js';
 import { Learner } from './learn.js';
 import { BOSSES } from './bosses.js';
@@ -70,6 +72,7 @@ class Game {
     const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.fov = w > h ? 42 : 52; this.camera.updateProjectionMatrix();
     if (this.mode === 'world') { this.world.frame(this.camera, w, h); this.hud.labels(this.world.spots(this.camera, w, h)); }
+    if (this.mode === 'shapes') this.shapes?.resize();
     if (this.board.show) this.#boardSpot(); this.mini?.resize();
     this.sparks.points.material.uniforms.px.value = (h * this.ratio) / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
   }
@@ -89,7 +92,7 @@ class Game {
   /** A tap on an island: the dragon flies there first, and then the island opens. */
   async visit(land) {
     const w = this.world; if (this.mode !== 'world' || w.trip) return; if (!w.isOpen(land)) { this.sound.hmm(); this.hud.closed(land); return; }
-    const my = this.run; if (land !== w.at) { this.sound.shimmer(); this.dragon.wings = 1; this.hud.flying(land); await w.fly(land); if (my !== this.run) return; this.sound.fanfare(); this.hud.labels(w.spots(this.camera, innerWidth, innerHeight)); } this.hud.show('world'); this.hud.island(land);
+    const my = this.run; if (land !== w.at) { this.sound.shimmer(); this.dragon.wings = 1; this.hud.flying(land); await w.fly(land); if (my !== this.run) return; this.sound.fanfare(); this.hud.labels(w.spots(this.camera, innerWidth, innerHeight)); } this.hud.show('world'); if (land === SHAPES) this.hud.shapeIsland(); else this.hud.island(land);
   }
 
   // ---- Buttons
@@ -127,7 +130,7 @@ class Game {
   wardrobe() { this.mode = 'dress'; this.look = null; this.hud.wardrobe(); }
 
   // ---- The story, written as a script. It is dropped when the child goes home.
-  #stopStory() { this.run++; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; }
+  #stopStory() { this.run++; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; if (this.shapes) { this.shapes.stop(); this.shapes = null; } }
   #story(script) {
     this.#stopStory(); const my = this.run, never = new Promise(() => {});
     // Every step passes through `go`, so an abandoned story never continues.
@@ -260,6 +263,29 @@ class Game {
     this.hud.show('play'); this.hud.hearts(purse(this.save.data)); this.hud.progress(null); this.mode = 'story'; await go(this.wait(0.6));
   }
   playBoss(land) { this.#story(async (go) => { await this.#back(go, land, PER_ISLAND - 1); await this.#boss(go, true); this.openWorld(); }); }
+  /** Shape Island, the side quest of shape puzzles. It can be played as often as the child likes; only the first walk across pays. */
+  playShapes() { this.#story(async (go) => { await this.#shapeIsland(go); this.openWorld(); }); }
+  async #shapeIsland(go) {
+    const d = this.save.data; d.shapes ??= { runs: 0 };
+    if (this.land !== SHAPES) {
+      this.hud.cover(t('flyTo', { land: t('shapeIsland') })); await go(new Promise((r) => setTimeout(r, 550)));
+      try {
+        if (this.island) { for (const x of [this.dragon, this.kid, this.board, this.archery, this.clock, this.pic]) x.group.removeFromParent(); this.island.dispose(); }
+        this.land = SHAPES; this.island = new Island(SHAPE_LAND); this.scene = this.island.scene; this.stops = []; this.sparks = new Sparks(this.scene); for (const h of this.sparks.hearts) { h.taken = true; h.m.visible = false; } this.scene.add(this.dragon.group, this.kid.group); this.clothe(); this.resize();
+      } finally { this.cut = true; this.hud.cover(null); }
+    } else { this.scene = this.island.scene; this.scene.add(this.dragon.group, this.kid.group); }
+    this.#dress(d.done); this.dragon.setEgg(false); this.board.hide(); this.hud.show('play'); this.hud.hearts(purse(d)); this.hud.progress(null);
+    for (let first = true; ; first = false) {
+      this.shapes = new ShapeRun(this); this.mode = 'shapes';
+      if (first) await go(this.hud.talk(t('shapeHello'), t('ready')));
+      await this.shapes.play(go, levelFor(d.shapes.runs));
+      d.shapes.runs++; this.#earn(payExtra(d, 'shapes', 1)); this.save.write(); await go(this.wait(1.2));
+      const again = await go(this.hud.talk(t('shapeDone'), t('again'), t('shapeBack'))); this.shapes.stop(); this.shapes = null;
+      if (!again) return;
+    }
+  }
+  /** Words of praise, for Shape Island. */
+  praise() { return this.#praise(); }
   playQuest(land) { this.#story(async (go) => { await this.#back(go, land, 0); await this.#quest(go); this.openWorld(); }); }
   /** At the end of an island a big, friendly dragon asks about everything that was done there. It helps along, so it cannot be lost, and the medal is won once. */
   async #boss(go, again = false) {
@@ -428,6 +454,7 @@ class Game {
     this.time += dt; const T = this.time, d = this.dragon, g = d.group;
     const due = this.timers.filter((x) => x.at <= T); if (due.length) { this.timers = this.timers.filter((x) => x.at > T); due.forEach((x) => x.done()); }
     if (this.mode === 'world') { d.size = 1.45; this.world.update(dt, T, d, this.kid, this.#rides); this.world.look(this.camera); this.hud.moveLabels(this.world.spots(this.camera, innerWidth, innerHeight)); return; }
+    if (this.mode === 'shapes') { this.shapes?.update(dt, T); this.island.update(T, g.position, this.camera); return; }
     if (this.mode === 'walk') {
       const k = this.keys, dir = (k.has('ArrowRight') || k.has('d') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') ? 1 : 0), left = this.leg ? this.leg.to - this.s : 0;
       const bridge = smooth(5, 0, Math.max(RIVER[0] - 1 - this.s, this.s - RIVER[1] - 1)), lim = lerp(3.4, 1.7, clamp(bridge, 0, 1));

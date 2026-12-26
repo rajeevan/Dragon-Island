@@ -71,3 +71,10 @@ export const LANDS = [
     peaks: [{ x: -150, z: -680, size: 0.9, color: '#7a5fc0', low: '#4f3f8a', tip: '#ffe08a' }, { x: 190, z: -740, size: 1, color: '#e07a9a', low: '#7a4a8a', tip: '#fff4d8' }],
   },
 ];
+/** Shape Island: a side quest of shape puzzles, with no sums and no lessons. It is not in LANDS, and on the map it comes after the last island. */
+export const SHAPE_LAND = {
+  seed: 2027, bend: 0.9, sky: { top: '#2a86e0', mid: '#86d0f4', horizon: '#f0e8ff', fog: '#dce4f4' }, cloud: '#ffffff', sun: '#fff2d8', below: '#b8b0e0', sea: '#2fb0d8', plants: 'crystals', sign: 'shapes',
+  ground: { beach: '#f3dfb0', grass: '#8fd07a', deep: '#5fae5a', steep: '#a890d0', path: '#fbe6a4', verge: '#d9b06a', wet: '#c9a878' },
+  peaks: [{ x: 160, z: -680, size: 0.9, color: '#a890e0', low: '#5f7fb8', tip: '#ffe08a' }, { x: -200, z: -620, size: 0.6, color: '#8fd07a', low: '#4f9a4a', tip: '#fff0cf' }],
+};
+export const SHAPES = LANDS.length;
