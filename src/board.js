@@ -11,18 +11,21 @@ const berry = (color, low) => geo((k) => {
   for (let i = 0; i < 4; i++) k.ball(0.14, '#63b52f', { p: [Math.cos(i * 1.57 + 0.8) * 0.13, 0.42, Math.sin(i * 1.57 + 0.8) * 0.1], s: [1.3, 0.4, 1], seg: 7, rows: 5, low: '#34701a' });
 });
 const stick = (i) => (4.5 - i) * 0.31 + (i < 5 ? 0.04 : -0.04);
-// Every island counts with its own things, in two colours that are easy to tell apart: berries, coconuts and limes, gems, shells and coins, snow globes, crystals and stars.
+// Every island counts with its own things, in two colours that are easy to tell apart: berries, coconuts and limes, gems, apples, coins, sweets, snow globes, crystals and stars.
 const gem = (c, low, r) => geo((k) => { k.add(new THREE.OctahedronGeometry(r, 0), c, { s: [1, 1.1, 0.75], flat: true, low }); k.ball(r * 0.16, '#ffffff', { p: [-r * 0.3, r * 0.3, r * 0.36], low: '#ffffff', seg: 6, rows: 5 }); });
 const bauble = (c, low, r) => geo((k) => { k.ball(r * 0.95, c, { low, s: [1, 1, 0.85], seg: 18, rows: 12 }).add(new THREE.TorusGeometry(r * 0.93, r * 0.13, 6, 22).rotateX(Math.PI / 2), '#ffffff', { s: [1, 1, 0.87], low: '#dcebf7' }).ball(r * 0.17, '#ffffff', { p: [-r * 0.35, r * 0.5, r * 0.6], low: '#ffffff', seg: 6, rows: 5 }); });
 const spark = (c, low, r) => geo((k) => { k.add(star(r * 1.02, r * 0.3, 5, 0.56), c, { low }); });
 const coin = (c, low, r) => geo((k) => k.cyl(r, r, r * 0.5, c, { centered: true, r: [Math.PI / 2, 0, 0], seg: 18, low }).add(new THREE.TorusGeometry(r * 0.72, r * 0.1, 5, 18), '#fff4d0', { p: [0, 0, r * 0.26], low: '#fff4d0' }));
+const apple = (c, low, r) => geo((k) => k.ball(r * 0.95, c, { low, s: [1, 0.92, 0.8], seg: 18, rows: 12 }).ball(r * 0.2, '#ffffff', { low: '#ffffff', p: [-r * 0.35, r * 0.35, r * 0.66], s: [1, 0.8, 0.4], seg: 7, rows: 5 }).cyl(r * 0.09, r * 0.09, r * 0.5, '#7d5230', { p: [0, r * 0.75, 0], seg: 5 }).ball(r * 0.28, '#63b52f', { p: [r * 0.28, r * 1.08, 0], s: [1.3, 0.55, 0.5], low: '#34701a', seg: 7, rows: 5 }));
+const sweet = (c, low, r) => geo((k) => { k.ball(r * 0.72, c, { low, s: [1, 1, 0.8], seg: 16, rows: 12 }).add(new THREE.TorusGeometry(r * 0.42, r * 0.09, 5, 18), '#ffffff', { p: [0, 0, r * 0.45], low: '#ffffff' }); for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(r * 0.42, r * 0.5, 8), c, { p: [s * r * 0.82, 0, 0], r: [0, 0, s * Math.PI / 2], s: [1, 1, 0.5], low }); });
 const bead = (c, low, r) => geo((k) => k.ball(r, c, { low, seg: 12, rows: 8 }));
 // A stick of ten, with a small gap after the fifth.
 const rod = (c, low, back) => geo((k) => { k.round(0.44, 3.26, 0.1, 0.05, back, { p: [0, 0, -0.1] }); for (let i = 0; i < 10; i++) k.ball(0.16, c, { p: [0, stick(i), 0], low, seg: 9, rows: 6 }); });
 const things = (big, small, [a, aLow, aBack], [b, bLow, bBack]) => ({ red: big(a, aLow, 0.46), gold: big(b, bLow, 0.46), dot: small(a, aLow, 0.23), sun: small(b, bLow, 0.23), rodRed: rod(a, aLow, aBack), rodSun: rod(b, bLow, bBack) });
 const SETS = [
   () => things(berry, bead, ['#f2385a', '#a5173a', '#a5173a'], ['#ffc62e', '#e0851a', '#c96f12']), () => things(berry, bead, ['#ff8a2a', '#c9541a', '#a8461a'], ['#8fd03a', '#4f8a1f', '#3f7a1f']), () => things(gem, gem, ['#e8304a', '#a01838', '#8a1a34'], ['#22a7c4', '#11607a', '#11607a']),
-  () => things(coin, coin, ['#ffb52a', '#d9821a', '#b86a14'], ['#3f8fe0', '#1f5aa8', '#1f5aa8']), () => things(bauble, bead, ['#2f8fe0', '#1a559a', '#1a559a'], ['#f2557a', '#b0284a', '#a5284a']), () => things(gem, gem, ['#8a4fd8', '#4f2a98', '#4f2a98'], ['#2ac0b0', '#147a78', '#147a78']), () => things(spark, spark, ['#8a5ae0', '#5a32a8', '#5a32a8'], ['#ffb52a', '#e0801a', '#c96f12']),
+  () => things(apple, bead, ['#e8304a', '#a01838', '#8a1a34'], ['#f0b52a', '#c9801a', '#a86a14']),
+  () => things(coin, coin, ['#ffb52a', '#d9821a', '#b86a14'], ['#3f8fe0', '#1f5aa8', '#1f5aa8']), () => things(sweet, bead, ['#f04a9a', '#a8286a', '#a8286a'], ['#2ab0d8', '#147a9a', '#147a9a']), () => things(bauble, bead, ['#2f8fe0', '#1a559a', '#1a559a'], ['#f2557a', '#b0284a', '#a5284a']), () => things(gem, gem, ['#8a4fd8', '#4f2a98', '#4f2a98'], ['#2ac0b0', '#147a78', '#147a78']), () => things(spark, spark, ['#8a5ae0', '#5a32a8', '#5a32a8'], ['#ffb52a', '#e0801a', '#c96f12']),
 ], made = [];
 const shapes = {
   gone: geo((k) => { k.add(new THREE.TorusGeometry(0.34, 0.045, 6, 22), '#cda766', { low: '#cda766' }); }),

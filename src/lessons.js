@@ -7,11 +7,15 @@ export const LESSONS = [
   { skill: 'add10', upto: 0.4 }, { skill: 'add10' }, { skill: 'sub10' }, { skill: 'add20' }, { skill: 'sub20' }, { skill: ['add20', 'sub20'] },
   // Jungle Island: practice up to 20
   { skill: ['add10', 'sub10'], from: 0.4 }, { skill: ['add10', 'add20'], from: 0.3 }, { skill: 'sub20', from: 0.3, forms: M }, { skill: 'add20', from: 0.3, forms: M }, { skill: ['add10', 'sub10'], from: 0.4, forms: F }, { skill: ['add10', 'sub10', 'add20', 'sub20'], from: 0.35 },
+  // Farm Island: more practice up to 20
+  { skill: ['add10', 'sub10'], from: 0.3 }, { skill: 'add20', from: 0.2, forms: M }, { skill: 'sub20', from: 0.2 }, { skill: ['add20', 'sub20'], forms: F }, { skill: 'sub20', from: 0.4, forms: M }, { skill: ['add20', 'sub20'], from: 0.4 },
   // Volcano Island
   { skill: 'tens+' }, { skill: 'tens-' }, { skill: 'add100' }, { skill: 'sub100' }, { skill: 'both+' }, { skill: 'both-' },
   // Market Island: practice up to 100
   { skill: ['tens-', 'sub100'] }, { skill: ['add20', 'add100'], from: 0.2, forms: M }, { skill: 'both+' }, { skill: ['tens+', 'add100'] }, { skill: ['sub20', 'sub100'], from: 0.2, forms: F }, { skill: ['both+', 'both-'], from: 0.2 },
-  // Snow Island: the first tables. Everything before it is plus and minus, 24 stops long.
+  // Candy Island: more practice up to 100
+  { skill: ['tens+', 'tens-'] }, { skill: ['add100', 'sub100'], from: 0.2 }, { skill: 'both+', from: 0.2 }, { skill: 'both-', from: 0.2 }, { skill: ['add20', 'sub20', 'add100', 'sub100'], from: 0.3, forms: F }, { skill: ['both+', 'both-'], from: 0.3 },
+  // Snow Island: the first tables. Everything before it is plus and minus, 36 stops long.
   { skill: 'x2' }, { skill: 'x10' }, { skill: 'x5' }, { skill: 'x3' }, { skill: 'x4' }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'] },
   // Crystal Island: practice of the first tables, also backwards
   { skill: ['x5', 'x10'], forms: F }, { skill: ['x3', 'x4'], forms: M }, { skill: ['x2', 'x5'], forms: M }, { skill: ['both+', 'both-'], from: 0.3 }, { skill: ['x3', 'x4', 'x5'], forms: ['match', 'missing'] }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'], from: 0.25 },

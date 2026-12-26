@@ -24,7 +24,7 @@ const CHARMS = { heart: HEART, star: STAR };
 const SHIRT = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M14 4L4 9.500 7 18l5-1.500V34h16V16.500L33 18l3-8.500L26 4c-1.500 4-10.500 4-12 0Z" fill="#1f93b2" stroke="#11607a" stroke-width="3" stroke-linejoin="round"/></svg>';
 const PACK = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 17h30v19H5z" fill="#1f93b2"/><path d="M3 11h34v7H3z" fill="#2fb4d0"/><path d="M17 11h6v25h-6z" fill="#ffd54a"/><path d="M20 11C10 11 10 2 15 3c3 .6 5 8 5 8s2-7.400 5-8c5-1 5 8-5 8Z" fill="none" stroke="#f2a52c" stroke-width="3"/></svg>';
 const dots = (c) => `<svg viewBox="0 0 60 60" aria-hidden="true">${[[12, 44, 5], [22, 26, 7], [36, 40, 6], [46, 18, 8], [50, 46, 4]].map(([x, y, q], i) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${c[i % c.length]}"/>`).join('')}</svg>`;
-const TRAIL = { glitter: dots(['#ffc93a', '#ffe08a']), bubbles: dots(['#8fd8f0', '#5fc8de']), rainbow: dots(['#f2385a', '#f2a52c', '#63b52f', '#2f9be0', '#9a5fd0']) };
+const TRAIL = { glitter: dots(['#ffc93a', '#ffe08a']), bubbles: dots(['#8fd8f0', '#5fc8de']), petals: dots(['#ff8fb8', '#ffc4dc']), confetti: dots(['#f2385a', '#ffc93a', '#2f9be0', '#63b52f']), rainbow: dots(['#f2385a', '#f2a52c', '#63b52f', '#2f9be0', '#9a5fd0']) };
 const big = (text, id, w, h, size, tint) => `<svg class="big" viewBox="0 0 ${w} ${h}" role="img" aria-label="${text}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="#fff"/><stop offset=".9" stop-color="${tint}"/></linearGradient></defs><text x="50%" y="${h * 0.8}" text-anchor="middle" font-size="${size}" fill="url(#${id})">${text}</text></svg>`;
 /** Names are typed by the player, so they are made safe before they join any HTML. */
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -283,6 +283,8 @@ export class Hud {
   /** The names on the map, which are also the buttons. */
   labels(spots) {
     const w = this.game.world, d = this.game.save.data; this.$('.isles').innerHTML = t('lands').map((name, i) => { const { x, y, r, base } = spots[i], n = clamp(d.done - i * PER_ISLAND, 0, PER_ISLAND), open = w.isOpen(i); return `<button data-do="isle" data-n="${i}" class="${open ? '' : 'shut'}" style="left:${x - r}px;top:${y - r * 0.9}px;width:${r * 2}px;height:${base - y + r * 0.9 + 26}px"><span>${open ? '' : I.lock}${name}<small>${open ? (n === PER_ISLAND ? I.check : `${n} / ${PER_ISLAND}`) : ''}</small></span></button>`; }).join('');
+    // No name runs off the screen.
+    for (const e of this.$('.isles').querySelectorAll('span')) { const { left, right } = e.getBoundingClientRect(), by = left < 6 ? 6 - left : Math.min(0, innerWidth - 6 - right); if (by) e.style.translate = `${by}px`; }
   }
   closed() { const p = this.$('.world p'); p.textContent = t('islandLocked'); p.animate?.([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 300 }); }
   flying(land) { this.$('.world p').textContent = t('flyTo', { land: t('lands', {}, land) }); this.$('.world').classList.add('away'); }

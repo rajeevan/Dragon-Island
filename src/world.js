@@ -9,13 +9,18 @@ import { PER_ISLAND } from './lessons.js';
 import { clamp, damp, makeRng, smooth } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TOP = 1.5, R = 7;
-/** Where the islands lie, winding towards the last one. */
-const places = (wide, amp) => LANDS.map((_, i) => (wide ? V((i - (LANDS.length - 1) / 2) * 16, 0, i % 2 ? -amp : amp) : V(i % 2 ? 9.5 : -9.5, 0, ((LANDS.length - 1) / 2 - i) * 15)));
+/** Where the islands lie. On a wide screen they go up and down towards the last one, on a tall one they wind in rows of three. */
+const places = (w, h) => LANDS.map((_, i) => {
+  const last = LANDS.length - 1; if (w > h) return V((i - last / 2) * 13, 0, clamp(12 + (1.9 - w / h) * 14, 12, 19) * (i % 2 ? -1 : 1));
+  const row = Math.floor(i / 3), at = (row % 2 ? 2 - (i % 3) : i % 3) - 1; return V(at * 17, 0, (Math.floor(last / 3) / 2 - row) * clamp((h / w) * 16, 20, 31) + (at ? 3 : -4));
+});
 /** What makes an island easy to recognise. */
 const SIGNS = {
   palms: (k) => k.cyl(1.5, 1.7, 0.4, '#c98f52', { p: [0, 0, -1], seg: 12 }).ball(1.1, '#fff0cf', { p: [0, 1.2, -1], s: [1, 1.25, 1], low: '#cda766' }),
   jungle: (k) => k.cyl(1.9, 2.6, 2.6, '#c9804a', { p: [0, 0, -1.5], seg: 8, low: '#8a4f30' }).cyl(2, 1.9, 0.4, '#7dcf4a', { p: [0, 2.5, -1.5], seg: 9 }).round(1, 2.7, 0.2, 0.08, '#6fd0ee', { p: [0, 1.4, 0.75], r: [-0.25, 0, 0], low: '#ffffff' }),
   embers: (k) => k.cyl(1, 3.5, 5, '#b4503a', { p: [0, 0, -1.5], seg: 10, low: '#6a3a3a' }).cyl(0.85, 0.85, 0.12, '#ffb53a', { p: [0, 5, -1.5], seg: 10, low: '#ff6a2b' }).round(0.8, 3, 0.3, 0.1, '#ff7a2b', { p: [0.2, 3, 0.7], r: [-0.46, 0, 0], low: '#ffb53a' }),
+  farm: (k) => { k.cyl(1.25, 1.9, 4.2, '#fff4dc', { p: [0, 0, -1.2], seg: 10, low: '#e0b888' }).add(new THREE.SphereGeometry(1.4, 12, 7, 0, 6.2832, 0, 1.6), '#d9503a', { p: [0, 4.1, -1.2], low: '#a8331f' }); for (let n = 0; n < 4; n++) k.group({ p: [0, 4.2, 0.45], r: [0, 0, 0.6 + n * 1.5708] }, () => k.box(0.16, 3.2, 0.12, '#8a5a33').round(0.8, 2.2, 0.1, 0.04, n % 2 ? '#f2385a' : '#ffffff', { p: [0.45, 2, 0], low: n % 2 ? '#c9203f' : '#e3d9d0' })); },
+  candy: (k) => { k.cyl(2.3, 2.3, 1.4, '#ff9fc4', { p: [0, 0, -1], seg: 20, low: '#d9609a' }).cyl(1.55, 1.55, 1.2, '#fff4e6', { p: [0, 1.4, -1], seg: 20, low: '#f0cfc0' }); for (let n = 0; n < 10; n++) k.ball(0.32, '#ffffff', { p: [Math.cos(n * 0.628) * 2.2, 1.35, Math.sin(n * 0.628) * 2.2 - 1], seg: 8, rows: 6, low: '#f0e0e4' }); k.ball(0.45, '#f2385a', { p: [0, 2.9, -1], low: '#a5173a' }); for (const [s, c] of [[-1, '#2fb0e0'], [1, '#f2385a']]) { k.cyl(0.13, 0.13, 3.6, '#ffffff', { p: [s * 2.9, 0, -0.6], seg: 7 }); [[1.15, c], [0.8, '#ffffff'], [0.45, c]].forEach(([r, q], n) => k.cyl(r, r, 0.4 + n * 0.08, q, { centered: true, p: [s * 2.9, 4.4, -0.6], r: [Math.PI / 2, 0, 0], seg: 20, low: q })); } },
   town: (k) => { for (let n = 0; n < 8; n++) k.add(new THREE.ConeGeometry(2.6, 1.8, 3, 1, false, n * 0.7854, 0.7854), n % 2 ? '#ffffff' : '#f2385a', { p: [0, 3.6, -0.5], low: n % 2 ? '#e3d9d0' : '#c9203f' }); k.cyl(1.9, 1.9, 2.8, '#ffe3b0', { p: [0, 0, -0.5], seg: 12, low: '#e0a860' }).ball(0.35, '#ffd15a', { p: [0, 4.6, -0.5] }); },
   pines: (k) => k.add(new THREE.ConeGeometry(3.6, 5.6, 9), '#ffffff', { p: [0, 2.8, -1.5], flat: true, low: '#7fa9cc' }).add(new THREE.ConeGeometry(2.1, 3.4, 8), '#ffffff', { p: [2.6, 1.7, -1], flat: true, low: '#8fb8d8' }),
   crystals: (k) => { for (const [x, z, h, c, l] of [[0, -1.2, 5.6, '#8fe0e8', '#3a8fb8'], [1.7, -0.6, 4, '#c8a8f4', '#7a5fc0'], [-1.7, -0.7, 3.6, '#ffb0dc', '#b85f9a']]) k.add(new THREE.CylinderGeometry(h * 0.13, h * 0.17, h * 0.75, 6), c, { p: [x, h * 0.37, z], flat: true, low: l }).add(new THREE.ConeGeometry(h * 0.13, h * 0.28, 6), '#f4ecff', { p: [x, h * 0.88, z], flat: true, low: c }); },
@@ -24,7 +29,7 @@ const SIGNS = {
 
 export class World {
   constructor() {
-    const scene = (this.scene = new THREE.Scene()); scene.background = new THREE.Color('#7fd0f0'); this.time = { value: 0 }; scene.add(sea(this.time), new THREE.HemisphereLight('#d9efff', '#e8b874', 1.8));
+    const scene = (this.scene = new THREE.Scene()); scene.background = new THREE.Color('#7fd0f0'); this.time = { value: 0 }; scene.add(sea(this.time, LANDS[0].sea), new THREE.HemisphereLight('#d9efff', '#e8b874', 1.8));
     const sun = (this.sun = new THREE.DirectionalLight('#fff0cf', 2.4)); sun.position.set(-45, 80, 40); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 5, far: 220 }); sun.shadow.normalBias = 0.12; scene.add(sun);
     this.fogged = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#8fa6bc' });
     const puff = new Kit(); for (const [x, y, z, r] of [[0, 0, 0, 1.7], [1.9, -0.2, 0.2, 1.3], [-1.9, -0.2, 0.1, 1.35], [0.8, 0.7, -0.4, 1.2]]) puff.ball(r, '#ffffff', { p: [x, y, z], s: [1, 0.7, 1], low: '#d3e2ee', seg: 12, rows: 8 }); const cloud = puff.geometry();
@@ -43,7 +48,7 @@ export class World {
   isOpen(i) { return this.isles[i].open; }
   /** Everything the camera has to keep in view, between the title and the buttons. */
   frame(camera, w, h) {
-    const wide = w > h; places(wide, clamp(8.5 + (1.9 - w / h) * 20, 7.5, 18)).forEach((p, i) => this.isles[i].g.position.copy(p)); this.dots.forEach((m, n) => { const i = Math.floor(n / 5), u = 0.24 + (n % 5) * 0.13; m.position.lerpVectors(this.isles[i].g.position, this.isles[i + 1].g.position, u); m.position.y = 0.25; });
+    const wide = w > h; places(w, h).forEach((p, i) => this.isles[i].g.position.copy(p)); this.dots.forEach((m, n) => { const i = Math.floor(n / 5), u = 0.24 + (n % 5) * 0.13; m.position.lerpVectors(this.isles[i].g.position, this.isles[i + 1].g.position, u); m.position.y = 0.25; });
     const top = wide ? 60 : 92, bottom = wide ? 64 : 92, side = wide ? 26 : 10, dir = V(0, wide ? 1.15 : 2, 1).normalize(); camera.clearViewOffset(); const v = V(0, 0, 0), test = (D, shift) => {
       camera.position.copy(dir).multiplyScalar(D).add(V(0, 0, shift)); camera.lookAt(0, 0, shift); camera.updateMatrixWorld(); let x = 0, y0 = 1e9, y1 = -1e9;
       for (const { g } of this.isles) for (const [a, b, c] of [[-R, 0, 0], [R, 0, 0], [0, 7, -2], [0, -1, R + 3.4]]) { v.set(a, b, c).add(g.position).project(camera); x = Math.max(x, Math.abs(v.x) * w / 2); y0 = Math.min(y0, (1 - v.y) * h / 2); y1 = Math.max(y1, (1 - v.y) * h / 2); } return [x, y0, y1];

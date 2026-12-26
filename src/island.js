@@ -101,8 +101,8 @@ function path() {
   }
   return out;
 }
-export function sea(time) {
-  const m = new THREE.MeshLambertMaterial({ color: land.sea });
+export function sea(time, color = land.sea) {
+  const m = new THREE.MeshLambertMaterial({ color });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = time;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=(modelMatrix*vec4(position,1.)).xyz;');
@@ -176,6 +176,14 @@ function house(wall, low, roof, roofLow) {
   const k = new Kit(); k.box(3.2, 3.6, 3, wall, { p: [0, -0.3, 0], low }).add(new THREE.ConeGeometry(2.75, 1.9, 4), roof, { p: [0, 4.2, 0], r: [0, Math.PI / 4, 0], low: roofLow });
   for (let s = 0; s < 4; s++) k.group({ r: [0, s * Math.PI / 2, 0] }, () => { const z = s % 2 ? 1.61 : 1.51; if (s === 0) k.round(0.85, 1.6, 0.14, 0.05, '#8a5a3a', { p: [0, 0.7, z] }); for (const x of [-0.95, 0.95]) k.round(0.62, 0.75, 0.12, 0.05, '#6fc4e0', { p: [x, 2.2, z], low: '#3a8fb8' }).box(0.78, 0.14, 0.24, '#ffffff', { p: [x, 1.68, z] }); }); return k.geometry();
 }
+function sunflowers() {
+  const k = new Kit(); for (const [x, z, h, a] of [[0, 0, 5.2, 0], [1.1, 0.5, 4, 0.5], [-1, 0.4, 4.4, -0.4]]) { k.cyl(0.13, 0.18, h, '#5fa53a', { p: [x, -0.2, z], seg: 6, low: '#34701a' }); for (const s of [-1, 1]) k.ball(0.5, '#7dbf3c', { p: [x + s * 0.5, h * 0.45 + s * 0.3, z], s: [1.2, 0.25, 0.6], r: [0, 0, s * 0.4], low: '#3f8a35', seg: 8, rows: 5 }); k.group({ p: [x, h, z], r: [-0.25, a, 0] }, () => { for (let i = 0; i < 12; i++) { const q = i * 0.5236; k.ball(0.36, i % 2 ? '#ffd23a' : '#ffb82e', { p: [Math.cos(q) * 0.75, Math.sin(q) * 0.75, 0.05], s: [1.3, 0.6, 0.35], r: [0, 0, q], low: '#e0922a', seg: 7, rows: 5 }); } k.ball(0.6, '#8a5a33', { p: [0, 0, 0.1], s: [1, 1, 0.4], low: '#5f3d22', seg: 12, rows: 8 }); }); } return k.geometry();
+}
+function appleTree() { const k = new Kit(); k.cyl(0.4, 0.7, 3.2, '#8a5a33', { p: [0, -0.3, 0], seg: 7, low: '#5f3d22' }); for (const [x, y, z, r] of [[0, 4.8, 0, 2.1], [1.4, 4, 0.2, 1.4], [-1.4, 4.1, -0.1, 1.4], [0.1, 3.9, 1.2, 1.3]]) k.ball(r, '#7dbf3c', { p: [x, y, z], seg: 11, rows: 8, low: '#3f8a35' }); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 3.7 + (i % 4) * 0.7, r = 2.05 - Math.abs(y - 4.2) * 0.35; k.ball(0.26, '#f2385a', { p: [Math.cos(a) * r, y, Math.sin(a) * r], seg: 7, rows: 5, low: '#a5173a' }); } return k.geometry(); }
+function hay() { const k = new Kit(); k.cyl(1.1, 1.1, 1.7, '#f0c94a', { centered: true, p: [0, 0.85, 0], r: [0, 0, Math.PI / 2], seg: 16, low: '#c9962a' }); for (const x of [-0.45, 0.45]) k.add(new THREE.TorusGeometry(1.11, 0.05, 5, 18).rotateY(Math.PI / 2), '#a8752a', { p: [x, 0.85, 0] }); for (const s of [-1, 1]) for (const r of [0.75, 0.4]) k.add(new THREE.TorusGeometry(r, 0.05, 5, 16).rotateY(Math.PI / 2), '#c9962a', { p: [s * 0.86, 0.85, 0] }); return k.geometry(); }
+function lollipop(a, b) { const k = new Kit(); k.cyl(0.17, 0.17, 4.6, '#ffffff', { p: [0, -0.3, 0], seg: 8, low: '#f0dce6' }); [[2, a], [1.6, b], [1.2, a], [0.8, b], [0.4, a]].forEach(([r, c], n) => k.cyl(r, r, 0.6 + n * 0.09, c, { centered: true, p: [0, 5.9, 0], r: [Math.PI / 2, 0, 0], seg: 26, low: c })); return k.geometry(); }
+function cotton() { const k = new Kit(); k.cyl(0.32, 0.5, 3.4, '#8a5236', { p: [0, -0.3, 0], seg: 8, low: '#5a3020' }); for (const [x, y, z, r] of [[0, 5.4, 0, 1.9], [1.3, 4.5, 0.3, 1.35], [-1.3, 4.6, -0.2, 1.4], [0.1, 4.3, 1.1, 1.2], [0.2, 6.7, -0.1, 1.2]]) k.ball(r, '#bfe6ff', { p: [x, y, z], seg: 11, rows: 8, low: '#c89af0' }); return k.geometry(); }
+const drop = (c, low) => new Kit().add(new THREE.LatheGeometry([[0.9, -0.2], [0.95, 0.25], [0.75, 0.95], [0.45, 1.4], [0, 1.5]].map((p) => new THREE.Vector2(...p)), 14), c, { low }).geometry();
 function crystals(sets) {
   const k = new Kit(); sets.forEach(([x, z, h, c, low], i) => k.group({ p: [x, -0.3, z], r: [z * 0.16, i, -x * 0.16] }, () => k.add(new THREE.CylinderGeometry(h * 0.13, h * 0.17, h * 0.75, 6), c, { p: [0, h * 0.375, 0], flat: true, low }).add(new THREE.ConeGeometry(h * 0.13, h * 0.26, 6), '#f4ecff', { p: [0, h * 0.88, 0], flat: true, low: c }))); return k.geometry();
 }
@@ -185,6 +193,8 @@ export const PLANTS = {
   jungle: () => [broad('#58b03a', '#256a30', 1), broad('#7dcf4a', '#2f7a35', 0.85), rock(1, '#9aa07a', '#59624a'), rock(9, '#7f8f6a', '#465540'), fern(), flower('#ff5a8a'), flower('#ffb02e')],
   town: () => [house('#ffd9a0', '#e8a868', '#f0602a', '#b83a1a'), house('#a8dcf0', '#6fb0d0', '#f2557a', '#b0284a'), rock(1, '#f0c8a0', '#b8805a'), rock(9, '#e0b088', '#a87050'), shrub(), flower('#f2385a'), flower('#ffffff')],
   crystals: () => [crystals([[0, 0, 6.5, '#8fe0e8', '#3a8fb8'], [1.2, 0.5, 4.2, '#c8a8f4', '#7a5fc0'], [-1.1, 0.6, 3.6, '#8fe0e8', '#3a8fb8'], [0.2, -1.2, 3, '#ffb0dc', '#b85f9a']]), crystals([[0, 0, 5.2, '#c8a8f4', '#7a5fc0'], [-1.2, 0.2, 3.7, '#ffb0dc', '#b85f9a'], [0.9, -0.8, 3, '#8fe0e8', '#3a8fb8']]), rock(1, '#a8a0dc', '#5f5a9c'), rock(9, '#8fb0d0', '#4f709c'), lump('#a8e8dc', '#4f9fb0'), flower('#c8a8f4'), flower('#ffffff')],
+  farm: () => [appleTree(), sunflowers(), hay(), rock(9, '#d9b070', '#9a7236'), shrub(), flower('#f2385a'), flower('#4f8fe0')],
+  candy: () => [lollipop('#f2385a', '#ffffff'), cotton(), drop('#ffc62e', '#e0851a'), drop('#7bcf3a', '#3f8a24'), lump('#ffffff', '#f4c4dc'), flower('#ffffff'), flower('#5fc8f0')],
   embers: () => [palm(1, ['#f2a03a', '#c9622a', '#ffc85a', '#e0852f']), palm(-0.6, ['#e0702f', '#a8432a', '#ffb04a', '#d9702f']), rock(1, '#a8604a', '#5f3434'), rock(9, '#8a4a40', '#4a2a30'), lump('#e8a03c', '#a8552a'), flower('#ff5a3c'), flower('#ffd54a')],
   pines: () => [pine(), pine(), rock(1, '#d6ecfa', '#7fa9cc'), rock(9, '#bfe0f5', '#6f9cc4'), lump('#ffffff', '#cfe3f2'), flower('#6fb6ee'), flower('#ff8fa8')],
   mushrooms: () => [mushroom('#f2557a', '#a5307a'), mushroom('#6f7fe0', '#4a4a9a'), rock(1, '#b88ad0', '#6a4a90'), rock(9, '#8f9ae0', '#4f559a'), lump('#6fc8a8', '#3a8a8f'), flower('#ffe08a'), flower('#9fe8ff')],

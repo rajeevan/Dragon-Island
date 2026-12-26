@@ -16,6 +16,7 @@ const LOOKS = {
 };
 export const TRAILS = {
   glitter: () => [1, 0.8 + Math.random() * 0.2, 0.3 + Math.random() * 0.5], bubbles: () => [0.6 + Math.random() * 0.3, 0.92, 1],
+  petals: () => [1, 0.55 + Math.random() * 0.35, 0.72 + Math.random() * 0.15], confetti: () => [[0.95, 0.25, 0.35], [1, 0.8, 0.2], [0.25, 0.7, 0.95], [0.5, 0.8, 0.3]][Math.floor(Math.random() * 4)],
   rainbow: (t) => { const c = new THREE.Color().setHSL((t * 0.45) % 1, 0.95, 0.6); return [c.r, c.g, c.b]; },
 };
 const MAX = 220;

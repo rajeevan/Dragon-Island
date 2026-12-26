@@ -7,7 +7,7 @@ import { PER_ISLAND } from './lessons.js';
 export const PAID = 99, REVIEWS_A_DAY = 6, BONUS = 5;
 const ALL = -1; // every bit of a path is set
 /** Harder islands pay more: 1 on the first, 4 on the last. */
-const RATES = [1, 2, 2, 3, 3, 4, 4];
+const RATES = [1, 2, 2, 2, 3, 3, 3, 4, 4];
 export const rate = (stop) => RATES[Math.floor(stop / PER_ISLAND)] ?? RATES.at(-1);
 
 /** The record of what was paid. Saves from before it existed were paid for every stop they finished, and the path after it. */

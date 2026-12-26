@@ -65,7 +65,7 @@ export class Cart extends Stop {
 // ---- Snow Island
 
 /** Something that is put together from eight parts, beside the path. `parts` gives [geometry, from] for each. */
-class Build extends Stop {
+export class Build extends Stop {
   speed = 0.85;
   build(x, z, parts, aim) { this.aim = aim; this.whole = this.add(new THREE.Group(), x, 0, z); this.parts = parts.map(([fn, from, material]) => { const m = this.make(fn, material); m.userData.from = from; this.whole.add(m); return m; }); }
   pose(t) { this.parts.forEach((m, i) => { const u = this.pieces[i].on, d = (1 - u) ** 2, [x, y, z] = m.userData.from; m.visible = u > 0; m.position.set(x * d, y * d + bump(u) * 0.12, z * d); m.rotation.y = d * 2; }); this.after?.(t); }

@@ -8,7 +8,12 @@ export const LANDS = [
   { // Jungle Island: deep green, with broad trees.
     seed: 419, bend: 0.9, sky: { top: '#1f9ad8', mid: '#7fd8e0', horizon: '#eaf7d8', fog: '#cfeccf' }, cloud: '#ffffff', sun: '#fff3c4', below: '#8fb85a', sea: '#25b8a8', plants: 'jungle',
     ground: { beach: '#ecd08a', grass: '#5fae3f', deep: '#2f8040', steep: '#a8784a', path: '#f7dd9c', verge: '#c99a55', wet: '#a8854a' },
-    peaks: [{ x: -170, z: -640, size: 0.75, color: '#6fae4a', low: '#2f7a40', tip: '#a4d245' }, { x: 190, z: -760, size: 1, color: '#c9764a', low: '#8a4632', tip: '#ffb53a', smoke: true }],
+    peaks: [{ x: -170, z: -640, size: 0.75, color: '#f0c95a', low: '#7fb04a', tip: '#ffe08a' }, { x: 190, z: -760, size: 1, color: '#c9764a', low: '#8a4632', tip: '#ffb53a', smoke: true }],
+  },
+  { // Farm Island: golden fields, apple trees and sunflowers.
+    seed: 733, bend: -0.85, sky: { top: '#2f8fe0', mid: '#8fd4f6', horizon: '#fff3cc', fog: '#ece6c4' }, cloud: '#ffffff', sun: '#fff0c0', below: '#d8b860', sea: '#36b0cc', plants: 'farm',
+    ground: { beach: '#f2dc9a', grass: '#e8c552', deep: '#a8c048', steep: '#c98f52', path: '#fbeec4', verge: '#c9a050', wet: '#c9a35c' },
+    peaks: [{ x: 60, z: -700, size: 0.95, color: '#c9764a', low: '#8a4632', tip: '#ffb53a', smoke: true }, { x: -210, z: -600, size: 0.5, color: '#a8c048', low: '#6f9a3a', tip: '#e8c552' }],
   },
   { // Volcano Island: warm rock, and a river of lava.
     seed: 131, bend: -1, sky: { top: '#2f8fd8', mid: '#ffd08a', horizon: '#ffeccb', fog: '#f6d6ae' }, cloud: '#fff3e2', sun: '#ffe6bd', below: '#d98a5c', sea: '#2a9dbb', lava: true, plants: 'embers',
@@ -18,7 +23,12 @@ export const LANDS = [
   { // Market Island: a sunny harbour with coloured houses.
     seed: 523, bend: -0.9, sky: { top: '#2a86e0', mid: '#7fd0f8', horizon: '#fff0dc', fog: '#e3eef0' }, cloud: '#ffffff', sun: '#fff0d0', below: '#e0a878', sea: '#1fa8d8', plants: 'town',
     ground: { beach: '#f7dfae', grass: '#a8c868', deep: '#7fae50', steep: '#e0a070', path: '#fff0d0', verge: '#e8a088', wet: '#d0a878' },
-    peaks: [{ x: 160, z: -700, size: 0.85, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }, { x: -230, z: -560, size: 0.5, color: '#e0a070', low: '#a8c868', tip: '#f7dfae' }],
+    peaks: [{ x: 160, z: -700, size: 0.85, color: '#ff9fc8', low: '#c96fb0', tip: '#ffffff' }, { x: -230, z: -560, size: 0.5, color: '#e0a070', low: '#a8c868', tip: '#f7dfae' }],
+  },
+  { // Candy Island: pink hills, lollipops and a sea of lemonade.
+    seed: 877, bend: 0.9, sky: { top: '#5a9ff0', mid: '#a8dcff', horizon: '#ffe6f2', fog: '#f4dcec' }, cloud: '#fff0f8', sun: '#fff4e4', below: '#e8a8c8', sea: '#f58fbe', plants: 'candy',
+    ground: { beach: '#ffe9c8', grass: '#ffb3d2', deep: '#f08fbc', steep: '#a8643f', path: '#fff6e8', verge: '#c98f62', wet: '#e8a8a0' },
+    peaks: [{ x: 150, z: -640, size: 0.9, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }, { x: -200, z: -600, size: 0.6, color: '#8a5236', low: '#f08fbc', tip: '#ffffff' }],
   },
   { // Snow Island: pines, ice and a clear blue sky.
     seed: 211, bend: 0.8, sky: { top: '#2b7fd8', mid: '#86cdf6', horizon: '#eef8ff', fog: '#d8ecf8' }, cloud: '#ffffff', sun: '#fff4dc', below: '#b8d4ea', sea: '#3fb0dc', plants: 'pines',

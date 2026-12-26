@@ -13,7 +13,7 @@ const smile = (k, y, z, r = 0.16) => k.add(new THREE.TorusGeometry(r, 0.035, 5, 
 const see = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false });
 
 /** Eight things that travel from one place to another, one for every piece. */
-class Carry extends Stop {
+export class Carry extends Stop {
   speed = 0.9; high = 2.5; turns = 1;
   /** `things` gives [draw, from, to] for each. They wait in sight unless `hidden`. */
   carry(things, { hidden = false, material = paint } = {}) { this.hidden = hidden; this.things = things.map(([fn, from, to]) => { const m = this.add(this.make(fn, material), ...from); m.userData = { from, to }; return m; }); }

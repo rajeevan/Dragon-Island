@@ -13,8 +13,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const warn = console.warn; console.warn = () => {}; await s2.connect(() => assert.fail()); console.warn = warn; await wait(2700); assert.equal(late.data.hearts, 7); }
 { const s = new Save(device({ version: 1, updated: 5, hearts: 7, done: 6 }), []); assert.ok(s.data.id && s.data.history, 'saves from version 1.0 still load'); assert.equal(s.data.done, 6); assert.deepEqual([s.data.spent, s.data.owned, s.data.wears], [0, [], {}]); }
 { // Saves from when there were four islands get today's stop numbers, once, and keep what was earned.
-  const old = (x) => new Save(device({ version: 1, updated: 5, hearts: 90, ...x }), []).data; assert.deepEqual([0, 3, 6, 8, 12, 18, 23, 24].map((done) => old({ done }).done), [0, 3, 6, 14, 18, 30, 41, 42]);
-  const d = old({ done: 8, earned: { stops: { 0: 99, 6: 99, 7: 99, 8: 3 }, path: { 6: 5 }, review: null } }); assert.deepEqual(d.earned.stops, { 0: 99, 12: 99, 13: 99, 14: 3 }); assert.deepEqual(d.earned.path, { 12: 5 });
-  assert.equal(payStop(d, 13), 0); assert.ok(payStop(d, 7) > 0, 'an island that was built in between still pays'); assert.equal(payStop(old({ done: 7 }), 12), 0);
-  assert.deepEqual(new Save(device(structuredClone(d)), []).data.done, 14, 'only once'); }
+  const old = (x) => new Save(device({ version: 1, updated: 5, hearts: 90, ...x }), []).data; assert.deepEqual([0, 3, 6, 8, 12, 18, 23, 24].map((done) => old({ done }).done), [0, 3, 6, 20, 24, 42, 53, 54]);
+  const d = old({ done: 8, earned: { stops: { 0: 99, 6: 99, 7: 99, 8: 3 }, path: { 6: 5 }, review: null } }); assert.deepEqual(d.earned.stops, { 0: 99, 18: 99, 19: 99, 20: 3 }); assert.deepEqual(d.earned.path, { 18: 5 });
+  assert.equal(payStop(d, 19), 0); assert.ok(payStop(d, 7) > 0, 'an island that was built in between still pays'); assert.equal(payStop(old({ done: 7 }), 18), 0);
+  assert.deepEqual(new Save(device(structuredClone(d)), []).data.done, 20, 'only once');
+  // Saves from when there were seven islands: the two that were added are open, and still pay.
+  assert.deepEqual([0, 7, 12, 13, 24, 25, 42].map((done) => old({ route: 2, done }).done), [0, 7, 12, 19, 30, 37, 54]); const f = old({ route: 2, done: 13, earned: { stops: { 11: 99, 12: 99 }, path: { 12: 3 }, review: null } }); assert.deepEqual([f.earned.stops, f.earned.path, f.route], [{ 11: 99, 18: 99 }, { 18: 3 }, 3]); assert.ok(payStop(f, 12) > 0); assert.equal(payStop(f, 18), 0); }
 console.log('saving: all checks passed');

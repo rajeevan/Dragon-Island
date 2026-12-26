@@ -1,7 +1,9 @@
 // The first places, and the list of every stop. See src/stop.js for what they share.
 import * as THREE from 'three';
+import { Cake, Carousel, Drawbridge, Gingerbread, Gumballs, Jellies } from './candy.js';
 import { Kit, glow, paint } from './kit.js';
 import { Bubbles, Chest, Door, Feeding, Fireflies, Garden, Ladder, Lost, Raft, Sails, Scale, Shop, Slide, Sphinx, Stones, Treehouse, Vines, Zip } from './errands.js';
+import { Apples, Carrot, Kites, Lilies, Sheep, Windmill } from './farm.js';
 import { RIVER, STOPS_AT } from './island.js';
 import { ACROSS, BOW, PIECES, Stop, eyes } from './stop.js';
 import { makeRng, smooth } from './util.js';
@@ -158,8 +160,10 @@ class Lanterns extends Stop {
 const PLACES = [
   [Hatch, Berries, [Block, crab], Stones, Gate, Nests],
   [Vines, Garden, Lost, Raft, Ladder, Treehouse],
+  [Sheep, Apples, Windmill, Lilies, Carrot, Kites],
   [[Block, boulder], Geysers, Stack, Turtles, Cart, Lanterns],
   [Shop, Scale, Chest, Zip, Bubbles, Sails],
+  [Jellies, Cake, Gumballs, Drawbridge, Gingerbread, Carousel],
   [[Block, penguin], Snowman, Mammoth, Floes, Tree, Aurora],
   [Slide, Sphinx, Feeding, [Bridge, ['#b8a5e8', '#6f5fb0', '#ffffff', '#a8f0ea', '#4fa8c4']], Door, Fireflies],
   [Mushrooms, Comets, Planets, Rainbow, Rocket, Dragonstars],

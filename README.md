@@ -1,6 +1,6 @@
 # Dragon Island
 
-A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses seven islands by solving sums: plus and minus up to 20, plus and minus up to 100, and the tables up to 10 × 10. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
+A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses nine islands by solving sums: plus and minus up to 20, plus and minus up to 100, and the tables up to 10 × 10. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
 
     npm install && npm run build   # writes dist/index.html, one file that also works offline
     npm test                       # checks the learning, the report, the saving, the earning, the wardrobe and moving between devices
@@ -23,14 +23,14 @@ The player chooses a girl or a boy, who walks beside the dragon and rides it onc
 
 ## How it is made
 
-- `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop: the first four islands, 24 stops, are only plus and minus, and the tables start on Snow Island. Until then no table is asked, not even as a review sum.
+- `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop: the first six islands, 36 stops, are only plus and minus, and the tables start on Snow Island. Until then no table is asked, not even as a review sum.
 - A stop is short: eight sums, one for each piece, and one or two more after mistakes (`SUMS` and `EXTRA` in `src/lessons.js`). Sums the child has not had come first. Weak ones, sums whose day has come and sums that were left out return in later stops and in the dragon's meal. Halfway there is a treat.
-- `src/world.js` is the map of all islands. `src/route.js` gives saves from when there were four islands today's stop numbers.
+- `src/world.js` is the map of all islands. `src/route.js` gives saves from when there were four or seven islands today's stop numbers; adding islands in between needs a new row there.
 - `src/split.js` works a hard sum out in small steps. Plus and minus are split the way school does: 48 + 12 is 48 + 10 and then + 2. The tables start from the nearest 5 or 10 times: 7 x 8 is 5 x 8 and 16 more, 9 x 8 is 10 x 8 and 8 less. The child fills in the steps after a slip, or when asking for help.
 - For plus and minus the child chooses the helper: splitting, the number line (`src/line.js`) or trying alone. On the line the child moves the dragon, by dragging or with jumps of ten and one. Parents can hide the number the dragon stands on, in the report.
 - Every second stop ends with a bow and arrow puzzle in place of its last sum (`shoots` in `src/lessons.js`): shoot the number that is missing. After two puzzles in a row without a mistake, both numbers of a sum are open if the child is good at that kind and made no mistake in the stop. A wrong pick or a hint brings the easier kind back. `src/puzzle.js` makes the puzzle, `src/archery.js` draws the targets and the bow. It is a game of logic, so it does not count in the report.
 - `src/history.js` keeps the diary behind the report (sums per day, mistakes, memory). `src/report.js` draws it.
-- `src/lands.js` describes the seven islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way and their order, `src/wonders.js` and `src/errands.js` the ones of the later islands, `src/stop.js` what they share, `src/dragon.js` the dragon, `src/board.js` the picture board.
+- `src/lands.js` describes the nine islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way and their order, `src/wonders.js`, `src/errands.js`, `src/farm.js` and `src/candy.js` the ones of the later islands, `src/stop.js` what they share, `src/dragon.js` the dragon, `src/board.js` the picture board.
 - `src/save.js` saves the player, `src/stores.js` says where.
 - `src/speech.js` reads a sum aloud with the voices of the browser or the device. It checks that a voice really starts, tries again once, and says so when there is none.
 - `src/lang.js` holds all texts in English, Dutch and German.
