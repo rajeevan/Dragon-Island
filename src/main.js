@@ -425,7 +425,7 @@ class Game {
     let eye, aim, off = [0, 0], rate = 3;
     if (this.wide && this.stage && (m === 'ask' || m === 'story')) {
       // One view for the questions, the picture board and what happens on the path, so nothing jumps to and fro.
-      if (cr || cb) this.free = [cr, cb]; const [r, b] = this.free ?? [0, 0], clock = this.land * PER_ISLAND + this.at >= CLOCKS_FROM, top = clock ? 12 : 40, W = w - r, H = Math.max(160, h - b - top), x0 = BESIDE.kid - (clock ? 1.2 : 1.7), x1 = clock ? 11 : BESIDE.x + BESIDE.w / 2 + 0.2, y1 = clock ? 10.4 : 6.4;
+      if (cr || cb) this.free = [cr, cb]; const [r, b] = this.free ?? [0, 0], clock = this.clock.on || this.land * PER_ISLAND + this.at >= CLOCKS_FROM, top = clock ? 12 : 40, W = w - r, H = Math.max(160, h - b - top), x0 = BESIDE.kid - (clock ? 1.2 : 1.7), x1 = clock ? 11 : BESIDE.x + BESIDE.w / 2 + 0.2, y1 = clock ? 10.4 : 6.4;
       const D = Math.max((y1 + 0.3) / 2 / tan / (H / h), (x1 - x0) / 2 / (tan * (w / h)) / (W / w)) + 0.4, cx = (x0 + x1) / 2, cy = (y1 - 0.3) / 2;
       eye = this.#near(cx + D * 0.3, cy + D * 0.27, D * 0.93); aim = this.#near(cx, cy, 0); off = [r / 2, h / 2 - (top + H / 2)]; rate = 4;
     } else if (m === 'ask') {

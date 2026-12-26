@@ -36,7 +36,7 @@ for (const l of Object.values(LANG)) {
   assert.equal(l.intro.length, LESSONS.length);
   assert.equal(l.outro.length, LESSONS.length);
   for (const s of CLOCK_SKILLS) assert.ok(l.skills[s.id], s.id);
-  assert.ok(!l.clockAfter.includes('{start}'), 'clockAfter must not reveal start time');
+  assert.ok(l.clockAfter.includes('{delta}') && !l.clockAfter.includes('{start}'), 'clockAfter must not reveal start time');
 }
 { // Clock Island stops stay on analog clock questions even when older non-clock facts are due.
   const L = new Learner({ facts: { '1+2': { box: 1, due: 0, n: 1, miss: 0 }, '210t30': { box: 1, due: 0, n: 1, miss: 0 } } });
