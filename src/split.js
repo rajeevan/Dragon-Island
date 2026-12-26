@@ -6,6 +6,7 @@ const step = (say, part, op, a, b, ask = 'c', whole = false) => { const c = answ
 
 /** The guided way through a sum: for plus and minus which number is split, in which two parts, and the small steps. Null when it is easy enough as it is. */
 export function split(op, a, b) {
+  if (op === 't') return null;
   if (op === 'x') {
     // Start from the nearest 5 or 10 times: 7 x 8 is 5 x 8 and 16 more, 9 x 8 is 10 x 8 and 8 less.
     if (a < 3 || a === 5 || a > 9 || b > 9) return null; const near = a < 8 ? 5 : 10, rest = Math.abs(a - near), left = rest * b, more = a > near;

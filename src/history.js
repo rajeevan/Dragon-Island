@@ -8,6 +8,7 @@ const DAY = 864e5;
 
 /** Why a wrong answer was probably given. */
 export function pattern(op, a, b, given) {
+  if (op === 't') return 'other';
   const answer = op === '+' ? a + b : op === '-' ? a - b : a * b, off = Math.abs(given - answer);
   if ((op === '+' && given === Math.abs(a - b)) || (op === '-' && given === a + b)) return 'sign';
   if (op === 'x' && given === a + b) return 'plus';

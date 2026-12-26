@@ -20,7 +20,7 @@ const isMap = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Keeps the entries whose name fits `key` and whose value survives `value`. */
 const map = (v, key, value) => Object.fromEntries((isMap(v) ? Object.entries(v) : []).filter(([k]) => key.test(k)).map(([k, x]) => [k, value(x, k)]).filter(([, x]) => x !== null));
 const fields = (v, names) => (isMap(v) ? Object.fromEntries(names.map((n) => [n, num(v[n])])) : null);
-const DAY = /^\d{4}-\d\d-\d\d$/, SUM = /^\d{1,3}[+x-]\d{1,3}$/, SKILL = /^[a-z]{1,5}\d{0,3}[+-]?$/, COUNT = /^\d{1,4}$/;
+const DAY = /^\d{4}-\d\d-\d\d$/, SUM = /^\d{1,3}[+xt-]\d{1,3}$/, SKILL = /^[a-z]{1,5}\d{0,3}[+-]?$/, COUNT = /^\d{1,4}$/;
 const stops = (v) => map(v, COUNT, (x, k) => (+k < LESSONS.length ? int(x, 99) : null));
 
 function clean(p) {
@@ -35,8 +35,8 @@ function clean(p) {
     learn: { facts: map(p.learn?.facts, SUM, (f) => (isMap(f) ? { box: int(f.box, 9), due: num(f.due), n: int(f.n), miss: int(f.miss), ...(f.slow ? { slow: 1 } : {}) } : null)), levels: map(p.learn?.levels, SKILL, (x) => num(x, 1)) },
     history: {
       days: map(p.history?.days, DAY, (d) => (isMap(d) ? { sec: num(d.sec), skills: map(d.skills, SKILL, (s) => fields(s, ['n', 'right', 'timed', 'ms', 'slow'])) } : null)),
-      misses: map(p.history?.misses, SUM, (m) => (isMap(m) && ['+', '-', 'x'].includes(m.op) ? { op: m.op, a: int(m.a, 999), b: int(m.b, 999), n: int(m.n), given: map(m.given, COUNT, (x) => int(x)), ...(DAY.test(m.last) ? { last: m.last } : {}) } : null)),
-      slows: map(p.history?.slows, SUM, (m) => (isMap(m) && ['+', '-', 'x'].includes(m.op) ? { op: m.op, a: int(m.a, 999), b: int(m.b, 999), n: int(m.n), sec: int(m.sec, 9999), ...(DAY.test(m.last) ? { last: m.last } : {}) } : null)),
+      misses: map(p.history?.misses, SUM, (m) => (isMap(m) && ['+', '-', 'x', 't'].includes(m.op) ? { op: m.op, a: int(m.a, 999), b: int(m.b, 999), n: int(m.n), given: map(m.given, COUNT, (x) => int(x)), ...(DAY.test(m.last) ? { last: m.last } : {}) } : null)),
+      slows: map(p.history?.slows, SUM, (m) => (isMap(m) && ['+', '-', 'x', 't'].includes(m.op) ? { op: m.op, a: int(m.a, 999), b: int(m.b, 999), n: int(m.n), sec: int(m.sec, 9999), ...(DAY.test(m.last) ? { last: m.last } : {}) } : null)),
       rests: (Array.isArray(p.history?.rests) ? p.history.rests : []).filter((r) => isMap(r) && DAY.test(r.day)).slice(-20).map((r) => ({ day: r.day, min: int(r.min, 999), why: (Array.isArray(r.why) ? r.why : []).filter((w) => ['slower', 'wrong', 'hasty', 'help', 'time'].includes(w)), took: r.took === true })),
       memory: map(p.history?.memory, COUNT, (m) => fields(m, ['kept', 'asked'])),
     },

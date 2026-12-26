@@ -1,4 +1,5 @@
 // The parents' report. It only reads the diary and the learning engine; it changes nothing.
+import { addMinutes, formatTime } from './clock.js';
 import { RETURN_AFTER } from './learn.js';
 import { language, lessonName, sign, t } from './lang.js';
 import { LESSONS, PER_ISLAND } from './lessons.js';
@@ -44,12 +45,15 @@ export function reportHtml({ history, learner, done }) {
   if (!o.solved && !learner.report().some((r) => r.solid + r.growing + r.slow + r.shaky)) return `<p>${t('noData')}</p>`;
   const tile = (label, value, note = '') => `<div><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`, group = (title, html) => `<section><h3>${title}</h3>${html}</section>`;
   const miss = history.mistakes(), why = history.patterns(), most = Math.max(1, ...why.map((w) => w.n)), memory = history.memory(RETURN_AFTER.slice(1));
-  const rows = learner.report().filter((r) => r.solid + r.growing + r.slow + r.shaky), slow = history.slowest(), fact = (m) => `${m.a} ${sign(m.op)} ${m.b} = ${m.op === '+' ? m.a + m.b : m.op === '-' ? m.a - m.b : m.a * m.b}`;
+  const rows = learner.report().filter((r) => r.solid + r.growing + r.slow + r.shaky), slow = history.slowest();
+  const delta = (b) => (b >= 60 ? t(b === 60 ? 'clockHour' : 'clockHours', { n: b / 60 }) : t('clockMin', { n: b }));
+  const fact = (m) => (m.op === 't' ? (m.b ? `${formatTime(m.a)} + ${delta(m.b)} = ${formatTime(addMinutes(m.a, m.b))}` : formatTime(m.a)) : `${m.a} ${sign(m.op)} ${m.b} = ${m.op === '+' ? m.a + m.b : m.op === '-' ? m.a - m.b : m.a * m.b}`);
+  const showGiven = (m) => (m.op === 't' ? m.given.map(formatTime) : m.given).join(', ');
   return `<p class="now">${t('now')}: <b>${t('lands', {}, Math.floor(at / PER_ISLAND))}, ${t('stops', {}, at)}</b> (${lessonName(LESSONS[at].skill)})</p>
     <div class="tiles">${tile(t('oDays'), o.days, t('oWeek', { n: o.week }))}${tile(t('oMinutes'), o.minutes)}${tile(t('oSolved'), o.solved)}${tile(t('oRight'), o.right === null ? '–' : pct(o.right), o.slow ? t('oSlow', { p: Math.max(1, Math.round(o.slow * 100)) }) : '')}</div>
     ${group(t('tTips'), `<ul class="tips">${tips(history, learner).map((x) => `<li>${x}</li>`).join('')}</ul>`)}
     ${o.solved ? group(t('tTrend'), `<select id="skill" aria-label="${t('tSkills')}"><option value="">${t('all')}</option>${history.skills().map((s) => `<option value="${s}">${lessonName(s)}</option>`).join('')}</select><div class="trend">${trendHtml(history, '')}</div>`) : ''}
-    ${group(t('tMiss'), miss.length ? `<ul class="misses">${miss.map((m) => `<li><b>${fact(m)}</b><span>${t('missed', { n: m.n })}, ${t('answered', { list: m.given.join(', ') })}</span></li>`).join('')}</ul>
+    ${group(t('tMiss'), miss.length ? `<ul class="misses">${miss.map((m) => `<li><b>${fact(m)}</b><span>${t('missed', { n: m.n })}, ${t('answered', { list: showGiven(m) })}</span></li>`).join('')}</ul>
       <h4>${t('tWhy')}</h4><ul class="bars">${why.map((w) => `<li><span>${t('why')[w.id]}</span><i><u style="width:${(w.n / most) * 100}%"></u></i><b>${w.n}</b></li>`).join('')}</ul>` : `<p>${t('missNone')}</p>`)}
     ${group(t('tSlow'), `<p class="note">${t('slowSub')}</p>${slow.length ? `<ul class="misses">${slow.map((m) => `<li><b>${fact(m)}</b><span>${t('slowTook', { n: m.sec })}</span></li>`).join('')}</ul>` : `<p>${t('slowNone')}</p>`}`)}
     ${history.data.rests.length ? group(t('tRests'), `<p class="note">${t('restSub')}</p><ul class="misses">${history.data.rests.slice(-5).reverse().map((r) => `<li><b>${day(r.day)}, ${t('afterMin', { n: r.min })}</b><span>${r.why.map((w) => t('restWhy')[w]).join(', ')}${r.why.length ? '. ' : ''}${t(r.took ? 'restYes' : 'restNo')}</span></li>`).join('')}</ul>`) : ''}

@@ -167,5 +167,6 @@ const PLACES = [
   [[Block, penguin], Snowman, Mammoth, Floes, Tree, Aurora],
   [Slide, Sphinx, Feeding, [Bridge, ['#b8a5e8', '#6f5fb0', '#ffffff', '#a8f0ea', '#4fa8c4']], Door, Fireflies],
   [Mushrooms, Comets, Planets, Rainbow, Rocket, Dragonstars],
+  [[Block, boulder], Scale, Stack, [Bridge, ['#5a6f8f', '#2f405f', '#fff4d8', '#f0b84a', '#b87a20']], Door, Lanterns],
 ];
 export const makeStops = (land) => PLACES[land].map((place, i) => { const [C, shape] = [place].flat(); return new C(i, shape); });

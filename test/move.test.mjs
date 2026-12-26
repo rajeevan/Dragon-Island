@@ -24,4 +24,10 @@ history.played(61.5); payPiece(d, 9, 0); payStop(d, 3); a.write();
   const b = new Save(device(), []); Object.assign(b.data, { player: 'Sam', done: 2 }); b.write(); b.replace(unpack(pack(d)).player); assert.equal(b.device.data.player, 'Zoë 😀'); assert.equal(b.data.id, d.id); b.replace(b.before); assert.equal(b.data.player, 'Sam'); assert.equal(b.before.player, 'Zoë 😀'); }
 { // Older saves, from before the wardrobe.
   const { player: p } = unpack(pack({ version: 1, done: 6, hearts: 80, name: 'Pip', player: 'Mia', color: 'ember', updated: 5 })); assert.equal(p.route, 3); assert.equal(payStop(p, 5), 0); }
+{ // Clock facts, misses and slows survive pack/unpack.
+  const c = { version: 1, route: 3, id: 'clocktest', updated: 1, hearts: 10, done: 55, name: 'Pip', color: 'ember', learn: { facts: { '210t30': { box: 1, due: 9, n: 1, miss: 0 } }, levels: { clk4: 0.4 } }, history: { misses: { '210t30': { op: 't', a: 210, b: 30, n: 1, given: { 270: 1 } } }, slows: { '660t120': { op: 't', a: 660, b: 120, n: 1, sec: 18 } } } };
+  const { player: p } = unpack(pack(c));
+  assert.ok(p.learn.facts['210t30']);
+  assert.equal(p.history.misses['210t30'].op, 't');
+  assert.equal(p.history.slows['660t120'].b, 120); }
 console.log('moving: all checks passed');

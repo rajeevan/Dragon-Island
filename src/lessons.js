@@ -21,14 +21,19 @@ export const LESSONS = [
   { skill: ['x5', 'x10'], forms: F }, { skill: ['x3', 'x4'], forms: M }, { skill: ['x2', 'x5'], forms: M }, { skill: ['both+', 'both-'], from: 0.3 }, { skill: ['x3', 'x4', 'x5'], forms: ['match', 'missing'] }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'], from: 0.25 },
   // Star Island
   { skill: 'x6' }, { skill: 'x9' }, { skill: ['x3', 'x6', 'x9'] }, { skill: 'x7' }, { skill: 'x8' }, { skill: ['x3', 'x4', 'x6', 'x7', 'x8', 'x9'] },
+  // Clock Island: telling time and elapsed time on a 12-hour clock.
+  { skill: 'clk1', forms: ['answer', 'answer'] }, { skill: 'clk2', forms: ['answer', 'answer'] }, { skill: 'clk3', forms: ['answer', 'answer'] },
+  { skill: 'clk4', forms: ['answer', 'answer'] }, { skill: 'clk5', forms: ['answer', 'answer'] }, { skill: ['clk3', 'clk4', 'clk5'], forms: ['answer', 'answer'] },
 ];
 export const PER_ISLAND = 6;
 /** Sums in one stop: one for each piece. A mistake adds one more, but never more than EXTRA. */
 export const SUMS = 8, EXTRA = 2;
 /** How a stop asks when its lesson does not say. Only sums that no longer need pictures are asked in another way. */
 export const formsOf = (stop) => LESSONS[stop].forms ?? ['answer', stop % 2 ? 'missing' : 'match'];
+/** The first stop with a clock. Until a child gets there, clock sums are not asked anywhere. */
+export const CLOCKS_FROM = LESSONS.findIndex((l) => [l.skill].flat().some((id) => id.startsWith('clk')));
 /** Every second stop ends with the bow and arrow puzzle in place of its last sum. */
-export const shoots = (stop) => stop % 2 === 1;
+export const shoots = (stop) => stop % 2 === 1 && stop < CLOCKS_FROM;
 /** The first stop with a table. Until a child gets there, tables are not asked anywhere, not even to look back. */
 export const TABLES_FROM = LESSONS.findIndex((l) => [l.skill].flat().some((id) => id[0] === 'x'));
 /** Everything that came before a stop, to look back at. */
