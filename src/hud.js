@@ -116,7 +116,7 @@ export class Hud {
     this.$('.sum b').innerHTML = q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
     const label = (n) => (q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match');
     const tale = t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]); this.words(tale && !(q.op === 'x' && q.a === 1) ? tale : q.form === 'missing' ? t('missing') : q.form === 'match' ? t('match', q) : t(q.op === '+' ? 'plus' : q.op === '-' ? 'minus' : q.b > 3 ? (q.a === 1 ? 'rows1' : 'rows') : q.a === 1 ? 'times1' : 'times', q)); box.classList.toggle('long', q.a > 9 && q.b > 9);
-    this.onHelp = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.helpLabel(q.split ? 'split' : q.help); this.sayNow = () => { const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : s(q.b)); };
+    this.onHelp = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.helpLabel(q.split ? (q.op === 'x' ? 'hint' : 'split') : q.help); this.sayNow = () => { const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : s(q.b)); };
     const right = (n) => { this.$('.sum i').textContent = label(n); this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = this.onKey = null; }, wrong = [];
     const pick = () => {
       if (this.onAnswer || !this.onHelp) return; this.onKey = null; this.$('.sum i').textContent = '?'; const a = this.$('.answers'); a.classList.remove('keys');
@@ -133,29 +133,29 @@ export class Hud {
       typed = k === 'back' ? typed.slice(0, -1) : typed.length < 3 ? (typed === '0' ? '' : typed) + k : typed; this.$('.sum i').textContent = typed || '?';
     };
   }
-  /** Works a sum out by splitting it, in three small steps the child fills in. `on.step(part)` moves the picture, `on.slip()` is a wrong pick, `on.answer(n)` ends it. */
+  /** Works a sum out in the small steps of src/split.js the child fills in. `on.step(part)` moves the picture, `on.slip()` is a wrong pick, `on.answer(n)` ends it. */
   guide(q, on) {
-    const { of, parts, steps, known } = q.split, box = this.$('.split'), a = this.$('.answers'), line = (s, got) => { const n = (k) => (k === s.ask ? `<i class="${got ? 'got' : ''}">${got ? s[k] : '?'}</i>` : s[k]), sum = `${n('a')} ${sign(s.op)} ${n('b')}`; return s.whole ? `${n('c')} = ${sum}` : `${sum} = ${n('c')}`; };
-    this.onAnswer = this.onKey = null; this.$('.sum i').textContent = '?'; a.classList.remove('keys', 'sums'); box.hidden = false; this.helpLabel(3);
+    const { of, parts, steps, near, rest, left } = q.split, box = this.$('.split'), a = this.$('.answers'), line = (s, got) => { const n = (k) => (k === s.ask ? `<i class="${got ? 'got' : ''}">${got ? s[k] : '?'}</i>` : s[k]), sum = `${n('a')} ${sign(s.op)} ${n('b')}`; return s.whole ? `${n('c')} = ${sum}` : `${sum} = ${n('c')}`; };
+    this.onAnswer = this.onKey = null; this.$('.sum i').textContent = '?'; a.classList.remove('keys', 'sums'); box.hidden = false; this.helpLabel(3); box.classList.toggle('plain', !parts);
     const show = (at) => {
       // The two legs of the number fill in as soon as they are known.
-      const legs = parts.map((p, i) => (known || at > (steps[0].ask === 'b' && steps[1].ask === 'b' ? i : i ? 0 : -1) ? p : '?'));
-      box.innerHTML = `<div class="legs"><b>${of}</b><svg viewBox="0 0 100 26" aria-hidden="true"><path d="M44 2 24 24M56 2l20 22"/></svg><span>${legs[0]}</span><span>${legs[1]}</span></div><ol>${steps.map((s, i) => `<li class="${i === at ? 'here' : i < at ? 'did' : 'later'}">${i > at ? '&nbsp;' : line(s, i < at)}</li>`).join('')}</ol>`;
+      const legs = parts?.map((p, i) => (at > (steps[0].ask === 'b' && steps[1].ask === 'b' ? i : i ? 0 : -1) ? p : '?'));
+      box.innerHTML = `${!parts ? '' : `<div class="legs"><b>${of}</b><svg viewBox="0 0 100 26" aria-hidden="true"><path d="M44 2 24 24M56 2l20 22"/></svg><span>${legs[0]}</span><span>${legs[1]}</span></div>`}<ol>${steps.map((s, i) => `<li class="${i === at ? 'here' : i < at ? 'did' : 'later'}">${i > at ? '&nbsp;' : line(s, i < at)}</li>`).join('')}</ol>`;
     };
     const go = (at) => {
-      const s = steps[at]; let slips = 0; show(at); on.step(s.part); this.words(t(s.say, { ...s, of, ten: s.c }));
+      const s = steps[at]; let slips = 0; show(at); on.step(s.part); this.words(t(s.say, { ...s, of, ten: s.c, rest, left, near, table: q.b, x: sign('x') }));
       const read = (b) => t(s.op === '+' ? 'sayPlus' : s.op === '-' ? 'sayMinus' : 'sayTimes', { a: s.a, b }); this.sayNow = () => this.say(s.ask === 'b' ? t('sayMissing', { sum: read(t('what')), answer: s.c }) : read(s.b));
       a.innerHTML = options(s).map((n) => `<button data-do="answer" data-n="${n}">${n}</button>`).join(''); this.onHelp = () => this.point(s.want);
       this.onAnswer = (n, b) => {
         if (n !== s.want) { b.classList.add('wrong'); b.disabled = true; on.slip(); if (++slips > 1) this.point(s.want); return; }
-        b.classList.add('right'); if (at < 2) { on.good(at); this.onAnswer = null; show(at + 1); const el = box.querySelector('.here'); el.className = 'later'; el.innerHTML = '&nbsp;'; clearTimeout(this.stepTime); this.stepTime = setTimeout(() => { if (this.guiding === q) go(at + 1); }, 650); return; }
-        this.guiding = null; show(3); this.$('.sum i').textContent = n; this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = null; on.answer(n);
+        b.classList.add('right'); if (at < steps.length - 1) { on.good(at); this.onAnswer = null; show(at + 1); const el = box.querySelector('.here'); el.className = 'later'; el.innerHTML = '&nbsp;'; clearTimeout(this.stepTime); this.stepTime = setTimeout(() => { if (this.guiding === q) go(at + 1); }, 650); return; }
+        this.guiding = null; show(steps.length); this.$('.sum i').textContent = n; this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = null; on.answer(n);
       };
     };
     this.guiding = q; go(0);
   }
-  /** 0 to 2 is how much of the picture is there. 3: a split sum. 'split': a sum that can be split. */
-  helpLabel(help) { this.$('.help').textContent = t(help === 'split' ? 'splitUp' : help === 2 ? 'count' : 'show'); this.$('.help').hidden = help === null; }
+  /** 0 to 2 is how much of the picture is there. 3: a sum in small steps. 'split': a sum that can be split. 'hint': one from the tables. */
+  helpLabel(help) { this.$('.help').textContent = t(help === 'split' ? 'splitUp' : help === 'hint' ? 'hint' : help === 2 ? 'count' : 'show'); this.$('.help').hidden = help === null; }
   words(text, count) { const w = this.$('.words'); w.textContent = text; w.classList.toggle('counting', !!count); }
   point(n) { this.$(`.answers [data-n="${n}"]`)?.classList.add('point'); }
   say(text) { if (!this.speech) return; const u = new SpeechSynthesisUtterance(text); u.lang = { en: 'en-GB', nl: 'nl-NL', de: 'de-DE' }[language()]; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); }

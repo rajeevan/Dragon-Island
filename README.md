@@ -26,7 +26,7 @@ The player chooses a girl or a boy, who walks beside the dragon and rides it onc
 - `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop.
 - A stop is short: eight sums, one for each piece, and one or two more after mistakes (`SUMS` and `EXTRA` in `src/lessons.js`). Sums the child has not had come first. Weak ones, sums whose day has come and sums that were left out return in later stops and in the dragon's meal. Halfway there is a treat.
 - `src/world.js` is the map of all islands. `src/route.js` gives saves from when there were four islands today's stop numbers.
-- `src/split.js` works a hard sum out the way school does: 48 + 12 is 48 + 10 and then + 2, and 7 x 8 is 5 x 8 and 2 x 8. The child fills in the steps after a slip, or when asking for help.
+- `src/split.js` works a hard sum out in small steps. Plus and minus are split the way school does: 48 + 12 is 48 + 10 and then + 2. The tables start from the nearest 5 or 10 times: 7 x 8 is 5 x 8 and 16 more, 9 x 8 is 10 x 8 and 8 less. The child fills in the steps after a slip, or when asking for help.
 - `src/history.js` keeps the diary behind the report (sums per day, mistakes, memory). `src/report.js` draws it.
 - `src/lands.js` describes the seven islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way and their order, `src/wonders.js` and `src/errands.js` the ones of the later islands, `src/stop.js` what they share, `src/dragon.js` the dragon, `src/board.js` the picture board.
 - `src/save.js` saves the player, `src/stores.js` says where.

@@ -196,11 +196,11 @@ class Game {
       for (let i = 0; i < this.board.counted.length; i++) { if (!live()) return; const n = this.board.pulse(i); this.hud.words(String(n), true); this.sound.count(i); await this.wait(q.op === 'x' || this.board.steps?.[i] === 10 ? 0.75 : 0.42); }
       if (live() && tries > 1) this.hud.point(q.answer);
     };
-    // Bigger sums are worked out by splitting them. The first sum of a new kind shows how, after that it is there for a slip or a question.
+    // Bigger sums are worked out in small steps, after a slip or a question. For plus and minus, the first sum of a new kind shows how.
     const guide = () => {
-      counting++; q.help = 2; this.board.set(q); this.hud.guide(q, { step: (part) => this.board.focus(q, part), good: (i) => { this.sound.count(i * 3 + 2); this.dragon.chomp(); }, slip: () => { this.sound.hmm(); this.dragon.wonder(); }, answer: on.answer }); this.#boardSpot();
+      counting++; q.help = 2; q.guided = true; this.board.set(q); this.hud.guide(q, { step: (part) => this.board.focus(q, part), good: (i) => { this.sound.count(i * 3 + 2); this.dragon.chomp(); }, slip: () => { this.sound.hmm(); this.dragon.wonder(); }, answer: on.answer }); this.#boardSpot();
     };
-    const taught = (this.taught ??= new Set()), teach = q.split && q.why === 'learn' && !taught.has(q.skill) && !this.learner.met(q.skill, (a, b) => split(q.op, a, b)); let on = null;
+    const taught = (this.taught ??= new Set()), teach = q.split && q.op !== 'x' && q.why === 'learn' && !taught.has(q.skill) && !this.learner.met(q.skill, (a, b) => split(q.op, a, b)); let on = null;
     return go(new Promise((done) => { this.hud.ask(q, this.learner.choices(q), on = {
       answer: (n) => {
         tries++;
@@ -279,7 +279,7 @@ class Game {
       this.flight += dt; const f = this.flight, up = smooth(0.4, 3, f), a = Math.max(0, f - 1) * 0.62, r = 20 * smooth(0, 4, f), c = this.#near(0, 0, -12); d.flying = up;
       const at = (q) => V(c.x + Math.sin(q) * r, 2.2 + up * (13 + Math.sin(T) * 1.2), c.z + 12 - (1 - Math.cos(q)) * r); const now = at(a), then = at(a + 0.05);
       g.position.copy(now); g.rotation.set(0, lerp(g.rotation.y, Math.atan2(-(then.x - now.x), -(then.z - now.z)), 1), -0.25 * up);
-      if (this.outfit.trail) this.sparks.trail(this.outfit.trail, g.position, T, dt); else if (Math.random() < dt * 25) this.sparks.burst(g.position, 1, undefined, 0.3);
+      if (this.outfit.trail) this.sparks.trail(this.outfit.trail, g.position, T, dt);
     } else {
       // Once the dragon can fly, it glides low over the path instead of walking.
       const wings = this.save.data.done >= PER_ISLAND && !d.inEgg; this.glide = damp(this.glide, wings && this.mode === 'walk' && this.leg && this.leg.to - this.s > 7 ? 1 : 0, 3, dt);

@@ -61,6 +61,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .sum .round { background: #f7e3b4; }
 .words { min-height: 27px; font-size: 19px; color: #7a4d26; } .words.counting { font: 400 27px/1 "Lilita One", sans-serif; color: var(--heart); }
 .split { display: grid; grid-template-columns: 124px auto; justify-content: center; align-items: center; gap: 20px; margin: 4px 0 6px; font-family: "Lilita One", sans-serif; } .split[hidden] { display: none; }
+.split.plain { grid-template-columns: auto; } .split.plain ol { font-size: 30px; text-align: center; min-width: 190px; }
 .legs { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; gap: 0 8px; } .legs b, .legs svg { grid-column: 1 / 3; } .legs b { font-weight: 400; font-size: 30px; line-height: 1; } .legs svg { width: 100%; height: 24px; fill: none; stroke: #cda766; stroke-width: 4; stroke-linecap: round; }
 .legs span { min-width: 48px; padding: 3px 8px 5px; border-radius: 13px; color: #fff; font-size: 24px; background: var(--orange); } .legs span:last-child { background: var(--teal); }
 .split ol { list-style: none; margin: 0; padding: 0; text-align: left; font-size: 25px; line-height: 1.3; white-space: nowrap; } .split li { padding: 0 12px; border-radius: 10px; } .split .here { background: #f7e3b4; } .split .did { opacity: .75; } .split i { font-style: normal; color: var(--orange); } .split .got { color: #43891c; }

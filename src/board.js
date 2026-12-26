@@ -59,12 +59,12 @@ export class Board {
     const face = new THREE.Group(); this.face = face; this.group.add(face);
     const add = (name, x, y, z = 0.32) => { const m = mesh(name); m.position.set(x, y, z); m.userData = { name, x, y, z, pulse: 0, in: -this.items.length * 0.035 }; m.scale.setScalar(0.001); face.add(m); this.items.push(m); return m; };
     const { a, b, op } = q, help = q.help || 2, spots = [];
-    let w, h, cut, low;
-    if (op === 'x' && help === 2 && (b > 3 || q.split)) {
+    let w, h, rows, cut, low;
+    if (op === 'x' && help === 2 && (b > 3 || q.guided)) {
       // Rows and columns, with a gap after five, so a child can see 7 as 5 and 2.
-      const C = 0.54, at = (i, n) => (i - (n - 1) / 2) * C + ((i > 4 ? 0.09 : -0.09) * (n > 5 ? 1 : 0)); cut = q.split?.parts[0] ?? a, low = cut < a ? 0.3 : 0; w = Math.max(3, b * C + 0.7); h = a * C + 0.6 + low;
-      for (let r = 0; r < a; r++) this.counted.push(Array.from({ length: b }, (_, c) => add((low ? r >= cut : r % 2) ? 'sun' : 'dot', at(c, b), -at(r, a) + (r < cut ? low : -low) / 2, 0.34)));
-      for (const m of this.items) m.castShadow = false;
+      const C = 0.54, at = (i, n) => (i - (n - 1) / 2) * C + ((i > 4 ? 0.09 : -0.09) * (n > 5 ? 1 : 0)); rows = q.guided ? Math.max(a, q.split.near) : a, cut = q.guided ? Math.min(a, q.split.near) : a, low = cut < rows ? 0.3 : 0; w = Math.max(3, b * C + 0.7); h = rows * C + 0.6 + low;
+      for (let r = 0; r < rows; r++) this.counted.push(Array.from({ length: b }, (_, c) => add((low ? r >= cut : r % 2) ? 'sun' : 'dot', at(c, b), -at(r, rows) + (r < cut ? low : -low) / 2, 0.34)));
+      this.items.forEach((m, i) => { m.castShadow = false; m.userData.in = -i * Math.min(0.035, 0.9 / this.items.length); });
       this.step = b;
     } else if (op !== 'x' && Math.max(a, q.answer) > 20) {
       // Tens as sticks, ones as loose berries. Taking away may need to open a stick first.
@@ -115,9 +115,11 @@ export class Board {
   }
   /** Makes one part of a split number move: 0 the first, 1 the second, 2 both. */
   focus(q, part) {
-    const { parts: [x], of } = q.split; let two;
+    const { parts: [x] = [], of } = q.split; let two;
     if (q.op === 'x') two = [this.items.filter((m) => m.userData.name === 'dot'), this.items.filter((m) => m.userData.name === 'sun')];
     else { const all = this.items.filter((m) => /sun|none|gold|gone|rodSun|rodNone/.test(m.userData.name)), rods = (m) => m.userData.name.startsWith('rod'); if (q.op === '-' && of < 10) all.reverse(); two = of > 10 && all.some(rods) ? [all.filter(rods), all.filter((m) => !rods(m))] : [all.slice(0, x), all.slice(x)]; }
+    // Too many rows: they shrink when they are taken off again.
+    if (q.op === 'x' && q.split.near > q.a) for (const m of two[1]) m.userData.off = part === 1;
     for (const m of this.items) m.userData.glow = part === 2 ? two.flat().includes(m) : !!two[part]?.includes(m);
   }
   pulse(i) { for (const m of this.counted[i] ?? []) m.userData.pulse = 1; return this.start + (this.steps ? this.steps.slice(0, i + 1).reduce((x, y) => x + y, 0) : (i + 1) * this.step); }
@@ -127,7 +129,7 @@ export class Board {
     for (const m of this.items) {
       const u = m.userData; u.in += dt; u.pulse = Math.max(0, u.pulse - dt * 2.6);
       const p = Math.min(1, Math.max(0, u.in * 4)), pop = p < 1 ? p * (1 + Math.sin(p * Math.PI) * 0.35) : 1;
-      let s = pop + Math.sin(u.pulse * Math.PI) * 0.38 + (u.glow ? 0.1 + Math.sin(t * 6) * 0.1 : 0);
+      let s = pop + Math.sin(u.pulse * Math.PI) * 0.38 + (u.glow ? 0.1 + Math.sin(t * 6) * 0.1 : 0); if (u.off) s *= 0.4;
       if (u.fly !== undefined) { const f = Math.max(0, u.in - u.fly); m.position.set(u.x - f * f * 3, u.y + Math.sin(Math.min(1, f) * 2) * 1.4 - f * f * 2.5, u.z + f * 4); s *= Math.max(0, 1 - f * 1.3); }
       m.scale.setScalar(Math.max(0.001, s));
     }
