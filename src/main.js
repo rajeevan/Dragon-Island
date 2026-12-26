@@ -252,7 +252,7 @@ class Game {
         }
         counting++; this.question = null; const ms = (this.time - from) * 1000, slow = this.learner.slow(q, { tries, helped, ms }), quick = this.learner.solved(q, { tries, helped, ms }); this.history.answer(q, { tries, helped, ms, given, waited, slow }); this.energy.note({ wrong, hasty, asked: asks > 0, ms, slow, known, pace: q.form === 'answer' ? this.history.pace(q.skill) : null }); this.save.write();
         this.sound.heart(this.learner.streak, quick); this.dragon.jump(); this.kid.jump(); this.sparks.burst(this.dragon.inEgg ? this.#near(0, 2.5, 1) : this.dragon.mouth, 12);
-        this.wait(0.75).then(() => { this.hud.ask(null); this.board.hide(); done(wrong); }); return true;
+        this.wait(q.guided ? 1.5 : 0.75).then(() => { this.hud.ask(null); this.board.hide(); done(wrong); }); return true;
       },
       help: () => { helped = true; asks++; if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return; } if (q.help < 2) showAll(); else count(); },
     }); if (teach) { on.help(); asks = 0; } }));
