@@ -121,7 +121,7 @@ function keyDoor(level, win, tw) {
   return {
     group: g, picks, kind: 'key', get locked() { return done; },
     view(w) { if (w !== wide) layout(w); return { pts: [V(-2.6, 0, doorZ), V(2.6, 5.4, doorZ), V(-3.3, 0, w ? 1.4 : 3), V(3.3, 2.2, w ? 1.4 : 3)], pitch: 0.42 }; },
-    stand: (w) => (w ? V(-4.7, 0, -1.2) : V(-3.8, 0, 2.6)),
+    stand: (w) => (w ? V(-5.3, 0, -1.2) : V(-3.8, 0, 2.6)),
     down(hit) {
       if (done) return; const i = hit.object.userData.key; if (i === undefined) return; const k = keys[i];
       if (!k.o.right) { glowOn([k.kg], true, '#ff6060'); picks.splice(picks.indexOf(k.km), 1); tw.to(k.kg, { rz: 0.25 }, 0.08).then(() => tw.to(k.kg, { rz: -0.25 }, 0.12)).then(() => tw.to(k.kg, { rz: 0 }, 0.08)).then(() => { glowOn([k.kg], false); tw.to(k.kg, { rx: -Math.PI / 2, y: 0.55 }, 0.35); }); return 'wrong'; }
@@ -244,7 +244,7 @@ const MAKE = { fill: fillHole, key: keyDoor, mirror: mirrorStones, slide: floorP
 /** Runs one walk across Shape Island. The game hands over its scene, camera, dragon and child, and gets them back when `play` ends. */
 export class ShapeRun {
   constructor(game) {
-    this.game = game; this.tw = new Tweens(); this.s = 6; this.lat = 0; this.face = 0; this.walking = null; this.mode = 'walk'; this.puzzle = null; this.eye = V(); this.aim = V(); this.off = [0, 0]; this.cut = true; this.held = false;
+    this.game = game; this.wings = game.dragon.wings; this.tw = new Tweens(); this.s = 6; this.lat = 0; this.face = 0; this.walking = null; this.mode = 'walk'; this.puzzle = null; this.eye = V(); this.aim = V(); this.off = [0, 0]; this.cut = true; this.held = false;
     const ui = game.hud.$('.play'); ui.insertAdjacentHTML('beforeend', `<div class="shape-card"><span class="why"></span><span class="dots"></span><h2></h2><p></p></div><div class="shape-tools"><button class="help shape-help">${t('helpMe')}</button><button class="help shape-other">${t('shapeOther')}</button></div>`);
     this.card = ui.querySelector('.shape-card'); this.tools = ui.querySelector('.shape-tools');
     this.tools.querySelector('.shape-help').onclick = () => { game.sound.tap(); if (this.mode === 'puzzle' && !this.puzzle.locked) this.puzzle.hint(); };
@@ -281,14 +281,15 @@ export class ShapeRun {
   /** Back to how the game was. */
   stop() {
     for (const [n, f] of Object.entries(this.listen)) this.game.renderer.domElement.removeEventListener(n, f);
-    this.card.remove(); this.tools.remove(); if (this.puzzle) this.#drop(this.puzzle); this.chest.removeFromParent(); this.solved = null;
+    this.card.remove(); this.tools.remove(); if (this.puzzle) this.#drop(this.puzzle); this.chest.removeFromParent(); this.solved = null; this.game.dragon.wings = this.wings;
   }
   #make(i) {
     const pz = MAKE[this.kinds[i]](this.level, () => this.solved?.(), this.tw), p = onPath(SHAPE_STOPS[i]);
     pz.group.position.set(p.x, GROUND + 0.12, p.z); pz.group.rotation.y = p.yaw; this.game.scene.add(pz.group); pz.view(this.wide); return pz;
   }
   #drop(pz) { pz.group.removeFromParent(); pz.group.traverse((o) => { o.geometry?.dispose(); for (const m of [o.material ?? []].flat()) { if (m !== paint) { m.map?.dispose(); m.dispose(); } } }); }
-  #stand() { return this.puzzle.stand(this.wide); }
+  /** Where the dragon waits beside a puzzle. Upright, a step further out, so its wings never cover a stone. */
+  #stand(pz = this.puzzle) { const v = pz.stand(this.wide); v.x -= this.wide ? 0.6 : 1.1; return v; }
   #walk(s, lat) { return new Promise((res) => { this.walking = { s, lat, res, from: this.s, fromLat: this.lat }; }); }
   #show() {
     const kind = this.kinds[this.at]; this.mode = 'puzzle';
@@ -303,7 +304,7 @@ export class ShapeRun {
     const g = this.game, d = g.dragon, kid = g.kid; this.tw.update(dt);
     if (this.walking) { const w = this.walking, left = w.s - this.s, step = Math.min(Math.abs(left), 6 * dt); this.s += Math.sign(left) * step; this.lat = lerp(w.fromLat, w.lat, clamp(1 - Math.abs(w.s - this.s) / (Math.abs(w.s - w.from) || 1), 0, 1)); if (Math.abs(w.s - this.s) < 0.01) { this.walking = null; w.res(); } }
     const p = onPath(this.s, this.lat), wide = this.wide; this.face = damp(this.face, this.mode === 'puzzle' || this.mode === 'busy' ? 1 : 0, 4, dt);
-    d.group.position.set(p.x, GROUND + 0.12, p.z); d.group.rotation.set(0, p.yaw + this.face * (wide ? -1.3 : Math.PI - 0.9), 0); d.flying = 0; d.update(dt, T, { speed: this.walking ? 6 : 0 });
+    d.group.position.set(p.x, GROUND + 0.12, p.z); d.group.rotation.set(0, p.yaw + this.face * (wide ? -1.3 : Math.PI - 0.9), 0); d.flying = 0; d.wings = this.mode === 'puzzle' || this.mode === 'busy' ? Math.min(this.wings, 0.6) : this.wings; d.update(dt, T, { speed: this.walking ? 6 : 0 });
     if (kid.group.visible) { const kp = onPath(this.s + lerp(1.2, wide ? -1.7 : -0.9, this.face), this.lat + lerp(2.2, wide ? -1.5 : -1.3, this.face)); d.group.updateMatrixWorld(true); kid.update(dt, T, { speed: this.walking ? 6 : 0, ground: spot(V(kp.x, GROUND + 0.12, kp.z), p.yaw + this.face * (wide ? -1.1 : Math.PI - 0.3)), seat: { p: d.seat.getWorldPosition(V()), q: d.seat.getWorldQuaternion(new THREE.Quaternion()) }, riding: false }); }
     this.#look(dt);
   }
@@ -313,7 +314,7 @@ export class ShapeRun {
     return this.wide ? [a.right + 10, 8, w - 8, h - 8] : [8, a.bottom + 6, w - 8, b.top - 6];
   }
   #fit(pz) {
-    const cam = this.game.camera, { pts, pitch } = pz.view(this.wide), st = pz.stand(this.wide), s = this.game.dragon.size, box = new THREE.Box3();
+    const cam = this.game.camera, { pts, pitch } = pz.view(this.wide), st = this.#stand(pz), s = this.game.dragon.size, box = new THREE.Box3();
     pts.push(...(this.wide ? [V(-2.8, 0, 2.2), V(1.3, 3.7 * s, -0.6)] : [V(-2.6, 0, 1.6), V(1.2, 3.7 * s, -0.8)]).map((v) => v.add(st))); pts.forEach((v) => box.expandByPoint(v));
     const c = box.getCenter(V()), w = innerWidth, h = innerHeight, [x0, y0, x1, y1] = this.#free(), ax = (x1 - x0) / w, ay = (y1 - y0) / h, dir = V(0, Math.sin(pitch), Math.cos(pitch)), at = (v) => pz.group.localToWorld(v.clone());
     const test = cam.clone(); test.clearViewOffset(); test.aspect = w / h; test.updateProjectionMatrix(); let lo = 2, hi = 120;
