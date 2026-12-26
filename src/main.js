@@ -154,17 +154,18 @@ class Game {
       L.form = formsOf(all)[done < PIECES / 2 ? 0 : 1]; const wrong = await this.#sum(go, L.next(lesson.skill)); this.mode = 'story'; this.hud.cheer(this.#praise());
       if (done === PIECES - 1 && n < SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(0.8)); continue; }
       this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress(done / PIECES); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35)));
-      if (done === PIECES / 2 && !half) { half = true; await this.#event(go, this.events = (this.events ?? -1) + 1); }
+      if (done === PIECES / 2 && !half) { half = true; await this.#event(go, this.events = (this.events ?? Math.floor(Math.random() * 4) - 1) + 1); }
     }
     await this.#reward(go, i);
   }
-  /** A short treat halfway a stop: a trick, bubbles to pop, or a visitor. Nothing to earn, nothing to get wrong. */
+  /** A short treat halfway a stop: a trick, balloons or bubbles to pop, or a visitor. Nothing to earn, nothing to get wrong. */
   async #event(go, n) {
-    const kind = this.dragon.inEgg ? 'bubbles' : ['trick', 'bubbles', 'visit'][n % 3]; this.mode = 'story';
-    if (kind === 'trick') { this.trick = { from: this.time, kind: Math.floor(n / 3) % 3 }; this.hud.cheer(t('trick')); this.sound.shimmer(); this.kid.jump(); await go(this.wait(2.3)); this.trick = null; this.sound.fanfare(); this.dragon.jump(); await go(this.wait(0.8)); }
+    const kind = this.dragon.inEgg ? 'bubbles' : ['trick', 'balloons', 'visit', 'bubbles'][n % 4], round = Math.floor(n / 4); this.mode = 'story';
+    if (kind === 'trick') { this.trick = { from: this.time, kind: round % 3 }; this.hud.cheer(t('trick')); this.sound.shimmer(); this.kid.jump(); await go(this.wait(2.3)); this.trick = null; this.sound.fanfare(); this.dragon.jump(); await go(this.wait(0.8)); }
+    else if (kind === 'balloons') { this.hud.cheer(t('popAir')); await go(this.hud.bubbles(12, (k) => { this.sound.pop(k); if (k % 3 === 2) this.dragon.jump(); }, true)); }
     else if (kind === 'bubbles') { this.hud.cheer(t('pop')); await go(this.hud.bubbles(12, (k) => { this.sound.count(k % 8); this.dragon.chomp(); })); }
     else {
-      const m = (this.visitor = new THREE.Mesh(VISITORS[Math.floor(n / 3) % VISITORS.length](), paint)); m.castShadow = true; m.userData.from = this.time; this.scene.add(m); this.hud.cheer(t('visit')); this.sound.shimmer();
+      const m = (this.visitor = new THREE.Mesh(VISITORS[round % VISITORS.length](), paint)); m.castShadow = true; m.userData.from = this.time; this.scene.add(m); this.hud.cheer(t('visit')); this.sound.shimmer();
       await go(this.wait(2)); this.dragon.jump(); this.kid.jump(); this.sound.heart(3, true); await go(this.wait(2.2)); this.#leave();
     }
   }
@@ -218,7 +219,7 @@ class Game {
           this.sound.hmm(); this.dragon.wonder(); if (this.hud.guiding === 'line') { this.hud.words(t('lineEnd')); return false; } if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return false; } if (q.help < 2) showAll(); else if (tries === 1) this.board.set(q); this.#boardSpot(); if (secret) { counting++; this.hud.helpLabel(null); this.hud.words(t('retry')); return false; }
           this.hud.words(t(tries > 1 ? 'together' : 'retry')); if (tries > 1) count(); return false;
         }
-        counting++; this.question = null; const ms = (this.time - from) * 1000, quick = this.learner.solved(q, { tries, helped, ms }); this.history.answer(q, { tries, helped, ms, given, waited }); this.save.write();
+        counting++; this.question = null; const ms = (this.time - from) * 1000, slow = this.learner.slow(q, { tries, helped, ms }), quick = this.learner.solved(q, { tries, helped, ms }); this.history.answer(q, { tries, helped, ms, given, waited, slow }); this.save.write();
         this.sound.heart(this.learner.streak, quick); this.dragon.jump(); this.kid.jump(); this.sparks.burst(this.dragon.inEgg ? this.#near(0, 2.5, 1) : this.dragon.mouth, 12);
         this.wait(0.75).then(() => { this.hud.ask(null); this.board.hide(); done(wrong); }); return true;
       },

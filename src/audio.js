@@ -100,5 +100,7 @@ export class Sound {
   /** Soft and friendly: a wrong answer is never punished. */
   hmm() { if (this.ctx) [4, 2].forEach((d, i) => this.#pluck(this.#freq(d), this.ctx.currentTime + i * 0.16, 0.16, 0.4, this.master, 'sine')); }
   count(n) { if (this.ctx) this.#pluck(this.#freq(n % 15, 1), this.ctx.currentTime, 0.16, 0.25, this.master, 'sine'); }
+  /** A balloon pops: a dry snap, and a note that climbs with every one. */
+  pop(n) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.noise; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); s.connect(g); g.connect(this.master); s.start(t); s.stop(t + 0.1); this.#pluck(this.#freq(n % 15, 1), t + 0.03, 0.16, 0.25, this.master, 'sine'); }
   tap() { if (this.ctx) this.#pluck(520, this.ctx.currentTime, 0.12, 0.12, this.master, 'sine'); }
 }

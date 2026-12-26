@@ -48,6 +48,12 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   }
   assert.equal(L.report()[0].solid, 1);
 }
+{ // A right answer that took long: no step up, easier sums, back the next day, and no extra sum in the stop.
+  const { L, c } = make(4), slow = { tries: 1, ms: 25000 }; L.data.levels.add10 = 0.5; const q = L.next('add10'); assert.equal(L.slow(q, slow), true); assert.equal(L.slow(q, { tries: 1, ms: 10000 }), false); assert.equal(L.slow(q, { tries: 1, ms: 6e5 }), false, 'gone for a while is not slow'); assert.equal(L.slow(q, { ...slow, helped: true }), false);
+  L.solved(q, slow); assert.equal(L.level('add10'), 0.45); assert.equal(L.misses, 0); assert.equal(L.retry.length, 0); assert.deepEqual([L.report()[0].slow, L.report()[0].growing], [1, 0]);
+  L.begin(); for (let i = 0; i < 3; i++) L.solved(L.next('sub10'), { tries: 1, ms: 2000 }); L.asked = 7; assert.equal(L.next('sub10').key, q.key, 'it has its turn in a later stop');
+  const f = L.record(q.key); f.box = 3; f.due = c.t; L.solved(q, slow); assert.equal(f.box, 3); assert.equal(L.report()[0].solid, 0); c.t += DAY; assert.deepEqual(L.due(['sub10']), [q.key]); L.solved(q, { tries: 1, ms: 2000 }); assert.equal(f.box, 4); assert.equal(L.report()[0].solid, 1); assert.equal(f.slow, undefined);
+}
 { // Old material is mixed into a new stop.
   const { L, c } = make(5);
   for (let i = 0; i < 8; i++) L.solved(L.next('add10'), { tries: 1, ms: 2000 });

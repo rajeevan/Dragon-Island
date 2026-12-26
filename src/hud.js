@@ -24,6 +24,8 @@ const CHARMS = { heart: HEART, star: STAR };
 const SHIRT = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M14 4L4 9.500 7 18l5-1.500V34h16V16.500L33 18l3-8.500L26 4c-1.500 4-10.500 4-12 0Z" fill="#1f93b2" stroke="#11607a" stroke-width="3" stroke-linejoin="round"/></svg>';
 const PACK = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 17h30v19H5z" fill="#1f93b2"/><path d="M3 11h34v7H3z" fill="#2fb4d0"/><path d="M17 11h6v25h-6z" fill="#ffd54a"/><path d="M20 11C10 11 10 2 15 3c3 .6 5 8 5 8s2-7.400 5-8c5-1 5 8-5 8Z" fill="none" stroke="#f2a52c" stroke-width="3"/></svg>';
 const dots = (c) => `<svg viewBox="0 0 60 60" aria-hidden="true">${[[12, 44, 5], [22, 26, 7], [36, 40, 6], [46, 18, 8], [50, 46, 4]].map(([x, y, q], i) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${c[i % c.length]}"/>`).join('')}</svg>`;
+const BALLOONS = [['#f2385a', '#b81f40'], ['#2f9be0', '#1a62a8'], ['#ffc93a', '#e0922a'], ['#63b52f', '#34701a'], ['#9a5fd0', '#5f3596'], ['#ff8a3a', '#c9541a']];
+const balloon = (c, low, i) => `<svg viewBox="0 0 100 190" aria-hidden="true"><path d="M50 122q14 18 0 34t2 34" fill="none" stroke="#fff6de" stroke-width="3" stroke-linecap="round"/><path d="M50 116 40 128h20z" fill="${low}"/><path d="M50 4C22 4 6 26 6 52c0 32 26 66 44 66s44-34 44-66C94 26 78 4 50 4Z" fill="${low}"/><path d="M49 5C23 5 8 27 8 51c0 28 22 58 40 60 20-4 38-32 38-60C86 27 74 5 49 5Z" fill="${c}"/>${i % 2 ? '<path d="m48 44 6 12 13 2-10 9 3 13-12-6-12 6 3-13-10-9 13-2z" fill="#fff" opacity=".55"/>' : ''}<ellipse cx="30" cy="32" rx="9" ry="14" fill="#fff" opacity=".75" transform="rotate(28 30 32)"/></svg>`;
 const TRAIL = { glitter: dots(['#ffc93a', '#ffe08a']), bubbles: dots(['#8fd8f0', '#5fc8de']), petals: dots(['#ff8fb8', '#ffc4dc']), confetti: dots(['#f2385a', '#ffc93a', '#2f9be0', '#63b52f']), rainbow: dots(['#f2385a', '#f2a52c', '#63b52f', '#2f9be0', '#9a5fd0']) };
 const big = (text, id, w, h, size, tint) => `<svg class="big" viewBox="0 0 ${w} ${h}" role="img" aria-label="${text}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="#fff"/><stop offset=".9" stop-color="${tint}"/></linearGradient></defs><text x="50%" y="${h * 0.8}" text-anchor="middle" font-size="${size}" fill="url(#${id})">${text}</text></svg>`;
 /** Names are typed by the player, so they are made safe before they join any HTML. */
@@ -272,13 +274,19 @@ export class Hud {
   }
   #typed(id) { return document.getElementById(id).value.trim().slice(0, LONGEST); }
   #form(done) { this.card.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); this.game.sound.start(); this.game.sound.tap(); done(); }); }
-  /** Bubbles to pop, just for fun. Resolves when they are gone, or after a while. */
-  bubbles(n, pop) {
+  /** Bubbles or balloons to pop, just for fun. Resolves when they are gone, or after a while. */
+  bubbles(n, pop, balloons = false) {
     const box = this.$('.bubbles'); clearTimeout(this.bubbleTime); box.innerHTML = ''; this.bubblesDone?.(); this.bubblesDone = null; if (!n) return null;
     return new Promise((r) => {
       let left = n; const end = () => { clearTimeout(this.bubbleTime); box.innerHTML = ''; this.bubblesDone = null; r(); }; this.bubblesDone = end; this.bubbleTime = setTimeout(end, 9000);
-      for (let i = 0; i < n; i++) { const b = document.createElement('button'), size = 62 + Math.random() * 40; b.setAttribute('aria-label', t('bubble')); b.style.cssText = `width:${size}px;height:${size}px;left:${4 + Math.random() * 74}%;animation-duration:${5 + Math.random() * 2.5}s;animation-delay:${Math.random() * 1.6}s`; b.addEventListener('pointerdown', () => { if (b.className) return; b.className = 'gone'; pop(n - left); if (!--left) setTimeout(end, 350); }); box.append(b); }
+      for (let i = 0; i < n; i++) { const b = document.createElement('button'), size = 62 + Math.random() * 40, tall = balloons ? size * 1.9 : size, [color, low] = BALLOONS[i % BALLOONS.length]; b.setAttribute('aria-label', t(balloons ? 'balloon' : 'bubble')); if (balloons) { b.className = 'balloon'; b.innerHTML = balloon(color, low, i); }
+        b.style.cssText = `width:${size}px;height:${tall}px;left:${4 + (balloons ? ((i * 29) % 74 + Math.random() * 6) : Math.random() * 74)}%;animation-duration:${5 + Math.random() * 2.5}s;animation-delay:${Math.random() * 1.6}s`; b.addEventListener('pointerdown', () => { if (b.classList.contains('gone')) return; if (balloons) this.#scraps(box, b, color); b.classList.add('gone'); pop(n - left); if (!--left) setTimeout(end, 350); }); box.append(b); }
     });
+  }
+  /** The bits of rubber and paper that fly off a balloon. */
+  #scraps(box, b, color) {
+    const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.width * 0.6;
+    for (let i = 0; i < 12; i++) { const e = document.createElement('i'), a = (i / 12) * 6.283 + Math.random() * 0.4, d = r.width * (0.7 + Math.random() * 0.8); e.style.cssText = `left:${x}px;top:${y}px;background:${i % 3 ? color : ['#fff', '#ffd54a'][i % 2]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px;--r:${Math.random() * 720 - 360}deg`; box.append(e); setTimeout(() => e.remove(), 700); }
   }
   /** The end of an island. Resolves to 'next' or 'home'. */
   finish(land) {

@@ -4,6 +4,8 @@ const DAY = 864e5;
 /** Days until a sum returns, by how often it was remembered. */
 export const RETURN_AFTER = [0, 1, 3, 7, 14, 30];
 export const SOLID = 3; // remembered on three separate days or more
+/** Milliseconds for a quick answer, without and with all the objects to count. Twice as long is slow; past AWAY times that, the child was probably doing something else. */
+const QUICK = 7000, COUNTING = 9000, AWAY = 6;
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const pairs = (as, bs, ok) => as.flatMap((a) => bs.filter((b) => ok(a, b)).map((b) => [a, b]));
@@ -46,7 +48,7 @@ export class Learner {
   }
   /** Forgets the short-term queue, keeps everything learned. With a lesson, a stop of `sums` questions starts; `earlier` are the skills from before. */
   begin(lesson = null, sums = 8, earlier = []) {
-    this.asked = 0; this.recent = []; this.retry = []; this.streak = 0; this.misses = 0; this.form = 'answer'; this.earlier = earlier; this.sums = sums; this.course = null; if (!lesson) return;
+    this.asked = 0; this.recent = []; this.retry = []; this.streak = 0; this.misses = 0; this.slows = 0; this.form = 'answer'; this.earlier = earlier; this.sums = sums; this.course = null; if (!lesson) return;
     const { skill, from = 0, upto = 9 } = lesson; this.course = [skill].flat().flatMap((id) => { const x = byId.get(id); return x.facts.map(([a, b]) => ({ k: key(x.op, a, b), h: x.hard(a, b) })); }).filter(({ h }) => h >= from && h <= upto).sort((x, y) => x.h - y.h);
   }
   level(id) { return this.data.levels[id] ?? 0; }
@@ -69,7 +71,7 @@ export class Learner {
     const again = this.retry.findIndex((r) => r.at <= this.asked || (this.course && this.asked > this.sums && r.key !== this.recent.at(-1)));
     if (again >= 0) return this.#question(this.retry.splice(again, 1)[0].key, 'again');
     if (this.asked % 4 === 0) {
-      const old = this.#fresh(this.due(ids))[0] ?? this.#shaky(ids) ?? (this.asked % 8 === 4 ? this.#skipped(ids) : undefined);
+      const old = this.#fresh(this.due(ids))[0] ?? this.#shaky(ids) ?? this.#other(ids);
       if (old) return this.#question(old, 'reminder');
     }
     if (this.course) return this.#question(this.#step(), 'learn');
@@ -89,15 +91,20 @@ export class Learner {
   #shaky(except) {
     return this.#fresh(Object.keys(this.data.facts)).find((k) => this.data.facts[k].box === 0 && this.#may(k) && !except.includes(skillOf.get(k).id));
   }
+  /** When nothing is due: a sum that was right but took long, or one that was left out. Both get their turn. */
+  #other(except) {
+    const slow = () => this.#fresh(Object.keys(this.data.facts)).find((k) => this.data.facts[k].slow && this.#may(k) && !except.includes(skillOf.get(k).id));
+    if (this.asked % 8 !== 4) return slow(); return this.random() < 0.5 ? slow() ?? this.#skipped(except) : this.#skipped(except) ?? slow();
+  }
   /** A sum from an earlier lesson that never had its turn. */
   #skipped(except) {
     const list = this.earlier.filter((id) => !except.includes(id)).flatMap((id) => { const s = byId.get(id); return s.facts.map(([a, b]) => key(s.op, a, b)); }).filter((k) => !this.data.facts[k] && !this.recent.includes(k));
     return list[Math.floor(this.random() * list.length)];
   }
-  /** The next sum of a stop: new ones first, from easy to hard, and easier ones after mistakes. */
+  /** The next sum of a stop: new ones first, from easy to hard, and easier ones after mistakes or slow answers. */
   #step() {
     const f = this.data.facts, open = this.course.filter(({ k }) => !this.recent.includes(k)), least = Math.min(...open.map(({ k }) => f[k]?.box ?? -1)), pool = open.filter(({ k }) => (f[k]?.box ?? -1) === least);
-    const at = clamp((this.asked - 1 + this.random()) / this.sums, 0, 0.999) * Math.max(0.3, 1 - this.misses * 0.25); return pool[Math.floor(at * pool.length)].k;
+    const at = clamp((this.asked - 1 + this.random()) / this.sums, 0, 0.999) * Math.max(0.3, 1 - this.misses * 0.25 - this.slows * 0.1); return pool[Math.floor(at * pool.length)].k;
   }
   #choose(skill) {
     const want = this.level(skill.id);
@@ -151,13 +158,19 @@ export class Learner {
   }
   /** How many days this sum has been left alone since it was learned, when it is a real memory test; otherwise 0. */
   waited(q) { const f = this.data.facts[q.key]; return f?.box > 0 && f.due <= this.now() ? RETURN_AFTER[f.box] : 0; }
+  #pace(q) { return (q.help === 2 ? COUNTING : QUICK) * (skillOf.get(q.key).slow ?? 1); }
+  /** Right at once and alone, but it took long: the child had to work hard for it. Comparing four sums may take a little longer. */
+  slow(q, { tries, ms, helped }) { const limit = this.#pace(q) * (q.form === 'match' ? 3 : 2); return tries === 1 && !helped && ms > limit && ms < limit * AWAY; }
   /** Call once per question, when it has been solved. Returns true for a quick, unaided answer. */
   solved(q, { tries, ms, helped }) {
     const now = this.now(), f = (this.data.facts[q.key] ??= { box: 0, due: 0, n: 0, miss: 0 });
     f.n++;
-    const alone = tries === 1, quick = alone && !helped && ms < (q.help === 2 ? 9000 : 7000) * (skillOf.get(q.key).slow ?? 1);
+    const alone = tries === 1, quick = alone && !helped && ms < this.#pace(q), slow = this.slow(q, { tries, ms, helped });
     const bump = (d) => { this.data.levels[q.skill] = Math.round(clamp(this.level(q.skill) + d) * 100) / 100; };
     if (!alone) this.misses++;
+    // A slow sum is not known by heart yet: it does not move up, and returns tomorrow. It never costs an extra sum now.
+    if (slow) { this.slows++; f.slow = 1; f.box = Math.max(1, f.box); f.due = Math.min(f.due > now ? f.due : Infinity, now + DAY - DAY / 4); bump(-0.05); this.streak = 0; return false; }
+    if (!helped || !alone) delete f.slow;
     if (alone) {
       // Moving up needs time to pass: answering twice in a row is not remembering.
       if (f.box === 0 || f.due <= now) {
@@ -178,9 +191,9 @@ export class Learner {
   report() {
     return SKILLS.map((s) => {
       const seen = s.facts.map(([a, b]) => [key(s.op, a, b), a, b]).filter(([k]) => this.data.facts[k]);
-      const of = (test) => seen.filter(([k]) => test(this.data.facts[k])).length;
+      const of = (test) => seen.filter(([k]) => test(this.data.facts[k])).length, slow = (f) => f.box > 0 && !!f.slow;
       return {
-        id: s.id, total: s.facts.length, solid: of((f) => f.box >= SOLID), growing: of((f) => f.box > 0 && f.box < SOLID), shaky: of((f) => f.box === 0),
+        id: s.id, total: s.facts.length, solid: of((f) => f.box >= SOLID && !f.slow), growing: of((f) => f.box > 0 && f.box < SOLID && !f.slow), slow: of(slow), shaky: of((f) => f.box === 0),
         tricky: seen.filter(([k]) => this.data.facts[k].miss > 0 && this.data.facts[k].box < SOLID).sort((x, y) => this.data.facts[y[0]].miss - this.data.facts[x[0]].miss).slice(0, 4)
           .map(([, a, b]) => ({ a, b, op: s.op, answer: answerOf(s.op, a, b) })),
       };

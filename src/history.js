@@ -19,18 +19,20 @@ export function pattern(op, a, b, given) {
 }
 
 export class History {
-  constructor(data = {}, now = () => Date.now()) { this.data = data; this.now = now; data.days ??= {}; data.misses ??= {}; data.memory ??= {}; }
+  constructor(data = {}, now = () => Date.now()) { this.data = data; this.now = now; data.days ??= {}; data.misses ??= {}; data.memory ??= {}; data.slows ??= {}; }
   #today() {
     const k = dayKey(this.now()), days = this.data.days;
     if (!days[k]) { days[k] = { sec: 0, skills: {} }; const all = Object.keys(days).sort(); while (all.length > KEEP_DAYS) delete days[all.shift()]; }
     return days[k];
   }
   played(sec) { const d = this.#today(); d.sec = Math.round((d.sec + sec) * 10) / 10; }
-  /** `given` lists the wrong answers. `waited` is how many days this sum had been left alone, or 0. */
-  answer(q, { tries, helped, ms, given = [], waited = 0 }) {
-    const s = (this.#today().skills[q.skill] ??= { n: 0, right: 0, timed: 0, ms: 0 }), alone = tries === 1; // n: solved; right: at the first try
+  /** `slow` is a right answer that took long. `given` lists the wrong answers. `waited` is how many days this sum had been left alone, or 0. */
+  answer(q, { tries, helped, ms, given = [], waited = 0, slow = false }) {
+    const s = (this.#today().skills[q.skill] ??= { n: 0, right: 0, timed: 0, ms: 0, slow: 0 }), alone = tries === 1; // n: solved; right: at the first try
     s.n++; if (alone) s.right++;
     if (alone && !helped) { s.timed++; s.ms += Math.round(Math.min(ms, 60000)); }
+    // A sum leaves the slow list again once it goes smoothly.
+    if (slow) { s.slow = (s.slow ?? 0) + 1; const m = (this.data.slows[q.key] ??= { op: q.op, a: q.a, b: q.b, n: 0 }); m.n++; m.sec = Math.round(ms / 1000); m.last = dayKey(this.now()); } else if (alone && !helped) delete this.data.slows[q.key];
     if (tries > 1) { const m = (this.data.misses[q.key] ??= { op: q.op, a: q.a, b: q.b, n: 0, given: {} }); m.n++; m.last = dayKey(this.now()); for (const g of given) m.given[g] = (m.given[g] ?? 0) + 1; }
     if (waited) { const m = (this.data.memory[waited] ??= { kept: 0, asked: 0 }); m.asked++; if (alone) m.kept++; }
   }
@@ -38,23 +40,25 @@ export class History {
   // ---- What the report reads
   overview() {
     const days = Object.entries(this.data.days).filter(([, d]) => d.sec > 20 || Object.keys(d.skills).length), sum = (f) => days.reduce((x, [, d]) => x + f(d), 0);
-    const each = (d, f) => Object.values(d.skills).reduce((x, s) => x + s[f], 0), n = sum((d) => each(d, 'n'));
+    const each = (d, f) => Object.values(d.skills).reduce((x, s) => x + (s[f] ?? 0), 0), n = sum((d) => each(d, 'n'));
     const last = days.map(([k]) => k).sort().at(-1), from = dayKey(this.now() - 6 * DAY);
-    return { days: days.length, week: days.filter(([k]) => k >= from).length, minutes: days.length ? Math.max(1, Math.round(sum((d) => d.sec) / 60 / days.length)) : 0, solved: n, right: n ? sum((d) => each(d, 'right')) / n : null, idle: last ? Math.round((noon(dayKey(this.now())) - noon(last)) / DAY) : null };
+    return { days: days.length, week: days.filter(([k]) => k >= from).length, minutes: days.length ? Math.max(1, Math.round(sum((d) => d.sec) / 60 / days.length)) : 0, solved: n, right: n ? sum((d) => each(d, 'right')) / n : null, slow: n ? sum((d) => each(d, 'slow')) / n : null, idle: last ? Math.round((noon(dayKey(this.now())) - noon(last)) / DAY) : null };
   }
   /** Accuracy and speed over time, for one skill or all. Days at first, weeks once there is more than two weeks to show. */
   trend(skill = null, most = 10) {
     const keys = Object.keys(this.data.days).sort(); if (!keys.length) return { weekly: false, points: [] };
     const weekly = this.now() - noon(keys[0]) > 14 * DAY, groups = new Map();
     for (const k of keys) {
-      const t = noon(k), start = weekly ? dayKey(t - ((new Date(t).getDay() + 6) % 7) * DAY) : k, g = groups.get(start) ?? { from: start, n: 0, right: 0, timed: 0, ms: 0 };
-      for (const [id, s] of Object.entries(this.data.days[k].skills)) if (!skill || id === skill) for (const f of ['n', 'right', 'timed', 'ms']) g[f] += s[f];
+      const t = noon(k), start = weekly ? dayKey(t - ((new Date(t).getDay() + 6) % 7) * DAY) : k, g = groups.get(start) ?? { from: start, n: 0, right: 0, timed: 0, ms: 0, slow: 0 };
+      for (const [id, s] of Object.entries(this.data.days[k].skills)) if (!skill || id === skill) for (const f of ['n', 'right', 'timed', 'ms', 'slow']) g[f] += s[f] ?? 0;
       groups.set(start, g);
     }
-    const points = [...groups.values()].filter((g) => g.n).slice(-most).map((g) => ({ from: g.from, n: g.n, right: (g.right / g.n) * 100, sec: g.timed ? g.ms / g.timed / 1000 : null }));
+    const points = [...groups.values()].filter((g) => g.n).slice(-most).map((g) => ({ from: g.from, n: g.n, slow: g.slow, right: (g.right / g.n) * 100, sec: g.timed ? g.ms / g.timed / 1000 : null }));
     return { weekly, points };
   }
   skills() { return [...new Set(Object.values(this.data.days).flatMap((d) => Object.keys(d.skills)))]; }
+  /** Sums that were right, but took long the last time. */
+  slowest(most = 6) { return Object.values(this.data.slows).sort((x, y) => y.n - x.n || y.sec - x.sec).slice(0, most); }
   mistakes(most = 6) {
     return Object.values(this.data.misses).sort((x, y) => y.n - x.n || (y.last > x.last ? 1 : -1)).slice(0, most)
       .map((m) => ({ ...m, given: Object.entries(m.given).sort((x, y) => y[1] - x[1]).slice(0, 2).map(([g]) => +g) }));

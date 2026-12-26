@@ -8,11 +8,12 @@ const day = (key) => { const [y, m, d] = key.split('-').map(Number); return new 
 
 /** Up to three tips, the most useful first. */
 export function tips(history, learner) {
-  const out = [], o = history.overview(), rows = learner.report().filter((r) => r.solid + r.growing + r.shaky >= 4), all = history.memory(RETURN_AFTER.slice(1));
+  const out = [], o = history.overview(), rows = learner.report().filter((r) => r.solid + r.growing + r.slow + r.shaky >= 4), all = history.memory(RETURN_AFTER.slice(1));
   if (o.idle >= 4) out.push(t('tips').idle.replace('{n}', o.idle));
   const top = history.patterns().find((p) => p.n >= 2 && p.id !== 'other'); if (top) out.push(t('tips')[top.id]);
-  const hard = rows.map((r) => { const p = history.trend(r.id, 3).points, n = p.reduce((x, q) => x + q.n, 0); return { id: r.id, n, right: n ? p.reduce((x, q) => x + (q.right * q.n) / 100, 0) / n : 1 }; }).filter((r) => r.n >= 5 && r.right < 0.75).sort((x, y) => x.right - y.right)[0];
+  const recent = rows.map((r) => { const p = history.trend(r.id, 3).points, n = p.reduce((x, q) => x + q.n, 0); return { id: r.id, n, right: n ? p.reduce((x, q) => x + (q.right * q.n) / 100, 0) / n : 1, slow: n ? p.reduce((x, q) => x + q.slow, 0) / n : 0 }; }).filter((r) => r.n >= 5), hard = recent.filter((r) => r.right < 0.75).sort((x, y) => x.right - y.right)[0], slow = recent.filter((r) => r.slow >= 0.25 && r !== hard).sort((x, y) => y.slow - x.slow)[0];
   if (hard) out.push(t('tips').skill.replace('{skill}', lessonName(hard.id)).replace('{p}', Math.round(hard.right * 100)));
+  if (slow) out.push(t('tips').slow.replace('{skill}', lessonName(slow.id)).replace('{p}', Math.round(slow.slow * 100)));
   const kept = all.reduce((x, m) => x + m.kept, 0), asked = all.reduce((x, m) => x + m.asked, 0); if (asked >= 5 && kept / asked < 0.7) out.push(t('tips').memory);
   return (out.length ? out : [t('tips').good]).slice(0, 3);
 }
@@ -35,21 +36,22 @@ export function trendHtml(history, skill) {
   const slow = Math.max(4, ...points.map((p) => p.sec ?? 0)), top = [4, 6, 10, 20, 30, 40, 60].find((v) => v >= slow) ?? 60;
   return `<h4>${t('tAcc')}</h4>${line(points, (p) => p.right, { top: 100, unit: '%', color: '#1f93b2', weekly })}<h4>${t('tSpeed')}</h4>${line(points, (p) => p.sec, { top, unit: '', color: '#d9531e', weekly })}
     <p class="note">${t(points.length < 2 ? 'tOne' : weekly ? 'perWeek' : 'perDay')}</p>
-    <details><summary>${t('asTable')}</summary><table><tr><th>${t('date')}</th><th>${t('sums')}</th><th>${t('oRight')}</th><th>${t('tSpeed')}</th></tr>${points.map((p) => `<tr><td>${day(p.from)}</td><td>${p.n}</td><td>${Math.round(p.right)}%</td><td>${p.sec === null ? '–' : p.sec.toFixed(1)}</td></tr>`).join('')}</table></details>`;
+    <details><summary>${t('asTable')}</summary><table><tr><th>${t('date')}</th><th>${t('sums')}</th><th>${t('oRight')}</th><th>${t('tSpeed')}</th><th>${t('slow')}</th></tr>${points.map((p) => `<tr><td>${day(p.from)}</td><td>${p.n}</td><td>${Math.round(p.right)}%</td><td>${p.sec === null ? '–' : p.sec.toFixed(1)}</td><td>${p.slow}</td></tr>`).join('')}</table></details>`;
 }
 
 export function reportHtml({ history, learner, done }) {
   const o = history.overview(), at = Math.min(done, LESSONS.length - 1), due = learner.due().length;
-  if (!o.solved && !learner.report().some((r) => r.solid + r.growing + r.shaky)) return `<p>${t('noData')}</p>`;
+  if (!o.solved && !learner.report().some((r) => r.solid + r.growing + r.slow + r.shaky)) return `<p>${t('noData')}</p>`;
   const tile = (label, value, note = '') => `<div><span>${label}</span><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`, group = (title, html) => `<section><h3>${title}</h3>${html}</section>`;
   const miss = history.mistakes(), why = history.patterns(), most = Math.max(1, ...why.map((w) => w.n)), memory = history.memory(RETURN_AFTER.slice(1));
-  const rows = learner.report().filter((r) => r.solid + r.growing + r.shaky);
+  const rows = learner.report().filter((r) => r.solid + r.growing + r.slow + r.shaky), slow = history.slowest(), fact = (m) => `${m.a} ${sign(m.op)} ${m.b} = ${m.op === '+' ? m.a + m.b : m.op === '-' ? m.a - m.b : m.a * m.b}`;
   return `<p class="now">${t('now')}: <b>${t('lands', {}, Math.floor(at / PER_ISLAND))}, ${t('stops', {}, at)}</b> (${lessonName(LESSONS[at].skill)})</p>
-    <div class="tiles">${tile(t('oDays'), o.days, t('oWeek', { n: o.week }))}${tile(t('oMinutes'), o.minutes)}${tile(t('oSolved'), o.solved)}${tile(t('oRight'), o.right === null ? '–' : pct(o.right))}</div>
+    <div class="tiles">${tile(t('oDays'), o.days, t('oWeek', { n: o.week }))}${tile(t('oMinutes'), o.minutes)}${tile(t('oSolved'), o.solved)}${tile(t('oRight'), o.right === null ? '–' : pct(o.right), o.slow ? t('oSlow', { p: Math.max(1, Math.round(o.slow * 100)) }) : '')}</div>
     ${group(t('tTips'), `<ul class="tips">${tips(history, learner).map((x) => `<li>${x}</li>`).join('')}</ul>`)}
     ${o.solved ? group(t('tTrend'), `<select id="skill" aria-label="${t('tSkills')}"><option value="">${t('all')}</option>${history.skills().map((s) => `<option value="${s}">${lessonName(s)}</option>`).join('')}</select><div class="trend">${trendHtml(history, '')}</div>`) : ''}
-    ${group(t('tMiss'), miss.length ? `<ul class="misses">${miss.map((m) => `<li><b>${m.a} ${sign(m.op)} ${m.b} = ${m.op === '+' ? m.a + m.b : m.op === '-' ? m.a - m.b : m.a * m.b}</b><span>${t('missed', { n: m.n })}, ${t('answered', { list: m.given.join(', ') })}</span></li>`).join('')}</ul>
+    ${group(t('tMiss'), miss.length ? `<ul class="misses">${miss.map((m) => `<li><b>${fact(m)}</b><span>${t('missed', { n: m.n })}, ${t('answered', { list: m.given.join(', ') })}</span></li>`).join('')}</ul>
       <h4>${t('tWhy')}</h4><ul class="bars">${why.map((w) => `<li><span>${t('why')[w.id]}</span><i><u style="width:${(w.n / most) * 100}%"></u></i><b>${w.n}</b></li>`).join('')}</ul>` : `<p>${t('missNone')}</p>`)}
+    ${group(t('tSlow'), `<p class="note">${t('slowSub')}</p>${slow.length ? `<ul class="misses">${slow.map((m) => `<li><b>${fact(m)}</b><span>${t('slowTook', { n: m.sec })}</span></li>`).join('')}</ul>` : `<p>${t('slowNone')}</p>`}`)}
     ${group(t('tMemory'), `<p class="note">${t('memSub')}</p><ul class="bars">${memory.map((m) => `<li><span>${m.days === 1 ? t('after1') : t('afterDays', { n: m.days })}</span><i>${m.asked ? `<u style="width:${(m.kept / m.asked) * 100}%"></u>` : ''}</i><b>${m.asked ? t('memOf', { a: m.kept, b: m.asked }) : t('memNone')}</b></li>`).join('')}</ul><p>${due ? t('dueNow', { n: due }) : t('due0')}</p>`)}
-    ${group(t('tSkills'), `<ul class="report">${rows.map((r) => { const left = r.total - r.solid - r.growing - r.shaky; return `<li><h4>${lessonName(r.id)}</h4><div class="bar" aria-hidden="true">${[['solid', r.solid], ['growing', r.growing], ['shaky', r.shaky]].filter(([, v]) => v).map(([k, v]) => `<i class="${k}" style="width:${(v / r.total) * 100}%"></i>`).join('')}</div><p>${[['solid', r.solid], ['growing', r.growing], ['shaky', r.shaky], ['left', left]].filter(([, v]) => v).map(([k, v]) => `<span class="${k}">${v} ${t(k)}</span>`).join('')}</p></li>`; }).join('')}</ul><p class="note">${t('pHow')}</p>`)}`;
+    ${group(t('tSkills'), `<ul class="report">${rows.map((r) => { const left = r.total - r.solid - r.growing - r.slow - r.shaky; return `<li><h4>${lessonName(r.id)}</h4><div class="bar" aria-hidden="true">${[['solid', r.solid], ['growing', r.growing], ['slow', r.slow], ['shaky', r.shaky]].filter(([, v]) => v).map(([k, v]) => `<i class="${k}" style="width:${(v / r.total) * 100}%"></i>`).join('')}</div><p>${[['solid', r.solid], ['growing', r.growing], ['slow', r.slow], ['shaky', r.shaky], ['left', left]].filter(([, v]) => v).map(([k, v]) => `<span class="${k}">${v} ${t(k)}</span>`).join('')}</p></li>`; }).join('')}</ul><p class="note">${t('pHow')}</p>`)}`;
 }
