@@ -46,9 +46,9 @@ export class Kid {
   }
   jump() { if (this.hop <= 0) this.hop = 1; }
   /** `ground` and `seat` are places in the world with a turn; `riding` moves the child from one to the other in a leap. */
-  update(dt, t, { speed = 0, ground, seat, riding }) {
+  update(dt, t, { speed = 0, ground, seat, riding, aims = 0 }) {
     this.ride = riding === 'now' ? 1 : clamp(this.ride + (riding ? dt : -dt) * 1.7, 0, 1); const r = this.ride, walk = clamp(speed / 6, 0, 1) * (1 - r), step = t * 11;
-    this.hop = Math.max(0, this.hop - dt * 1.7); const jump = this.hop > 0 ? Math.abs(Math.sin(this.hop * Math.PI * 2)) * 0.55 : 0, cheer = Math.max(jump * 1.6, Math.sin(r * Math.PI));
+    this.hop = Math.max(0, this.hop - dt * 1.7); const jump = this.hop > 0 ? Math.abs(Math.sin(this.hop * Math.PI * 2)) * 0.55 : 0, cheer = Math.max(jump * 1.6, aims * 0.8, Math.sin(r * Math.PI));
     this.group.position.lerpVectors(ground.p, seat.p, r); this.group.position.y += Math.sin(r * Math.PI) * 1.3 + jump * (1 - r) + jump * 0.25 * r;
     this.group.quaternion.slerpQuaternions(ground.q, seat.q, r);
     this.body.position.y = -0.62 * r + Math.abs(Math.sin(step)) * 0.08 * walk; this.body.rotation.z = Math.sin(step) * 0.05 * walk;

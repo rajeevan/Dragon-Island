@@ -23,5 +23,7 @@ export const PER_ISLAND = 6;
 export const SUMS = 8, EXTRA = 2;
 /** How a stop asks when its lesson does not say. Only sums that no longer need pictures are asked in another way. */
 export const formsOf = (stop) => LESSONS[stop].forms ?? ['answer', stop % 2 ? 'missing' : 'match'];
+/** Every second stop ends with the bow and arrow puzzle in place of its last sum. */
+export const shoots = (stop) => stop % 2 === 1;
 /** Everything that came before a stop, to look back at. */
 export const before = (stop) => [...new Set(LESSONS.slice(0, stop).flatMap((l) => l.skill))];
