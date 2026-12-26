@@ -21,7 +21,7 @@ import { CLEAN, READY, puzzle, solution, worth } from './puzzle.js';
 import { split } from './split.js';
 import { World } from './world.js';
 import { Sparks } from './sparks.js';
-import { PIECES, VISITORS, makeStops } from './stops.js';
+import { PIECES, VISITORS, makeStops, monster } from './stops.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { ITEM, ITEMS, find, outfit, owns, packAfter, purse, wear } from './wardrobe.js';
 
@@ -132,7 +132,9 @@ class Game {
       await this.#travel(go, land); const start = Math.max(0, first - land * PER_ISLAND);
       this.#dress(Math.max(first, land * PER_ISLAND)); this.#place(STOPS_AT[start]); this.stops.forEach((s, i) => s.reset(i < start)); this.sparks.refill((leg, i) => taken(d, land * PER_ISLAND + leg, i)); this.#hidePacks(land); this.cut = true;
       this.dragon.setEgg(first === 0 && land === 0, 0); this.hud.show('play'); this.hud.hearts(purse(d)); this.mode = 'story';
-      for (let i = start; i < PER_ISLAND; i++) { this.at = i; await this.#stop(go, i, i === start); if (i === PER_ISLAND - 1) break; await this.#rest(go, land * PER_ISLAND + i + 1, 0); await this.#walk(go, i); }
+      let skip = false;
+      for (let i = start; i < PER_ISLAND; i++) { this.at = i; if ((await this.#stop(go, i, i === start)) === 'skip') { skip = true; break; } if (i === PER_ISLAND - 1) break; await this.#rest(go, land * PER_ISLAND + i + 1, 0); await this.#walk(go, i); }
+      if (skip) continue;
       if ((await this.#fly(go)) !== 'next') { this.home(); return; } if (this.nap) { this.#place(STOPS_AT[PER_ISLAND - 1]); this.cut = true; await this.#rest(go, (land + 1) * PER_ISLAND, 0); }
     }
   }
@@ -157,7 +159,14 @@ class Game {
       L.form = formsOf(all)[done < PIECES / 2 ? 0 : 1]; const easy = this.wins > 0, wrong = await this.#sum(go, easy ? L.easy() : L.next(lesson.skill)); this.#feel(easy, wrong); this.mode = 'story'; this.hud.cheer(this.#praise());
       if (done === PIECES - 1 && n < SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(0.8)); continue; }
       this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress(done / PIECES); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35)));
-      if (done === PIECES / 2 && !half) { half = true; await this.#event(go, this.events = (this.events ?? Math.floor(Math.random() * 4) - 1) + 1); }
+      if (done === PIECES / 2 && !half) {
+        half = true;
+        if (!this.dragon.inEgg && this.land < LANDS.length - 1 && d.done < (this.land + 1) * PER_ISLAND) {
+          if (await this.#monster(go)) return 'skip';
+        } else {
+          await this.#event(go, this.events = (this.events ?? Math.floor(Math.random() * 4) - 1) + 1);
+        }
+      }
       if (this.nap && done < PIECES) await this.#rest(go, all, done);
     }
     if (this.wins > 0) { this.wins = 0; this.nap = this.energy.ready; } await this.#reward(go, i);
@@ -198,6 +207,38 @@ class Game {
       const m = (this.visitor = new THREE.Mesh(VISITORS[round % VISITORS.length](), paint)); m.castShadow = true; m.userData.from = this.time; this.scene.add(m); this.hud.cheer(t('visit')); this.sound.shimmer();
       await go(this.wait(2)); this.dragon.jump(); this.kid.jump(); this.sound.heart(3, true); await go(this.wait(2.2)); this.#leave();
     }
+  }
+  /** Halfway through a stop, a friendly monster offers a sum from the next island. One right answer jumps straight there. */
+  async #monster(go) {
+    const d = this.save.data, nextLand = this.land + 1, next = nextLand * PER_ISLAND, land = t('lands', {}, nextLand);
+    const m = (this.visitor = new THREE.Mesh(monster(this.land), paint)); m.castShadow = true; m.userData = { from: this.time, stay: true }; this.scene.add(m);
+    this.sound.shimmer(); this.board.hide(); this.mode = 'story';
+    const want = await go(this.hud.talk(t('monsterAsk', { land }), t('monsterTry'), t('monsterStay')));
+    if (!want) { this.#leave(); return false; }
+    const nextSkills = [...new Set(LESSONS.slice(next, next + PER_ISLAND).flatMap((l) => l.skill))];
+    const tmp = new Learner({ levels: Object.fromEntries(nextSkills.map((id) => [id, 0.72])) }); tmp.tables = tmp.clocks = true;
+    const q = tmp.next(nextSkills);
+    Object.assign(q, { help: 0, type: false, form: 'answer', want: q.answer, why: 'monster', stop: -1 });
+    this.mode = 'ask';
+    const right = await go(new Promise((done) => {
+      this.hud.ask(q, tmp.choices(q), {
+        answer: (n) => {
+          this.hud.onAnswer = this.hud.onHelp = null;
+          const ok = n === q.want;
+          if (ok) { this.sound.fanfare(); this.hud.confetti(); this.dragon.jump(); this.kid.jump(); }
+          else { this.sound.hmm(); this.dragon.wonder(); }
+          this.wait(1).then(() => { this.hud.ask(null); done(ok); });
+          return ok;
+        },
+        help: () => {},
+      });
+      this.hud.helpLabel(null);
+    }));
+    this.mode = 'story'; this.#leave();
+    if (!right) { this.hud.cheer(t('monsterMiss')); await go(this.wait(1.6)); return false; }
+    d.done = Math.max(d.done, next); this.learner.tables = d.done >= TABLES_FROM; this.learner.clocks = d.done >= CLOCKS_FROM; this.save.write();
+    this.hud.progress(null); this.hud.cheer(t('monsterWin', { land })); await go(this.wait(1.8));
+    return true;
   }
   #leave() { const m = this.visitor; if (!m) return; m.parent?.remove(m); m.geometry.dispose(); this.visitor = null; }
   /** Now and then the child's own name is in the cheer. */
@@ -355,7 +396,7 @@ class Game {
       const u = clamp((T - this.trick.from) / 2, 0, 1), e = smooth(0, 1, u), up = Math.sin(u * Math.PI); g.position.y += up * 3.2; d.flying = Math.max(d.flying, up * 0.4);
       if (this.trick.kind === 0) g.rotation.x = -e * Math.PI * 2; else if (this.trick.kind === 1) g.rotation.y += e * Math.PI * 4; else { g.rotation.y += Math.PI * smooth(0, 0.2, u) * (1 - smooth(0.8, 1, u)); d.chew = 0.5; if (dt) this.sparks.burst(d.mouth, 3, [[1, 0.45, 0.1], [1, 0.8, 0.2]], 1.3); }
     }
-    if (this.visitor) { const m = this.visitor, u = T - m.userData.from, x = u < 1.5 ? lerp(-9, 0.6, smooth(0, 1.5, u)) : u < 3 ? 0.6 : lerp(0.6, 10, smooth(3, 4.2, u)), run = u < 1.5 || u > 3; m.position.copy(this.#near(x, Math.abs(Math.sin(u * (run ? 11 : 6))) * (run ? 0.35 : 0.8), -4.5)); m.rotation.y = p.yaw + (run ? 1.2 : 0.4 + smooth(1.8, 2.8, u) * 6.283); m.scale.setScalar(1.25); }
+    if (this.visitor) { const m = this.visitor, u = T - m.userData.from, stay = !!m.userData.stay, x = u < 1.5 ? lerp(-9, 0.6, smooth(0, 1.5, u)) : stay || u < 3 ? 0.6 : lerp(0.6, 10, smooth(3, 4.2, u)), run = u < 1.5 || (!stay && u > 3); m.position.copy(this.#near(x, Math.abs(Math.sin(u * (run ? 11 : 6))) * (run ? 0.35 : 0.8), -4.5)); m.rotation.y = p.yaw + (run ? 1.2 : 0.4 + smooth(1.8, 2.8, u) * 6.283); m.scale.setScalar(1.25); }
     d.update(dt, T, { speed: this.speed * (1 - this.glide), turn: this.turn }); if (kid) this.#kid(dt, T, p, ask, stand, still);
     this.stops.forEach((s, i) => { s.group.visible = Math.abs(STOPS_AT[i] - this.s) < 130; if (s.group.visible) s.update(dt, T); });
     if (this.archery.on) this.archery.update(dt, T, this.archery.group.worldToLocal(this.kid.group.position.clone()).add(V(0, 2.6, 0.45)));

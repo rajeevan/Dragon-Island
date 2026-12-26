@@ -38,7 +38,7 @@ const byId = new Map(SKILLS.map((s) => [s.id, s]));
 const key = (op, a, b) => `${a}${op}${b}`;
 const answerOf = (op, a, b) => (op === '+' ? a + b : op === '-' ? a - b : op === 't' ? addMinutes(a, b) : a * b);
 const skillOf = new Map(SKILLS.flatMap((s) => s.facts.map(([a, b]) => [key(s.op, a, b), s])));
-const clamp = (v) => Math.min(1, Math.max(0, v));
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 export class Learner {
   /** `data` is plain JSON that the caller saves. */
@@ -74,7 +74,9 @@ export class Learner {
     const again = this.retry.findIndex((r) => r.at <= this.asked || (this.course && this.asked > this.sums && r.key !== this.recent.at(-1)));
     if (again >= 0) return this.#question(this.retry.splice(again, 1)[0].key, 'again');
     if (this.asked % 4 === 0) {
-      const old = this.#fresh(this.due(ids))[0] ?? this.#shaky(ids) ?? this.#other(ids);
+      const clockOnly = ids.every((id) => byId.get(id)?.op === 't');
+      const ok = (k) => k && (!clockOnly || skillOf.get(k)?.op === 't');
+      const old = this.#fresh(this.due(ids)).find(ok) ?? [this.#shaky(ids), this.#other(ids)].find(ok);
       if (old) return this.#question(old, 'reminder');
     }
     if (this.course) return this.#question(this.#step(), 'learn');

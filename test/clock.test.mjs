@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { CLOCK_SKILLS, addMinutes, clockChoices, clockSvg, formatTime } from '../src/clock.js';
 import { LANG } from '../src/lang.js';
 import { LANDS } from '../src/lands.js';
-import { LESSONS, PER_ISLAND } from '../src/lessons.js';
+import { Learner } from '../src/learn.js';
+import { CLOCKS_FROM, LESSONS, PER_ISLAND, SUMS, before } from '../src/lessons.js';
 
 assert.equal(formatTime(0), '12:00');
 assert.equal(formatTime(90), '1:30');
@@ -35,5 +36,12 @@ for (const l of Object.values(LANG)) {
   assert.equal(l.intro.length, LESSONS.length);
   assert.equal(l.outro.length, LESSONS.length);
   for (const s of CLOCK_SKILLS) assert.ok(l.skills[s.id], s.id);
+  assert.ok(!l.clockAfter.includes('{start}'), 'clockAfter must not reveal start time');
+}
+{ // Clock Island stops stay on analog clock questions even when older non-clock facts are due.
+  const L = new Learner({ facts: { '1+2': { box: 1, due: 0, n: 1, miss: 0 }, '210t30': { box: 1, due: 0, n: 1, miss: 0 } } });
+  L.begin(LESSONS[CLOCKS_FROM], SUMS, before(CLOCKS_FROM));
+  const ops = Array.from({ length: SUMS }, () => { const q = L.next(LESSONS[CLOCKS_FROM].skill); L.solved(q, { tries: 1, ms: 2000 }); return q.op; });
+  assert.ok(ops.every((op) => op === 't'), JSON.stringify(ops));
 }
 console.log('clock: all checks passed');

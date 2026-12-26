@@ -95,5 +95,12 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   assert.equal(L.due().length, 0);
   L.clocks = true;
   assert.deepEqual(L.due(), ['210t30']);
+  // Asking past `sums` with no misses must never index past the end of `pool` in #step().
+  L.begin(LESSONS[CLOCKS_FROM], SUMS, before(CLOCKS_FROM));
+  for (let i = 0; i < SUMS + 4; i++) {
+    const q = L.next(LESSONS[CLOCKS_FROM].skill);
+    assert.ok(q && q.key);
+    L.solved(q, { tries: 1, ms: 2000 });
+  }
 }
 console.log('learning engine: all checks passed');
