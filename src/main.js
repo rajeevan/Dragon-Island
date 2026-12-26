@@ -28,7 +28,8 @@ import { ITEM, ITEMS, find, outfit, owns, packAfter, purse, wear } from './wardr
 
 // On a wide screen everyone keeps one place during a whole stop: the child left of the dragon, the board on the right in a fixed space.
 const BESIDE = { x: 5.4, w: 7, h: 5, kid: -2.6 };
-const CLOCK = 1.75; // where it hangs on an upright screen, right of the dragon
+// The clock is as big as fits: over the dragon and the child on an upright screen, next to them on a wide one. [size, x, how deep the post stands, turn]
+const CLOCK = { tall: [2.6, -0.45, 0, 0], wide: [2.15, 6.3, -3.6, 0.28] };
 const SIZE = [0.8, 0.8, 0.95, 1, 1.05, 1.1, 1.15]; // by stops finished on the first island
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -303,8 +304,7 @@ class Game {
   /** On the start screen and in the wardrobe, everyone stands still and looks at the player. */
   get calm() { return ['title', 'dress', 'world'].includes(this.mode); }
   get wide() { return innerWidth > innerHeight; }
-  /** The clock hangs over the child on an upright screen, and has the place of the board on a wide one. */
-  #clockSpot() { const c = this.clock, p = onPath(this.s); c.size = this.wide ? 0.86 : 1; c.group.position.copy(this.#near(this.wide ? BESIDE.x : CLOCK, 0, this.wide ? -0.6 : 0.2)); c.group.rotation.y = p.yaw; }
+  #clockSpot() { const c = this.clock, p = onPath(this.s), [size, x, y, turn] = CLOCK[this.wide ? 'wide' : 'tall']; c.size = size; c.group.position.copy(this.#near(x, y, -0.8)); c.group.rotation.y = p.yaw + turn; }
   #boardSpot() {
     const b = this.board, d = this.dragon, p = onPath(this.s); b.group.rotation.y = p.yaw;
     const fit = this.wide ? Math.min(1, BESIDE.w / b.w, BESIDE.h / b.h) : 1; b.group.scale.setScalar(fit);
@@ -339,7 +339,7 @@ class Game {
     // The dragon turns to the child for a question, and to the path for everything else.
     const ask = this.mode === 'ask'; this.face = damp(this.face, ask || d.shell.visible || this.calm || (this.mode === 'story' && this.stops[this.at ?? 0].wantOpen) ? 1 : 0, 6, dt);
     const p = onPath(this.s, this.lat), stand = ask && this.board.show ? 1 : 0; this.side = damp(this.side ?? 0, stand, 5, dt);
-    const kid = this.kid.group.visible, still = this.cut ? 1 : 1 - Math.exp(-5 * dt), aside = this.mode === 'shoot' && !this.wide ? -2.3 : kid && (this.calm || (ask && !stand && !this.wide)) ? (ask && this.clock.on ? -2 : -1.1) : 0; this.shift = lerp(this.shift, aside, still);
+    const kid = this.kid.group.visible, still = this.cut ? 1 : 1 - Math.exp(-5 * dt), aside = this.mode === 'shoot' && !this.wide ? -2.3 : kid && (this.calm || (ask && !stand && !this.wide)) ? (ask && this.clock.on ? -1.5 : -1.1) : 0; this.shift = lerp(this.shift, aside, still);
     const home = this.#near(this.shift - (this.wide ? 0 : 1.5 * this.side), 0, (this.wide ? 0 : 1.2) * this.side);
     if (this.mode === 'fly') {
       this.flight += dt; const f = this.flight, up = smooth(0.4, 3, f), a = Math.max(0, f - 1) * 0.62, r = 20 * smooth(0, 4, f), c = this.#near(0, 0, -12); d.flying = up;
@@ -384,14 +384,14 @@ class Game {
     let eye, aim, off = [0, 0], rate = 3;
     if (this.wide && this.stage && (m === 'ask' || m === 'story')) {
       // One view for the questions, the picture board and what happens on the path, so nothing jumps to and fro.
-      if (cr || cb) this.free = [cr, cb]; const [r, b] = this.free ?? [0, 0], top = 40, W = w - r, H = Math.max(160, h - b - top), x0 = BESIDE.kid - 1.7, x1 = BESIDE.x + BESIDE.w / 2 + 0.2, y1 = 6.4;
+      if (cr || cb) this.free = [cr, cb]; const [r, b] = this.free ?? [0, 0], clock = this.stops[this.at] && LESSONS[this.land * PER_ISLAND + this.at]?.skill?.toString().startsWith('clk'), top = clock ? 12 : 40, W = w - r, H = Math.max(160, h - b - top), x0 = BESIDE.kid - (clock ? 1.2 : 1.7), x1 = clock ? 11 : BESIDE.x + BESIDE.w / 2 + 0.2, y1 = clock ? 10.4 : 6.4;
       const D = Math.max((y1 + 0.3) / 2 / tan / (H / h), (x1 - x0) / 2 / (tan * (w / h)) / (W / w)) + 0.4, cx = (x0 + x1) / 2, cy = (y1 - 0.3) / 2;
       eye = this.#near(cx + D * 0.3, cy + D * 0.27, D * 0.93); aim = this.#near(cx, cy, 0); off = [r / 2, h / 2 - (top + H / 2)]; rate = 4;
     } else if (m === 'ask') {
       // Fit the dragon and the board into the part of the screen the buttons leave free.
-      const b = this.board, on = b.show, top = 84, W = w - cr, H = Math.max(160, h - cb - top);
+      const b = this.board, on = b.show, W = w - cr; let top = 84, H = Math.max(160, h - cb - top);
       let x0 = on ? Math.min(-3.3, -(b.w / 2 + 0.2)) : kid ? -3.3 : -2.6, x1 = on ? Math.max(b.w / 2 + 0.2, kid ? 2.5 : 0) : 2.6, y0 = -0.3, y1 = on ? b.low + b.h + 0.2 : 4.6;
-      if (this.clock.on) { x0 = -3.9; x1 = CLOCK + 3.05; y1 = 7.6; }
+      if (this.clock.on) { x0 = -5.7; x1 = 5.9; y1 = 17.2; top = 26; H = h - cb - top; }
       const D = Math.max((y1 - y0) / 2 / tan / (H / h), (x1 - x0) / 2 / (tan * (w / h)) / (W / w)) + 1.6, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       eye = this.#near(cx, cy + D * 0.06, D); aim = this.#near(cx, cy, 0); off = [cr / 2, h / 2 - (top + H / 2)]; rate = 4;
     } else if (m === 'shoot') {
