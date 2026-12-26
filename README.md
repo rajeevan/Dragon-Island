@@ -32,6 +32,7 @@ The player chooses a girl or a boy, who walks beside the dragon and rides it onc
 - `src/history.js` keeps the diary behind the report (sums per day, mistakes, memory). `src/report.js` draws it.
 - `src/lands.js` describes the seven islands, `src/island.js` builds one of them. `src/stops.js` holds the places on the way and their order, `src/wonders.js` and `src/errands.js` the ones of the later islands, `src/stop.js` what they share, `src/dragon.js` the dragon, `src/board.js` the picture board.
 - `src/save.js` saves the player, `src/stores.js` says where.
+- `src/speech.js` reads a sum aloud with the voices of the browser or the device. It checks that a voice really starts, tries again once, and says so when there is none.
 - `src/lang.js` holds all texts in English, Dutch and German.
 - `kit.js`, `util.js`, `audio.js` and parts of `island.js` and `sparks.js` come from Tour Bus (GPL-3.0).
 

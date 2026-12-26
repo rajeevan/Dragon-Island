@@ -58,7 +58,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .sum { display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 52px; line-height: 1.1; } .sum b { font-weight: 400; white-space: nowrap; }
 .sum i { display: inline-block; min-width: 1.35em; font-style: normal; color: var(--orange); } .sum .got { color: #43891c; animation: pop .4s; }
 @keyframes pop { 40% { transform: scale(1.35); } }
-.sum .round { background: #f7e3b4; }
+.sum .round { background: #f7e3b4; } .sum .busy { background: var(--teal); color: #fff; box-shadow: 0 4px 0 var(--teal-deep); animation: glow 1s infinite; }
 .bow .answers { display: none; } .bow .words { margin: 8px 0 10px; } .bow .sum { gap: 10px; font-size: clamp(32px, 10.5vw, 46px); } .bow.long .sum { font-size: min(7.4vw, 42px); gap: 8px; }
 .sum .slot { min-width: 1.5em; padding: 2px 6px 4px; border-radius: 14px; background: #f7e3b4; box-shadow: inset 0 0 0 3px #e3c27c; } .sum .slot.full { color: var(--teal-deep); } .sum .slot.right { background: var(--green); color: #fff; box-shadow: none; animation: pop .4s; } .sum .slot.wrong { color: #a9824a; animation: shake .35s; }
 .words { min-height: 27px; font-size: 19px; color: #7a4d26; } .words.counting { font: 400 27px/1 "Lilita One", sans-serif; color: var(--heart); }

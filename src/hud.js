@@ -4,6 +4,7 @@ import { NumberLine } from './line.js';
 import { options } from './split.js';
 import { clamp } from './util.js';
 import { LESSONS, PER_ISLAND } from './lessons.js';
+import { Speech } from './speech.js';
 import { reportHtml, trendHtml } from './report.js';
 import { COLORS } from './dragon.js';
 import { LANDS } from './lands.js';
@@ -71,7 +72,7 @@ export class Hud {
       if (this.onKey && !this.over.classList.contains('on')) { const k = { Backspace: 'back', Enter: 'ok' }[e.key] ?? (/^\d$/.test(e.key) ? e.key : null); if (k) { e.preventDefault(); this.onKey(k); } return; }
       if (this.onAnswer && this.$('.answers').offsetParent && /^[1-4]$/.test(e.key) && !this.over.classList.contains('on')) this.$(`.answers button:nth-child(${e.key})`)?.click();
     });
-    this.speech = 'speechSynthesis' in window; this.$('.say').hidden = !this.speech;
+    this.speech = new Speech();
     this.relabel();
   }
   relabel() {
@@ -112,12 +113,12 @@ export class Hud {
   }
   /** Shows a sum. `on.answer(n)` returns true when right. */
   ask(q, choices, on) {
-    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining'); this.$('.ways').hidden = true; this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { if (this.speech) speechSynthesis.cancel(); return; }
+    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining'); this.$('.ways').hidden = true; this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
     this.$('.why').textContent = q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = q.why === 'learn';
     this.$('.sum b').innerHTML = q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
     const label = (n) => (q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match');
     const tale = t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]); this.words(tale && !(q.op === 'x' && q.a === 1) ? tale : q.form === 'missing' ? t('missing') : q.form === 'match' ? t('match', q) : t(q.op === '+' ? 'plus' : q.op === '-' ? 'minus' : q.b > 3 ? (q.a === 1 ? 'rows1' : 'rows') : q.a === 1 ? 'times1' : 'times', q)); box.classList.toggle('long', q.a > 9 && q.b > 9);
-    const ways = q.split && q.op !== 'x', help = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.onHelp = help; this.helpLabel(q.split ? (ways ? 'ways' : 'hint') : q.help); this.sayNow = () => { const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : s(q.b)); };
+    const ways = q.split && q.op !== 'x', help = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.onHelp = help; this.helpLabel(q.split ? (ways ? 'ways' : 'hint') : q.help); this.sayNow = () => { const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : tale ? tale : t('howMuch', { sum: s(q.b) })); };
     const right = (n) => { this.$('.sum i').textContent = label(n); this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = this.onKey = null; }, wrong = [];
     const pick = () => {
       if (this.onAnswer || !this.onHelp) return; this.onKey = null; this.$('.sum i').textContent = '?'; const a = this.$('.answers'); a.classList.remove('keys');
@@ -170,7 +171,7 @@ export class Hud {
     };
     const go = (at) => {
       const s = steps[at]; let slips = 0; show(at); on.step(s.part); this.words(t(s.say, { ...s, of, ten: s.c, rest, left, near, table: q.b, x: sign('x') }));
-      const read = (b) => t(s.op === '+' ? 'sayPlus' : s.op === '-' ? 'sayMinus' : 'sayTimes', { a: s.a, b }); this.sayNow = () => this.say(s.ask === 'b' ? t('sayMissing', { sum: read(t('what')), answer: s.c }) : read(s.b));
+      const read = (b) => t(s.op === '+' ? 'sayPlus' : s.op === '-' ? 'sayMinus' : 'sayTimes', { a: s.a, b }); this.sayNow = () => this.say(s.ask === 'b' ? t('sayMissing', { sum: read(t('what')), answer: s.c }) : t('howMuch', { sum: read(s.b) }));
       a.innerHTML = options(s).map((n) => `<button data-do="answer" data-n="${n}">${n}</button>`).join(''); this.onHelp = () => this.point(s.want);
       this.onAnswer = (n, b) => {
         if (n !== s.want) { b.classList.add('wrong'); b.disabled = true; on.slip(); if (++slips > 1) this.point(s.want); return; }
@@ -184,7 +185,10 @@ export class Hud {
   helpLabel(help) { this.$('.help').textContent = t(help === 'ways' ? 'helpMe' : help === 'hint' ? 'hint' : help === 2 ? 'count' : 'show'); this.$('.help').hidden = help === null; }
   words(text, count) { const w = this.$('.words'); w.textContent = text; w.classList.toggle('counting', !!count); }
   point(n) { this.$(`.answers [data-n="${n}"]`)?.classList.add('point'); }
-  say(text) { if (!this.speech) return; const u = new SpeechSynthesisUtterance(text); u.lang = { en: 'en-GB', nl: 'nl-NL', de: 'de-DE' }[language()]; u.rate = 0.85; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+  /** Reads a line aloud in the language of the game. The button shows that it is busy, the music steps back, and without a voice the child is told so. */
+  say(text) {
+    const b = this.$('.say'); this.speech.say(text, language(), (s) => { b.classList.toggle('busy', s === 'wait' || s === 'on'); this.game.sound.hush(s === 'on'); if (s === 'failed') this.words(t('noVoice')); });
+  }
   /** How much of the screen the question covers: [right, bottom], in pixels. */
   covered() {
     const r = (this.$('.ask.on') ?? this.$('.talk.on'))?.getBoundingClientRect(); if (!r) return [0, 0];

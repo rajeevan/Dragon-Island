@@ -31,6 +31,8 @@ export class Sound {
     this.muted = m;
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05);
   }
+  /** Softer music while something is read aloud. */
+  hush(on) { if (this.ctx) this.music.gain.setTargetAtTime(on ? 0.07 : 0.3, this.ctx.currentTime, 0.1); }
   setHidden(h) {
     this.hidden = h;
     if (this.ctx) h ? this.ctx.suspend() : this.ctx.resume();
