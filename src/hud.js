@@ -134,10 +134,10 @@ export class Hud {
   }
   /** Shows a sum. `on.answer(n)` returns true when right. */
   ask(q, choices, on) {
-    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking', 'guided', 'over'); this.$('.ways').hidden = true; this.game.clock.hide(); this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
+    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking', 'guided', 'over'); this.$('.ways').hidden = true; this.game.clock.hide(); this.$('.track').classList.toggle('away', q?.op === 't'); this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
     this.$('.why').textContent = q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = !['reminder', 'again'].includes(q.why);
     const isClock = q.op === 't', deltaText = q.b >= 60 ? t(q.b === 60 ? 'clockHour' : 'clockHours', { n: q.b / 60 }) : t('clockMin', { n: q.b });
-    this.$('.sum b').innerHTML = isClock ? (q.b ? `${formatTime(q.a)} + ${deltaText} = <i>?</i>` : `${t('clockRead')} <i></i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
+    this.$('.sum b').innerHTML = isClock ? (q.b ? `${formatTime(q.a)} + ${deltaText} = <i>?</i>` : `<i>?</i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
     const label = (n) => (isClock ? formatTime(n) : q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match' || isClock);
     if (isClock) { box.classList.add('clocking'); this.clockHelp(q, q.help >= 2 && q.b > 0); }
     const tale = !isClock && t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]);

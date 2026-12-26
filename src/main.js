@@ -384,14 +384,14 @@ class Game {
     let eye, aim, off = [0, 0], rate = 3;
     if (this.wide && this.stage && (m === 'ask' || m === 'story')) {
       // One view for the questions, the picture board and what happens on the path, so nothing jumps to and fro.
-      if (cr || cb) this.free = [cr, cb]; const [r, b] = this.free ?? [0, 0], clock = this.stops[this.at] && LESSONS[this.land * PER_ISLAND + this.at]?.skill?.toString().startsWith('clk'), top = clock ? 12 : 40, W = w - r, H = Math.max(160, h - b - top), x0 = BESIDE.kid - (clock ? 1.2 : 1.7), x1 = clock ? 11 : BESIDE.x + BESIDE.w / 2 + 0.2, y1 = clock ? 10.4 : 6.4;
+      if (cr || cb) this.free = [cr, cb]; const [r, b] = this.free ?? [0, 0], clock = this.land * PER_ISLAND + this.at >= CLOCKS_FROM, top = clock ? 12 : 40, W = w - r, H = Math.max(160, h - b - top), x0 = BESIDE.kid - (clock ? 1.2 : 1.7), x1 = clock ? 11 : BESIDE.x + BESIDE.w / 2 + 0.2, y1 = clock ? 10.4 : 6.4;
       const D = Math.max((y1 + 0.3) / 2 / tan / (H / h), (x1 - x0) / 2 / (tan * (w / h)) / (W / w)) + 0.4, cx = (x0 + x1) / 2, cy = (y1 - 0.3) / 2;
       eye = this.#near(cx + D * 0.3, cy + D * 0.27, D * 0.93); aim = this.#near(cx, cy, 0); off = [r / 2, h / 2 - (top + H / 2)]; rate = 4;
     } else if (m === 'ask') {
       // Fit the dragon and the board into the part of the screen the buttons leave free.
       const b = this.board, on = b.show, W = w - cr; let top = 84, H = Math.max(160, h - cb - top);
       let x0 = on ? Math.min(-3.3, -(b.w / 2 + 0.2)) : kid ? -3.3 : -2.6, x1 = on ? Math.max(b.w / 2 + 0.2, kid ? 2.5 : 0) : 2.6, y0 = -0.3, y1 = on ? b.low + b.h + 0.2 : 4.6;
-      if (this.clock.on) { x0 = -5.7; x1 = 5.9; y1 = 17.2; top = 26; H = h - cb - top; }
+      if (this.clock.on) { x0 = -5.7; x1 = 5.9; y0 = -1; y1 = 17.2; top = 26; H = h - cb - top; }
       const D = Math.max((y1 - y0) / 2 / tan / (H / h), (x1 - x0) / 2 / (tan * (w / h)) / (W / w)) + 1.6, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
       eye = this.#near(cx, cy + D * 0.06, D); aim = this.#near(cx, cy, 0); off = [cr / 2, h / 2 - (top + H / 2)]; rate = 4;
     } else if (m === 'shoot') {
