@@ -4,6 +4,11 @@ import { formatTime } from './clock.js';
 import { LIMITS } from './energy.js';
 import { LANG, language, lessonName, sign, t } from './lang.js';
 import { NumberLine } from './line.js';
+import { MOST } from './measures.js';
+import { CHOICE, button } from './pictures.js';
+import { PAPER, paper, paperSums } from './paper.js';
+import { mondayKey, weekHtml, weekReady } from './week.js';
+import { BOSSES } from './bosses.js';
 import { options } from './split.js';
 import { clamp } from './util.js';
 import { LESSONS, PER_ISLAND } from './lessons.js';
@@ -26,6 +31,7 @@ const STAR = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M20 3l5 10.50
 const CHARMS = { heart: HEART, star: STAR };
 const SHIRT = '<svg viewBox="0 0 40 38" aria-hidden="true"><path d="M14 4L4 9.500 7 18l5-1.500V34h16V16.500L33 18l3-8.500L26 4c-1.500 4-10.500 4-12 0Z" fill="#1f93b2" stroke="#11607a" stroke-width="3" stroke-linejoin="round"/></svg>';
 const PACK = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 17h30v19H5z" fill="#1f93b2"/><path d="M3 11h34v7H3z" fill="#2fb4d0"/><path d="M17 11h6v25h-6z" fill="#ffd54a"/><path d="M20 11C10 11 10 2 15 3c3 .6 5 8 5 8s2-7.400 5-8c5-1 5 8-5 8Z" fill="none" stroke="#f2a52c" stroke-width="3"/></svg>';
+const MEDAL = '<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M14 2h13l7 26-12 4z" fill="#f2385a"/><path d="M46 2H33l-7 26 12 4z" fill="#1f93b2"/><circle cx="30" cy="46" r="21" fill="#ffd23a" stroke="#a86a1c" stroke-width="4"/><path d="m30 33 4 8.500 9 1.200-6.600 6.300 1.700 9L30 53.500 21.900 58l1.700-9-6.600-6.300 9-1.200z" fill="#fff6de"/></svg>', CLOCK = icon('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>');
 const dots = (c) => `<svg viewBox="0 0 60 60" aria-hidden="true">${[[12, 44, 5], [22, 26, 7], [36, 40, 6], [46, 18, 8], [50, 46, 4]].map(([x, y, q], i) => `<circle cx="${x}" cy="${y}" r="${q}" fill="${c[i % c.length]}"/>`).join('')}</svg>`;
 const BALLOONS = [['#f2385a', '#b81f40'], ['#2f9be0', '#1a62a8'], ['#ffc93a', '#e0922a'], ['#63b52f', '#34701a'], ['#9a5fd0', '#5f3596'], ['#ff8a3a', '#c9541a']];
 const balloon = (c, low, i) => `<svg viewBox="0 0 100 190" aria-hidden="true"><path d="M50 122q14 18 0 34t2 34" fill="none" stroke="#fff6de" stroke-width="3" stroke-linecap="round"/><path d="M50 116 40 128h20z" fill="${low}"/><path d="M50 4C22 4 6 26 6 52c0 32 26 66 44 66s44-34 44-66C94 26 78 4 50 4Z" fill="${low}"/><path d="M49 5C23 5 8 27 8 51c0 28 22 58 40 60 20-4 38-32 38-60C86 27 74 5 49 5Z" fill="${c}"/>${i % 2 ? '<path d="m48 44 6 12 13 2-10 9 3 13-12-6-12 6 3-13-10-9 13-2z" fill="#fff" opacity=".55"/>' : ''}<ellipse cx="30" cy="32" rx="9" ry="14" fill="#fff" opacity=".75" transform="rotate(28 30 32)"/></svg>`;
@@ -50,7 +56,7 @@ export class Hud {
         <button class="round pause" data-do="pause">${I.pause}</button>
         <div class="cheer" aria-live="polite"></div><div class="hint"></div>
         <div class="talk"><p></p><button class="main" data-do="ok"></button><button class="quiet" data-do="more" hidden></button></div>
-        <div class="ask"><p class="why"></p><div class="sum"><b aria-live="polite"></b><button class="round say" data-do="say">${I.sound}</button></div><div class="split" hidden></div><p class="words" aria-live="polite"></p><div class="ways" hidden></div><div class="answers"></div><button class="help" data-do="help"></button></div>
+        <div class="ask"><div class="race" hidden><i class="ghost"></i><i class="mine"></i><b></b></div><p class="why"></p><p class="tale" hidden></p><div class="sum"><b aria-live="polite"></b><button class="round say" data-do="say">${I.sound}</button></div><div class="split" hidden></div><p class="words" aria-live="polite"></p><div class="ways" hidden></div><div class="answers"></div><button class="help" data-do="help"></button></div>
       </section>
       <section class="screen dress" data-screen="dress">
         <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div></div><button class="round pause" data-do="leave">${I.close}</button>
@@ -64,7 +70,7 @@ export class Hud {
     this.$ = (q) => root.querySelector(q); this.card = this.$('.card'); this.over = this.$('.sheet');
     const acts = {
       start: () => game.start(), map: () => game.openWorld(), isle: (b) => game.visit(+b.dataset.n), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
-      ok: () => this.done?.(true), more: () => this.done?.(false), enough: () => game.mini?.finish(), limit: (b) => { game.save.data.limit = +b.dataset.v; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, way: (b) => this.onWay?.(b.dataset.v), jump: (b) => this.onJump?.(+b.dataset.n), answer: (b) => this.onAnswer?.(+b.dataset.n, b), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
+      ok: () => this.done?.(true), more: () => this.done?.(false), enough: () => game.mini?.finish(), limit: (b) => { game.save.data.limit = +b.dataset.v; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, way: (b) => this.onWay?.(b.dataset.v), jump: (b) => this.onJump?.(+b.dataset.n), answer: (b) => { if (!this.locked) this.onAnswer?.(+b.dataset.n, b); }, boss: (b) => { this.shut(); game.playBoss(+b.dataset.n); }, quest: (b) => { this.shut(); game.playQuest(+b.dataset.n); }, week: (b) => { this.card.querySelector('.week').innerHTML = weekHtml(game, +b.dataset.v); }, print: () => this.#print(), paper: () => this.#savePaper(), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
       resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
       unlock: () => { game.save.data.openAll = true; game.save.write(); this.report(); }, move: () => this.move(), saveFile: () => this.#saveFile(), copyText: () => this.#copyText(), pickFile: () => this.card.querySelector('#file').click(), readText: () => this.#check(this.card.querySelector('#code').value), undo: () => this.#compare(game.save.before, 'undoAsk'), swap: () => { const p = this.incoming; this.shut(); game.replace(p); this.sheet(`<h2>${t('moved')}</h2><p class="loaded">${this.#who(p)}</p><button class="main" data-do="shut">${t('ok')}</button>`); },
@@ -76,7 +82,7 @@ export class Hud {
       if (e.key === 'Escape' && game.mode === 'dress') { this.leave(); return; }
       if (e.key === 'Escape') this.over.classList.contains('on') ? (this.closable && (this.shut(), game.resume())) : game.pause();
       if (this.onKey && !this.over.classList.contains('on')) { const k = { Backspace: 'back', Enter: 'ok' }[e.key] ?? (/^\d$/.test(e.key) ? e.key : null); if (k) { e.preventDefault(); this.onKey(k); } return; }
-      if (this.onAnswer && this.$('.answers').offsetParent && /^[1-4]$/.test(e.key) && !this.over.classList.contains('on')) this.$(`.answers button:nth-child(${e.key})`)?.click();
+      if (this.onAnswer && this.$('.answers').offsetParent && !this.$('.answers').classList.contains('tray') && /^[1-4]$/.test(e.key) && !this.over.classList.contains('on')) this.$(`.answers button:nth-child(${e.key})`)?.click();
     });
     this.speech = new Speech();
     this.relabel();
@@ -93,6 +99,7 @@ export class Hud {
     this.ask(null); this.talk(null); this.hint(''); this.cheer('');
     if (name === 'world') { this.$('.world h2').textContent = t('world'); this.$('.world p').textContent = t('worldSub'); this.$('.world .main').textContent = t('back'); this.$('.world').classList.remove('away'); }
     if (name === 'title') {
+      this.$('[data-do=parents]').innerHTML = `${t('parents')}${weekReady(this.game) ? `<small class="fresh">${t('weekFresh')}</small>` : ''}`;
       const land = t('lands', {}, this.game.land); this.$('h1').innerHTML = big(land, 'gt', Math.max(400, land.length * 36), 84, 66, '#ffc2cf');
       const who = this.game.save.data.player; this.$('.title header p').textContent = who ? t('hello', { player: who }) : t('sub');
       const g = this.game, d = g.save.data, all = d.done >= LESSONS.length, due = g.learner.due().length >= 3 && d.name;
@@ -128,36 +135,58 @@ export class Hud {
       typed = k === 'back' ? typed.slice(0, -1) : typed.length < 3 ? (typed === '0' ? '' : typed) + k : typed; slot.textContent = typed || '?';
     };
   }
-  /** Sets the clock that hangs beside the dragon. */
-  clockHelp(q, showTarget = false, solved = false) {
+  /** Sets what hangs beside the dragon: the clock, or a picture. */
+  hang(q, showTarget = false, solved = false) {
+    if (q.pic) { const help = q.help >= 2; this.game.pic.set(q, { help, solved }); if (help && q.op === 'r' && q.b) this.game.pic.align(); if (help && !solved) this.fill?.(); return; }
     this.game.clock.set(q.a, { add: q.b, labels: solved || q.help >= 2 || showTarget, target: showTarget, solved });
   }
   /** Shows a sum. `on.answer(n)` returns true when right. */
   ask(q, choices, on) {
-    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking', 'guided', 'over'); this.$('.ways').hidden = true; this.game.clock.hide(); this.$('.track').classList.toggle('away', q?.op === 't'); this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
-    this.$('.why').textContent = q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = !['reminder', 'again'].includes(q.why);
+    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking', 'guided', 'over'); this.$('.ways').hidden = true; this.game.clock.hide(); this.game.pic.hide(); this.$('.track').classList.toggle('away', q?.op === 't' || !!q?.pic); this.lock(false); this.fill = null; this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
+    const story = q.tale !== undefined; this.$('.why').textContent = q.boss ? t('bossSays', { boss: q.boss }) : q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = !q.boss && !['reminder', 'again'].includes(q.why);
     // The card never says what time the clock shows: reading it is part of the exercise.
     const isClock = q.op === 't', wait = (min) => (q.b >= 60 ? t(q.b === 60 ? 'clockHour' : 'clockHours', { n: q.b / 60 }) : t(min, { n: q.b })), clockAsk = isClock && (q.b ? t('clockAfter', { delta: wait('clockMinutes') }) : t('clockRead'));
-    this.$('.sum b').innerHTML = isClock ? (q.b ? `${t('clockLater', { delta: wait('clockMin') })}: <i>?</i>` : `<i>?</i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
-    const label = (n) => (isClock ? formatTime(n) : q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match' || isClock);
-    if (isClock) { box.classList.add('clocking'); this.clockHelp(q, q.help >= 2 && q.b > 0); }
-    const tale = !isClock && t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]);
-    this.words(isClock ? clockAsk : tale && !(q.op === 'x' && q.a === 1) ? tale : q.form === 'missing' ? t('missing') : q.form === 'match' ? t('match', q) : t(q.op === '+' ? 'plus' : q.op === '-' ? 'minus' : q.b > 3 ? (q.a === 1 ? 'rows1' : 'rows') : q.a === 1 ? 'times1' : 'times', q)); box.classList.toggle('long', isClock ? q.b > 0 : q.a > 9 && q.b > 9);
-    const ways = q.split && q.op !== 'x', help = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.onHelp = help; this.helpLabel(isClock ? 'hint' : q.split ? (ways ? 'ways' : 'hint') : q.help);
-    this.sayNow = () => { if (isClock) { this.say(clockAsk); return; } const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : tale ? tale : t('howMuch', { sum: s(q.b) })); };
-    const right = (n) => { this.$('.sum i').textContent = label(n); this.$('.sum i').className = 'got'; if (isClock) this.clockHelp(q, false, true); this.onAnswer = this.onHelp = this.onKey = null; }, wrong = [], hides = this.secret && q.form !== 'match' && !isClock;
+    const unit = q.pic && !q.which && !['c', 'p', 'g', 'u'].includes(q.op) ? (['k', 'b', 'e', 'z'].includes(q.op) ? ' kg' : ' cm') : ''; this.$('.sum b').innerHTML = story || q.pic ? `<i>?</i>${unit}` : isClock ? (q.b ? `${t('clockLater', { delta: wait('clockMin') })}: <i>?</i>` : `<i>?</i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
+    const label = (n) => (isClock ? formatTime(n) : q.which ? 'ABC'[n] : q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match' || isClock); this.$('.answers').classList.toggle('which', !!q.which); this.$('.answers').classList.remove('tray');
+    const text = q.pic ? this.#asking(q) : story ? t('tales')[{ '+': '+', '-': '-', x: 'x' }[q.op]][q.tale].replace(/\{(\w+)\}/g, (_, k) => q[k]) : ''; this.$('.tale').hidden = !story; this.$('.tale').textContent = story ? text : ''; box.classList.toggle('hanging', !!q.pic);
+    if (q.pic) this.hang(q); if (isClock) { box.classList.add('clocking'); this.hang(q, q.help >= 2 && q.b > 0); }
+    const tale = !isClock && !q.pic && !story && t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]);
+    this.words(q.pic ? text : story ? '' : isClock ? clockAsk : tale && !(q.op === 'x' && q.a === 1) ? tale : q.form === 'missing' ? t('missing') : q.form === 'match' ? t('match', q) : t(q.op === '+' ? 'plus' : q.op === '-' ? 'minus' : q.b > 3 ? (q.a === 1 ? 'rows1' : 'rows') : q.a === 1 ? 'times1' : 'times', q)); box.classList.toggle('long', isClock ? q.b > 0 : !story && !q.pic && q.a > 9 && q.b > 9);
+    const ways = q.split && q.op !== 'x', help = () => { if (q.split) { on.help(); return; } pick(); on.help(); }; this.onHelp = help; this.helpLabel(isClock || q.pic || story ? 'hint' : q.split ? (ways ? 'ways' : 'hint') : q.help);
+    this.sayNow = () => { if (isClock || q.pic || story) { this.say(isClock ? clockAsk : text); return; } const s = (b) => t(q.op === '+' ? 'sayPlus' : q.op === '-' ? 'sayMinus' : 'sayTimes', { a: q.a, b }); this.say(q.form === 'match' ? t('match', q) : q.form === 'missing' ? t('sayMissing', { sum: s(t('what')), answer: q.answer }) : tale ? tale : t('howMuch', { sum: s(q.b) })); };
+    const right = (n) => { this.reveal(q); if (q.build) this.$('.sum b').innerHTML = `<i></i>${unit}`; this.$('.sum i').textContent = label(n); this.$('.sum i').className = 'got'; if (isClock || q.pic) this.hang(q, false, true); this.onAnswer = this.onHelp = this.onKey = null; }, wrong = [], hides = this.secret && q.form !== 'match' && !isClock && !q.which;
     const type = () => this.#keys(this.$('.sum i'), (n) => { if (on.answer(n)) right(n); else { wrong.push(n); if (this.guiding !== q) { this.onKey = null; pick(); } } });
     const pick = () => {
-      if (this.onAnswer || !this.onHelp) return; if (hides && (wrong.length || q.type)) { if (!this.onKey) type(); return; } this.onKey = null; this.$('.sum i').textContent = '?'; const a = this.$('.answers'); a.classList.remove('keys');
-      a.innerHTML = choices.map((n) => `<button data-do="answer" data-n="${n}" ${wrong.includes(n) ? 'disabled class="wrong"' : ''}>${label(n)}</button>`).join('');
+      if (this.onAnswer || !this.onHelp) return; if (q.build) { this.#tray(q, unit, (n) => { if (on.answer(n)) right(n); }); return; } if (hides && (wrong.length || q.type)) { if (!this.onKey) type(); return; } this.onKey = null; this.$('.sum i').textContent = '?'; const a = this.$('.answers'); a.classList.remove('keys');
+      a.innerHTML = choices.map((n) => `<button data-do="answer" data-n="${n}" ${q.which ? `style="background:${CHOICE[n][0]};box-shadow:0 5px 0 ${CHOICE[n][1]}"` : ''} ${wrong.includes(n) ? 'disabled class="wrong"' : ''}>${label(n)}</button>`).join('');
       this.onAnswer = (n, b) => { if (on.answer(n)) { b.classList.add('right'); right(n); } else { wrong.push(n); if (this.guiding === q) return; if (hides) { this.onAnswer = null; pick(); } else { b.classList.add('wrong'); b.disabled = true; } } };
     };
     // Back from a helper to the four answers. Wrong ones stay crossed out. With hidden answers a wrong pick leaves the number keys, so nothing can be found by crossing out.
     this.again = () => { this.guiding = this.onAnswer = this.onKey = null; this.onHelp = help; pick(); };
+    if (story && !q.race && !this.game.save.data.muted) this.say(text, true); // stories are read aloud by themselves
     if (!q.type) { pick(); return; }
     // Typed answers: one try from memory. After a slip the four answers and the picture come to help.
-    type(); this.words(t('typeIt'));
+    type(); if (!q.pic) this.words(t('typeIt'));
   }
+  /** What a picture asks. */
+  #asking(q) { const x = t('asks')[q.op === 'r' && q.b ? 'rb' : q.op]; return (Array.isArray(x) ? x[q.b] : x).replace(/\{(\w+)\}/g, (_, k) => q[k]); }
+  /** Writes down which sum is hidden in a story. */
+  reveal(q) { if (q.tale !== undefined && !this.$('.sum b').textContent.includes('=')) this.$('.sum b').innerHTML = `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`; }
+  /** The child puts an amount together from coins, planks or weights. Nothing is checked before the green button. */
+  #tray(q, unit, give) {
+    const a = this.$('.answers'), built = [], top = q.op === 'l' ? (q.a > 20 ? 60 : 20) : 120, sum = () => built.reduce((x, y) => x + y, 0), pic = this.game.pic; a.classList.remove('keys', 'sums', 'which'); a.classList.add('tray'); const list = q.build.filter((n) => n <= q.a);
+    a.innerHTML = `${list.map((n) => `<button data-do="answer" data-n="${n}" aria-label="${t('puts')} ${n}"><img alt="" src="${button(q.op, n)}"></button>`).join('')}<span><button data-do="answer" data-n="0" class="undo" aria-label="${t('takeBack')}">${I.back}</button><button data-do="answer" data-n="-1" class="go" aria-label="${t('ok')}">${I.check}</button></span>`;
+    const show = () => { pic.set(q, { built: [...built] }); this.$('.sum b').innerHTML = built.length ? `<small>${built.join(' + ')}${q.help >= 2 && built.length > 1 ? ` = ${sum()}` : ''}</small>` : `<i>?</i>${unit}`; a.querySelectorAll('button').forEach((b) => { const n = +b.dataset.n; b.disabled = n > 0 ? built.length >= MOST || sum() + n > top : !built.length; }); };
+    this.onAnswer = (n) => { if (n > 0) { built.push(n); this.game.sound.tap(); this.words(this.#asking(q)); } else if (n === 0) built.pop(); else { give(sum()); if (!this.onAnswer) return; } show(); }; this.refresh = show; this.fill = () => { if (!built.length) built.push(Math.max(...list)); show(); }; show(); // the hint puts the first piece down
+  }
+  /** Holds the buttons for a moment. */
+  lock(on) { this.locked = on; this.$('.answers').classList.toggle('locked', on); }
+  /** The side quest: how far the child is, and where the best time would be now. */
+  race(part, sec = 0, best = 0) {
+    const e = this.$('.race'); e.hidden = part === null; if (part === null) return; e.querySelector('.mine').style.width = `${Math.max(4, part * 100)}%`; e.querySelector('.ghost').style.left = `${Math.min(100, best ? (sec / best) * 100 : 0)}%`; e.querySelector('.ghost').hidden = !best; e.querySelector('b').textContent = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; e.setAttribute('aria-label', best ? t('questTime', { time: best }) : '');
+  }
+  /** The medal of a boss dragon. */
+  medal(boss) { return this.choose(`<div class="prize">${MEDAL}</div><h2>${t('bossWin', { boss })}</h2><button class="main" data-do="pick" data-v="ok">${t('thanks')}</button>`); }
   /** The bow and arrow puzzle: the sum with a place for every number that was hit. `state` is 'right' or 'wrong' once all are filled. */
   shoot(p, hit, state = '') {
     const box = this.$('.ask'), s = sign(p.op), slot = (i) => `<i class="slot ${hit[i] === undefined ? '' : state || 'full'}">${hit[i] ?? '?'}</i>`; box.classList.add('on', 'bow'); box.classList.toggle('long', p.lead.length + p.slots > 2); this.$('.why').hidden = true; this.$('.split').hidden = true;
@@ -166,7 +195,7 @@ export class Hud {
   }
   /** Asks how the child wants to work out a plus or minus sum: split it, use the number line, or try alone. */
   ways(q, on) {
-    const box = this.$('.ask'), ways = this.$('.ways'), [x, y] = q.split.parts, mark = (p) => `<path d="M${p} 55v18" stroke="#5a3418" stroke-width="3.500" stroke-linecap="round"/>`, back = q.op === '-' ? ' transform="matrix(-1 0 0 1 150 0)"' : '';
+    this.reveal(q); const box = this.$('.ask'), ways = this.$('.ways'), [x, y] = q.split.parts, mark = (p) => `<path d="M${p} 55v18" stroke="#5a3418" stroke-width="3.500" stroke-linecap="round"/>`, back = q.op === '-' ? ' transform="matrix(-1 0 0 1 150 0)"' : '';
     this.guiding = q; this.onAnswer = this.onKey = this.onJump = null; this.$('.sum i').textContent = '?'; this.$('.split').hidden = true; box.classList.add('choosing'); box.classList.remove('lining'); ways.hidden = false; this.words(t('howTo'));
     const leg = (cx, fill, n) => `<rect x="${cx - 22}" y="50" width="44" height="32" rx="11" fill="${fill}"/><text x="${cx}" y="73" font-size="21" fill="#fff">${n}</text>`;
     ways.innerHTML = `<button data-do="way" data-v="split"><svg viewBox="0 0 150 86" aria-hidden="true"><text x="75" y="24" font-size="28" fill="#5a3418">${q.split.of}</text><path d="M66 31 46 48M84 31l20 17" stroke="#cda766" stroke-width="4" stroke-linecap="round"/>${leg(42, '#f0602a', x)}${leg(108, '#1f93b2', y)}</svg>${t('waySplit')}</button><button data-do="way" data-v="line"><svg viewBox="0 0 150 86" aria-hidden="true"><g${back}><path d="M10 64H140" stroke="#5a3418" stroke-width="5" stroke-linecap="round"/>${[20, 47, 75, 103, 130].map(mark).join('')}<path d="M20 52Q61-4 103 52" fill="none" stroke="#f0602a" stroke-width="4.500"/><path d="M103 52q13-24 27 0" fill="none" stroke="#1f93b2" stroke-width="4.500"/><circle cx="130" cy="64" r="11" fill="#f0602a" stroke="#fff" stroke-width="3"/></g></svg>${t('wayLine')}</button><button class="self" data-do="way" data-v="self">${t('waySelf')}</button>`;
@@ -183,7 +212,7 @@ export class Hud {
   }
   /** Works a sum out in the small steps of src/split.js the child fills in. `on.step(part)` moves the picture, `on.slip()` is a wrong pick, `on.answer(n)` ends it. */
   guide(q, on) {
-    const { of, steps, near, rest, left } = q.split, box = this.$('.split'), a = this.$('.answers'), color = COLORS[this.game.painted]?.main;
+    const { of, steps, near, rest, left } = q.split, box = this.$('.split'), a = this.$('.answers'), color = COLORS[this.game.painted]?.main; this.reveal(q);
     // The sum itself becomes a small reminder, so the step is the biggest thing to see.
     this.onAnswer = this.onKey = this.onHelp = null; this.$('.sum i').textContent = '?'; a.classList.remove('keys', 'sums'); a.innerHTML = ''; box.hidden = false; this.$('.ask').classList.add('guided'); this.helpLabel(this.secret ? null : 3); this.words('');
     box.innerHTML = '<svg aria-hidden="true"></svg>'; const picture = new Steps(box.firstChild, q, { color, words: { tens: t('tensWord'), ones: t('onesWord'), later: t('laterWord') } }), soon = (at, ms) => { clearTimeout(this.stepTime); this.stepTime = setTimeout(() => { if (this.guiding === q) go(at); }, ms); };
@@ -202,12 +231,12 @@ export class Hud {
     this.guiding = q; picture.show(-1); soon(0, 1000);
   }
   /** 0 to 2 is how much of the picture is there. 3: a sum in small steps. 'ways': a sum with a choice of helpers. 'hint': one from the tables. */
-  helpLabel(help) { this.$('.help').textContent = t(help === 'ways' ? 'helpMe' : help === 'hint' ? 'hint' : help === 2 ? 'count' : 'show'); this.$('.help').hidden = help === null; }
+  helpLabel(help) { this.$('.help').textContent = t(help === 'ways' ? 'helpMe' : help === 'hint' || help === 'more' ? 'hint' : help === 2 ? 'count' : 'show'); this.$('.help').hidden = help === null; }
   words(text, count) { const w = this.$('.words'); w.textContent = text; w.classList.toggle('counting', !!count); }
   point(n) { this.$(`.answers [data-n="${n}"]`)?.classList.add('point'); }
   /** Reads a line aloud in the language of the game. The button shows that it is busy, the music steps back, and without a voice the child is told so. */
-  say(text) {
-    const b = this.$('.say'); this.speech.say(text, language(), (s) => { b.classList.toggle('busy', s === 'wait' || s === 'on'); this.game.sound.hush(s === 'on'); if (s === 'failed') this.words(t('noVoice')); });
+  say(text, quiet = false) {
+    const b = this.$('.say'); this.speech.say(text, language(), (s) => { b.classList.toggle('busy', s === 'wait' || s === 'on'); this.game.sound.hush(s === 'on'); if (s === 'failed' && !quiet) this.words(t('noVoice')); });
   }
   /** How much of the screen the question covers: [right, bottom], in pixels. */
   covered() {
@@ -305,12 +334,12 @@ export class Hud {
   finish(land) {
     const { name, player } = this.game.save.data, last = land === LANDS.length - 1, fill = { name: esc(name), player: esc(player ?? '') };
     const head = land ? t('got', { ...fill, gift: t('gift', {}, land) }) : player ? t('donePlayer', fill) : t('done', fill);
-    return this.choose(`${CHARMS[this.game.outfit.charm]}<h2>${head}</h2>${last ? `<h3>${t('endAll')}</h3>` : ''}<p>${t(last ? 'endSub' : 'nextSub', fill)}</p>${last ? '' : `<button class="main" data-do="pick" data-v="next">${t('flyTo', { land: t('lands', {}, land + 1) })}</button>`}<button class="${last ? 'main' : 'quiet'}" data-do="pick" data-v="home">${t('home')}</button>`);
+    return this.choose(`${CHARMS[this.game.outfit.charm]}<h2>${head}</h2>${last ? `<h3>${t('endAll')}</h3>` : ''}<p>${t(last ? 'endSub' : 'nextSub', fill)}</p>${last ? '' : `<button class="main" data-do="pick" data-v="next">${t('flyTo', { land: t('lands', {}, land + 1) })}</button>`}<button class="quiet" data-do="pick" data-v="quest">${CLOCK}${t('quest')}</button><button class="${last ? 'main' : 'quiet'}" data-do="pick" data-v="home">${t('home')}</button>`);
   }
   paused() { const m = this.game.save.data.muted; this.sheet(`<h2>${t('break')}</h2><button class="main" data-do="resume">${t('on')}</button><button class="quiet" data-do="mute">${m ? I.muted : I.sound}${t(m ? 'soundOff' : 'soundOn')}</button><button class="quiet" data-do="home">${t('home')}</button>`); }
   /** The names on the map, which are also the buttons. */
   labels(spots) {
-    const w = this.game.world, d = this.game.save.data; this.$('.isles').innerHTML = t('lands').map((name, i) => { const { x, y, r, base } = spots[i], n = clamp(d.done - i * PER_ISLAND, 0, PER_ISLAND), open = w.isOpen(i); return `<button data-do="isle" data-n="${i}" class="${open ? '' : 'shut'}" style="left:${x - r}px;top:${y - r * 0.9}px;width:${r * 2}px;height:${base - y + r * 0.9 + 26}px"><span>${open ? '' : I.lock}${name}<small>${open ? (n === PER_ISLAND ? I.check : `${n} / ${PER_ISLAND}`) : ''}</small></span></button>`; }).join('');
+    const w = this.game.world, d = this.game.save.data; this.$('.isles').innerHTML = t('lands').map((name, i) => { const { x, y, r, base } = spots[i], n = clamp(d.done - i * PER_ISLAND, 0, PER_ISLAND), open = w.isOpen(i); return `<button data-do="isle" data-n="${i}" class="${open ? '' : 'shut'}" style="left:${x - r}px;top:${y - r * 0.9}px;width:${r * 2}px;height:${base - y + r * 0.9 + 26}px"><span>${open ? '' : I.lock}${name}<small>${open ? (d.boss?.[i] ? MEDAL : n === PER_ISLAND ? I.check : `${n} / ${PER_ISLAND}`) : ''}</small></span></button>`; }).join('');
     // No name runs off the screen.
     for (const e of this.$('.isles').querySelectorAll('span')) { const { left, right } = e.getBoundingClientRect(), by = left < 6 ? 6 - left : Math.min(0, innerWidth - 6 - right); if (by) e.style.translate = `${by}px`; }
   }
@@ -321,7 +350,12 @@ export class Hud {
     const d = this.game.save.data, open = (i) => d.openAll || i <= d.done;
     const stop = (s, i) => `<li><button data-do="stop" data-n="${i}" ${open(i) ? '' : 'disabled'} class="${i < d.done ? 'was' : ''}"><i>${i < d.done ? I.check : open(i) ? I.play : I.lock}</i><span>${s}<small>${open(i) ? lessonName(LESSONS[i].skill) : t('locked')}</small></span></button></li>`;
     const from = l * PER_ISLAND, next = d.done >= from && d.done < from + PER_ISLAND ? d.done : from;
-    this.sheet(`<h2>${t('lands', {}, l)}</h2><button class="main" data-do="stop" data-n="${next}">${t(next > from ? 'go' : d.done > from ? 'again' : 'ready')}</button><ol class="stops">${t('stops').slice(from, from + PER_ISLAND).map((s, i) => stop(s, from + i)).join('')}</ol><button class="quiet" data-do="names">${t('names2')}</button><button class="quiet" data-do="shut">${t('back')}</button>`);
+    this.sheet(`<h2>${t('lands', {}, l)}</h2><button class="main" data-do="stop" data-n="${next}">${t(next > from ? 'go' : d.done > from ? 'again' : 'ready')}</button><ol class="stops">${t('stops').slice(from, from + PER_ISLAND).map((s, i) => stop(s, from + i)).join('')}${this.#more(l)}</ol><button class="quiet" data-do="names">${t('names2')}</button><button class="quiet" data-do="shut">${t('back')}</button>`);
+  }
+  /** The boss dragon and the side quest of an island, under its stops. */
+  #more(l) {
+    const d = this.game.save.data, whole = d.openAll || d.done >= (l + 1) * PER_ISLAND, q = d.quests?.[l]?.s, row = (what, sign, title, small) => `<li><button data-do="${what}" data-n="${l}" ${whole ? '' : 'disabled'} class="extra"><i>${sign}</i><span>${title}<small>${small}</small></span></button></li>`;
+    return row('boss', d.boss?.[l] ? MEDAL : I.play, t('bossTitle', { boss: BOSSES[l].name }), t(d.boss?.[l] ? 'bossMedal' : whole ? 'bossSub' : 'bossSoon', { n: 5 })) + row('quest', CLOCK, t('quest'), whole ? (q ? t('questTime', { time: t(q < 60 ? 'sec' : 'minSec', { n: q < 60 ? q : q % 60, m: Math.floor(q / 60) }) }) : t('questSub', { n: 8 })) : t('questSoon'));
   }
   /** A small lock: a sum that is easy for a grown-up and out of reach for a young child. */
   parents(again) {
@@ -331,15 +365,36 @@ export class Hud {
   }
   report(sure) {
     const g = this.game, d = g.save.data;
-    this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t(g.save.ready.length ? 'stayCopy' : 'stay')}</p>
+    this.sheet(`<h2>${t('pTitle')}${d.player ? `: ${esc(d.player)}` : ''}</h2>${`<section><h3>${t('tWeek')}</h3><div class="week">${weekHtml(g, weekReady(g) ? 1 : null)}</div></section>`}${reportHtml({ history: g.history, learner: g.learner, done: d.done })}<p class="note">${t(g.save.ready.length ? 'stayCopy' : 'stay')}</p>
+      ${this.#paperPart()}
       <section><h3>${t('tPay')}</h3><p>${t('payHow')}</p><button class="switch" role="switch" data-do="switch" data-v="reviewPays" aria-checked="${d.reviewPays !== false}"><span>${t('payReview')}</span><i></i></button></section>
       <section><h3>${t('tLimit')}</h3><p>${t('limitHow')}</p><div class="limits" role="group" aria-label="${t('tLimit')}">${LIMITS.map((n) => `<button data-do="limit" data-v="${n}" aria-pressed="${(d.limit ?? 0) === n}">${n ? t('minutes', { n }) : t('noLimit')}</button>`).join('')}</div></section>
       <section><h3>${t('tHide')}</h3><p>${t('hideHow')}</p><button class="switch" role="switch" data-do="switch" data-v="hideAnswers" aria-checked="${d.hideAnswers === true}"><span>${t('hideOn')}</span><i></i></button></section>
       <section><h3>${t('wayLine')}</h3><p>${t('lineHow')}</p><button class="switch" role="switch" data-do="switch" data-v="lineNumbers" aria-checked="${d.lineNumbers !== false}"><span>${t('lineShow')}</span><i></i></button></section>
       <section><h3>${t('tMove')}</h3><p>${t('moveSub')}</p><button class="stop full" data-do="move">${t('moveGo')}</button></section>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);
-    this.card.classList.add('wide'); if (sure) this.card.scrollTop = this.card.scrollHeight;
+    this.card.classList.add('wide'); if (d.color) { d.week = mondayKey(g.history.now()); g.save.write(); } if (sure) this.card.scrollTop = this.card.scrollHeight;
     this.card.querySelector('#skill')?.addEventListener('change', (e) => { this.card.querySelector('.trend').innerHTML = trendHtml(g.history, e.target.value); });
+  }
+  // ---- A worksheet on paper
+  #paperPart() {
+    const { hard, more } = (this.sheetSums = paperSums(this.game.history, this.game.learner)); const none = !hard.length && !more.length;
+    return `<section><h3>${t('tPaper')}</h3><p>${none ? t('paperNone') : `${t('paperHow', { n: PAPER })} ${t('paperMade', { hard: hard.length, more: more.length })}`}</p>${none ? '' : `<div class="two"><button class="stop go" data-do="print">${t('paperPrint')}</button><button class="stop" data-do="paper">${t('paperSave')}</button></div><p class="note" id="paperSaid" role="status"></p>`}</section>`;
+  }
+  #sheetOfPaper() { const { hard, more } = this.sheetSums, d = this.game.save.data; return paper([...hard, ...more], { name: esc(d.player || d.name || ''), dragon: esc(d.name || '') }); }
+  /** Prints the sheet. Where a page is not allowed to print, it is saved as a file instead. */
+  #print() {
+    document.getElementById('paper')?.remove(); const box = document.createElement('div'); box.id = 'paper'; box.innerHTML = this.#sheetOfPaper(); document.body.append(box); let on = false; addEventListener('beforeprint', () => { on = true; }, { once: true });
+    const go = () => { try { print(); } catch { /* not allowed here */ } setTimeout(() => { if (!on) this.#savePaper(); }, 1200); }; Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {}))).then(go);
+  }
+  async #savePaper() {
+    const file = `dragon-island-${t('paperTitle', { name: '' }).trim().split(' ')[0].toLowerCase()}.html`, html = `<!DOCTYPE html><html lang="${language()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t('tPaper')}</title><body>${this.#sheetOfPaper()}</body></html>`, say = (text) => { const p = this.card.querySelector('#paperSaid'); if (p) p.textContent = text; };
+    if (await this.#download(file, html, 'text/html')) say(t('paperSaved', { file }));
+  }
+  /** Saves a file. On claude.ai a page may only do that through its own service; everywhere else a plain link does it. */
+  async #download(filename, data, type) {
+    if (window.claude?.use) { try { const s = await claude.use('downloads'); if (!s) return false; await s.save({ filename, data }); return true; } catch { return false; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
   }
   // ---- Moving to another device
   move(message = '') {
@@ -353,10 +408,8 @@ export class Hud {
   }
   #tell(text) { const p = this.card.querySelector('.said'); if (!p) return; p.textContent = text; this.card.scrollTop = 0; }
   async #saveFile() {
-    const d = this.game.save.data, a = document.createElement('a'), date = new Date(), day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-    // On claude.ai a page may only save files through its own service; everywhere else a plain link does it.
-    if (window.claude?.use) { try { const s = await claude.use('downloads'); if (!s) throw new Error('no downloads'); await s.save({ filename: `dragon-island-${day}.txt`, data: pack(d) }); this.#tell(t('savedFile', { file: `dragon-island-${day}.txt` })); } catch { this.#copyText(); } return; }
-    a.href = URL.createObjectURL(new Blob([pack(d)], { type: 'text/plain' })); a.download = `dragon-island-${day}.txt`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); this.#tell(t('savedFile', { file: a.download }));
+    const date = new Date(), day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-'), file = `dragon-island-${day}.txt`;
+    if (await this.#download(file, pack(this.game.save.data), 'text/plain')) this.#tell(t('savedFile', { file })); else this.#copyText();
   }
   async #copyText() {
     const text = pack(this.game.save.data); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch { /* not allowed here: try the old way */ }

@@ -1,5 +1,6 @@
 // The diary behind the parents' report: what was answered each day, which mistakes were made, and what was remembered.
 // Plain JSON, small enough to keep for years, and without any wording.
+import { ASKS, answerOf } from './measures.js';
 const KEEP_DAYS = 400;
 const pad = (n) => String(n).padStart(2, '0');
 export const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -8,11 +9,12 @@ const DAY = 864e5;
 
 /** Why a wrong answer was probably given. */
 export function pattern(op, a, b, given) {
-  if (op === 't') return 'other';
-  const answer = op === '+' ? a + b : op === '-' ? a - b : a * b, off = Math.abs(given - answer);
+  if (op === 't' || ASKS[op]?.which) return 'other';
+  const answer = answerOf(op, a, b), off = Math.abs(given - answer); op = ASKS[op]?.base ?? op;
   if ((op === '+' && given === Math.abs(a - b)) || (op === '-' && given === a + b)) return 'sign';
   if (op === 'x' && given === a + b) return 'plus';
   if (op === 'x' && (off === a || off === b)) return 'row';
+  if (ASKS[op]) return off === 1 ? 'one' : off === 10 ? 'tens' : 'other';
   if (op !== 'x' && off === 10) return (op === '+' ? (a % 10) + (b % 10) >= 10 : a % 10 < b % 10) ? 'carry' : 'tens';
   if (off === 1) return 'one';
   if (answer > 9 && given > 9 && String(given) === [...String(answer)].reverse().join('')) return 'swap';

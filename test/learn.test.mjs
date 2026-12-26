@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Learner, SKILLS } from '../src/learn.js';
-import { CLOCKS_FROM, EXTRA, LESSONS, SUMS, TABLES_FROM, before, formsOf } from '../src/lessons.js';
+import { ahead, CLOCKS_FROM, EXTRA, FROM, hangs, shoots, LESSONS, SUMS, TABLES_FROM, before, formsOf } from '../src/lessons.js';
+import { ASKS, TALES, answerOf } from '../src/measures.js';
 import { makeRng } from '../src/util.js';
 const DAY = 864e5;
 const make = (seed = 1, data = {}) => { const c = { t: 1e12 }; const L = new Learner(data, { now: () => c.t, random: makeRng(seed) }); return { L, c }; };
@@ -10,15 +11,15 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   const { L } = make(seed); L.data.levels[s.id] = seed / 40;
   for (let i = 0; i < 20; i++) {
     const q = L.next(s.id), c = L.choices(q);
-    assert.equal(q.answer, q.op === '+' ? q.a + q.b : q.op === '-' ? q.a - q.b : q.op === 't' ? (q.a + q.b) % 720 : q.a * q.b);
-    assert.equal(new Set(c).size, 4); assert.ok(c.includes(q.answer)); assert.ok(c.every((n) => n >= 0));
+    assert.equal(q.answer, q.op === '+' ? q.a + q.b : q.op === '-' ? q.a - q.b : q.op === 't' ? (q.a + q.b) % 720 : q.op === 'x' ? q.a * q.b : answerOf(q.op, q.a, q.b));
+    assert.equal(new Set(c).size, q.which ? (s.id === 'heavy1' && q.a > 5 ? 2 : 3) : 4, q.key); assert.ok(c.includes(q.answer)); assert.ok(c.every((n) => n >= 0));
     L.solved(q, { tries: 1, ms: 3000 });
   }
 }
 { // No sum belongs to two skills, all tables are there, and nothing goes past 100.
   const keys = SKILLS.flatMap((s) => s.facts.map(([a, b]) => `${a}${s.op}${b}`)); assert.equal(new Set(keys).size, keys.length);
   for (let a = 1; a <= 10; a++) for (let b = 2; b <= 10; b++) assert.ok(keys.includes(`${a}x${b}`));
-  for (const s of SKILLS) for (const [a, b] of s.facts) { if (s.op === 't') { assert.ok(a >= 0 && a < 720 && b >= 0 && b <= 180, `${a}t${b}`); continue; } const n = s.op === '+' ? a + b : s.op === '-' ? a - b : a * b; assert.ok(n >= 1 && n <= 100 && a <= 100, `${a}${s.op}${b}`); }
+  for (const s of SKILLS) for (const [a, b] of s.facts) { if (s.op === 't') { assert.ok(a >= 0 && a < 720 && b >= 0 && b <= 180, `${a}t${b}`); continue; } const n = answerOf(s.op, a, b); assert.ok(n >= (ASKS[s.op]?.which ? 0 : 1) && n <= 100 && a <= 100, `${a}${s.op}${b}`); }
   for (const s of SKILLS) { const h = s.facts.map(([a, b]) => s.hard(a, b)); assert.ok(Math.min(...h) < 0.3 && Math.max(...h) > 0.6, `${s.id} runs from easy to hard`); }
 }
 { // Mixed stops use every skill they name, and only known sums are typed.
@@ -71,7 +72,7 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
       L.begin(l, SUMS, before(i)); let n = 0, last = null; const skills = [l.skill].flat(), missed = new Set(), met = new Set(Object.keys(L.data.facts));
       while (n < SUMS + Math.min(EXTRA, L.misses)) {
         L.form = formsOf(i)[n < SUMS / 2 ? 0 : 1]; const q = L.next(l.skill), pick = L.choices(q), tries = rnd() < chance ? 1 : 2; assert.notEqual(q.key, last, 'never the same sum twice in a row'); last = q.key; forms.add(q.form);
-        assert.equal(new Set(pick).size, 4); assert.ok(pick.includes(q.want)); if (q.form !== 'answer') { assert.equal(q.type, false); assert.equal(q.help, 0); }
+        assert.equal(new Set(pick).size, pick.length); assert.ok(q.which ? pick.length >= 2 : pick.length === 4); assert.ok(pick.includes(q.want)); if (q.form !== 'answer') { assert.equal(q.type, false); assert.equal(q.help, 0); }
         if (q.form === 'match') assert.deepEqual(q.sums.map(([a, b]) => (q.op === '+' ? a + b : q.op === '-' ? a - b : a * b) === q.answer), [0, 1, 2, 3].map((k) => k === q.want));
         if (q.why === 'learn') { assert.ok(skills.includes(q.skill)); if (skills.length === 1 && L.course.some(({ k }) => !met.has(k))) assert.ok(!met.has(q.key), `stop ${i} asks new sums first`); }
         if (q.why === 'again') missed.delete(q.key); met.add(q.key); if (tries > 1 && n < SUMS) missed.add(q.key); L.solved(q, { tries, ms: 4000, helped: false }); n++;
@@ -82,18 +83,18 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   }
 }
 { // Six islands of plus and minus come before the first table, and a table learned in an older version waits until then.
-  assert.equal(TABLES_FROM, 36); assert.ok(LESSONS.slice(0, 36).every((l) => [l.skill].flat().every((id) => id[0] !== 'x')));
-  const { L, c } = make(3), ops = {}; for (const b of [1, 2, 3, 4, 5]) L.data.facts[`${b}x2`] = { box: b % 2, due: 0, n: 1, miss: 0 }; L.tables = false; assert.equal(L.due().length, 0);
-  for (let i = 0; i < 36; i++) { L.begin(LESSONS[i], SUMS, before(i)); for (let n = 0; n < SUMS; n++) { const q = L.next(LESSONS[i].skill); ops[q.op] = (ops[q.op] ?? 0) + 1; L.solved(q, { tries: 1, ms: 3000 }); } c.t += DAY / 2; }
-  assert.equal(ops.x, undefined); assert.ok(ops['+'] > 110 && ops['-'] > 110, JSON.stringify(ops)); L.tables = true; assert.ok(L.due().some((k) => k.includes('x'))); console.log(`before the first table: ${ops['+']} plus and ${ops['-']} minus sums`);
+  assert.equal(TABLES_FROM, 42); assert.ok(LESSONS.slice(0, 42).every((l) => [l.skill].flat().every((id) => id[0] !== 'x')));
+  const { L, c } = make(3), ops = {}; for (const b of [1, 2, 3, 4, 5]) L.data.facts[`${b}x2`] = { box: b % 2, due: 0, n: 1, miss: 0 }; L.shut = ahead(0); assert.equal(L.due().length, 0);
+  for (let i = 0; i < 42; i++) { L.begin(LESSONS[i], SUMS, before(i)); for (let n = 0; n < SUMS; n++) { const q = L.next(LESSONS[i].skill); ops[q.op] = (ops[q.op] ?? 0) + 1; L.solved(q, { tries: 1, ms: 3000 }); } c.t += DAY / 2; }
+  assert.equal(ops.x, undefined); assert.ok(ops['+'] > 110 && ops['-'] > 110, JSON.stringify(ops)); L.shut = ahead(84); assert.ok(L.due().some((k) => k.includes('x'))); console.log(`before the first table: ${ops['+']} plus and ${ops['-']} minus sums`);
 }
-{ // Clock Island starts at stop 54, and clock facts wait until then.
-  assert.equal(CLOCKS_FROM, 54);
+{ // Clock Island starts at stop 72, and clock facts wait until then.
+  assert.equal(CLOCKS_FROM, 72);
   const { L } = make(6);
   L.data.facts['210t30'] = { box: 1, due: 0, n: 1, miss: 0 };
-  L.clocks = false;
+  L.shut = ahead(71);
   assert.equal(L.due().length, 0);
-  L.clocks = true;
+  L.shut = ahead(72);
   assert.deepEqual(L.due(), ['210t30']);
   // Asking past `sums` with no misses must never index past the end of `pool` in #step().
   L.begin(LESSONS[CLOCKS_FROM], SUMS, before(CLOCKS_FROM));
@@ -102,5 +103,14 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
     assert.ok(q && q.key);
     L.solved(q, { tries: 1, ms: 2000 });
   }
+}
+{ // Money, lengths, weights and stories each have an island, and are not asked before it.
+  assert.deepEqual([FROM.money, FROM.length, FROM.weight, FROM.story], [36, 54, 66, 78]); assert.equal(LESSONS.length, 84);
+  assert.deepEqual(LESSONS.map((_, i) => i).filter((i) => i % 6 === 0 && hangs(i)), [36, 54, 66, 72]); for (let i = 0; i < 84; i++) if (hangs(i) || i >= 78) assert.equal(shoots(i), false);
+  const { L } = make(2); L.data.facts['12c0'] = { box: 1, due: 0, n: 1, miss: 0 }; L.data.facts[SKILLS.find((s) => s.id === 'tale1').facts[0].join('s')] = { box: 1, due: 0, n: 1, miss: 0 }; L.shut = ahead(35); assert.deepEqual(L.due(), []); L.shut = ahead(36); assert.deepEqual(L.due(), ['12c0']); L.shut = ahead(80); assert.equal(L.due().length, 2);
+  for (let i = 0; i < 40; i++) { const q = L.next('tale1'); assert.equal(q.op, '+'); assert.ok(q.tale >= 0 && q.tale < TALES); assert.ok(q.key.includes('s')); L.solved(q, { tries: 1, ms: 3000 }); }
+}
+{ // The boss dragon mixes the whole island, and the side quest only asks what the child knows when there is enough of it.
+  const { L } = make(7); for (let land = 0; land < 14; land++) { const own = LESSONS.slice(land * 6, land * 6 + 6), ids = new Set(own.flatMap((l) => l.skill)), qs = L.mix(own, 5); assert.equal(new Set(qs.map((q) => q.key)).size, 5); assert.ok(qs.every((q) => ids.has(q.skill) && q.form === 'answer' && !q.type)); assert.equal(L.mix(own, 8, true).length, 8); }
 }
 console.log('learning engine: all checks passed');

@@ -1,6 +1,8 @@
 // The first places, and the list of every stop. See src/stop.js for what they share.
 import * as THREE from 'three';
 import { star } from './clothes.js';
+import { Floats, Giraffe, MoneyTree, PaperDragon, Pencils, Stall, Sunflower, Tape, Toll, Well, caterpillar, coin, pig } from './bazaar.js';
+import { Balloon, Bell, BigBook, Campfire, Castle, Crane, Seesaw, Theatre, barrel, boat, bookworm, hippo } from './fair.js';
 import { Cake, Carousel, Drawbridge, Gingerbread, Gumballs, Jellies } from './candy.js';
 import { Kit, glow, paint } from './kit.js';
 import { Bubbles, Chest, Door, Feeding, Fireflies, Garden, Ladder, Lost, Raft, Sails, Scale, Shop, Slide, Sphinx, Stones, Treehouse, Vines, Zip } from './errands.js';
@@ -59,10 +61,14 @@ const MONSTERS = [
   { body: '#6e5050', low: '#3d2828', belly: '#ff9a3a', bellyLow: '#d9481f', foot: '#ff6a2b', footLow: '#a82e12', horn: '#ffd84a', hornLow: '#f0602a', feat: 'spikes' },
   { body: '#22a7c4', low: '#11607a', belly: '#fff4d8', bellyLow: '#d8c4a0', foot: '#f2385a', footLow: '#a5173a', horn: '#ffd15a', hornLow: '#e0922a', feat: 'sailor' },
   { body: '#ff7fb0', low: '#c9447a', belly: '#fff0f8', bellyLow: '#f2bcd6', foot: '#2ab0d8', footLow: '#147a9a', horn: '#ffe08a', hornLow: '#f0a03a', feat: 'sprinkles' },
+  { body: '#2fb89a', low: '#13705c', belly: '#fff0b8', bellyLow: '#f0cc6a', foot: '#ff8fb8', footLow: '#c9447a', horn: '#ffd15a', hornLow: '#c98a1c', feat: 'coin' },
   { body: '#7cc4ee', low: '#3a7cb8', belly: '#f7fbff', bellyLow: '#cfe3f4', foot: '#f2557a', footLow: '#b0284a', horn: '#ffffff', hornLow: '#bfe0f2', feat: 'beanie' },
   { body: '#8a5fd0', low: '#52348a', belly: '#d8f0ff', bellyLow: '#a8d4f0', foot: '#2ab0d8', footLow: '#147a9a', horn: '#a8f0ea', hornLow: '#4fa8c4', feat: 'crystal' },
+  { body: '#8fd04a', low: '#4a8a24', belly: '#fff4d8', bellyLow: '#e8cc8a', foot: '#f2385a', footLow: '#a5173a', horn: '#ffb02e', hornLow: '#c9721a', feat: 'spots' },
   { body: '#4a4a9a', low: '#26265e', belly: '#ffe98a', bellyLow: '#e0a83a', foot: '#c58ae0', footLow: '#7a48a8', horn: '#ffd84a', hornLow: '#e0922a', feat: 'stars' },
+  { body: '#a99ad0', low: '#6f5fa0', belly: '#ffe8d0', bellyLow: '#e8bc90', foot: '#5b6f80', footLow: '#33414f', horn: '#f2385a', hornLow: '#a5173a', feat: 'spikes' },
   { body: '#d99a42', low: '#8a5a22', belly: '#fffaf0', bellyLow: '#e6d4b0', foot: '#1f93b2', footLow: '#11607a', horn: '#ffd15a', hornLow: '#c98a28', feat: 'clock' },
+  { body: '#e07a9a', low: '#9a3f5f', belly: '#fff8e4', bellyLow: '#ecd8a8', foot: '#2f8fc0', footLow: '#1a5f8a', horn: '#ffe08a', hornLow: '#e0a83a', feat: 'stars' },
 ];
 /** A friendly monster tailored to island `land` that offers a shortcut sum from the next island. */
 export const monster = (land = 0) => {
@@ -104,6 +110,7 @@ export const monster = (land = 0) => {
   } else if (m.feat === 'stars') {
     k.add(star(0.3, 0.12), '#ffd84a', { p: [0, 2.14, 0.12], low: '#e0922a' }).add(star(0.22, 0.09), '#f2557a', { p: [0, 0.6, 0.88], low: '#a5173a' });
     for (const s of [-1, 1]) k.add(star(0.15, 0.06), '#ffd84a', { p: [s * 0.68, 1.24, 0.62], low: '#e0922a' });
+  } else if (m.feat === 'coin') { coin(k, 0.34, { p: [0, 0.62, 0.9], r: [Math.PI / 2, 0, 0] }); coin(k, 0.24, { p: [0, 2.05, 0], r: [Math.PI / 2, 0, 0] });
   } else if (m.feat === 'clock') {
     k.cyl(0.28, 0.28, 0.1, '#ffd15a', { centered: true, p: [0, 0.6, 0.87], r: [Math.PI / 2, 0, 0], seg: 16, low: '#c98a28' })
       .cyl(0.22, 0.22, 0.12, '#fffaf0', { centered: true, p: [0, 0.6, 0.89], r: [Math.PI / 2, 0, 0], seg: 16, low: '#fffaf0' })
@@ -219,6 +226,11 @@ class Lanterns extends Stop {
   pose(t) { this.lights.forEach((m, i) => { const u = this.pieces[i].on, [x, , z] = this.at[i], v = smooth(0.15, 1, u); m.material = u > 0 ? glow : this.off; m.position.set(x * (1 + v * 0.25) + Math.sin(t * 0.8 + i) * 0.3 * v, 1.65 + v * (5.6 + (i % 3) * 1.3) + Math.sin(t * 1.3 + i * 2) * 0.25 * v, z - v * 3); m.rotation.y = Math.sin(t * 0.9 + i) * 0.5; m.scale.setScalar(1 + Math.sin(smooth(0, 0.3, u) * Math.PI) * 0.4); }); }
 }
 
+const shapeOf = (fn) => { const k = new Kit(); fn(k); return k.geometry(); };
+/** What floats up in the river on the islands without a bridge: coins, barrels and paper boats. */
+class Coins extends Floats { roll = 0.03; constructor(i) { super(i, [shapeOf((k) => coin(k, 1.35, { p: [0, -0.16, 0] }))]); } }
+class Barrels extends Floats { constructor(i) { super(i, [barrel(), barrel('#f0702a', '#a8381a'), barrel('#2fa8c4', '#11607a')]); } }
+class Boats extends Floats { constructor(i) { super(i, [boat(), boat('#ffd23a', '#e0922a'), boat('#ff9fbe', '#d9608c')]); } }
 /** Six stops for each island. The fourth always crosses the river, because that is where it runs. */
 const PLACES = [
   [Hatch, Berries, [Block, crab], Stones, Gate, Nests],
@@ -227,9 +239,13 @@ const PLACES = [
   [[Block, boulder], Geysers, Stack, Turtles, Cart, Lanterns],
   [Shop, Scale, Chest, Zip, Bubbles, Sails],
   [Jellies, Cake, Gumballs, Drawbridge, Gingerbread, Carousel],
+  [[Block, pig], Stall, Well, Coins, Toll, MoneyTree],
   [[Block, penguin], Snowman, Mammoth, Floes, Tree, Aurora],
   [Slide, Sphinx, Feeding, [Bridge, ['#b8a5e8', '#6f5fb0', '#ffffff', '#a8f0ea', '#4fa8c4']], Door, Fireflies],
+  [[Block, caterpillar], Sunflower, Pencils, Tape, Giraffe, PaperDragon],
   [Mushrooms, Comets, Planets, Rainbow, Rocket, Dragonstars],
+  [[Block, hippo], Seesaw, Crane, Barrels, Balloon, Bell],
   [[Block, boulder], Scale, Stack, [Bridge, ['#5a6f8f', '#2f405f', '#fff4d8', '#f0b84a', '#b87a20']], Door, Lanterns],
+  [[Block, bookworm], BigBook, Castle, Boats, Theatre, Campfire],
 ];
 export const makeStops = (land) => PLACES[land].map((place, i) => { const [C, shape] = [place].flat(); return new C(i, shape); });

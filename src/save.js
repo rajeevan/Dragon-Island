@@ -3,7 +3,7 @@ import { ROUTE, upgrade } from './route.js';
 import { COPIES, deviceStore } from './stores.js';
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-const blank = () => ({ version: 1, route: ROUTE, id: newId(), updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {}, history: {}, spent: 0, owned: [], wears: {}, earned: null, reviewPays: true, lineNumbers: true, hideAnswers: false, limit: 0, play: { sec: 0, last: 0 }, rest: null, bow: 0 });
+const blank = () => ({ version: 1, route: ROUTE, id: newId(), updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {}, history: {}, spent: 0, owned: [], wears: {}, earned: null, reviewPays: true, lineNumbers: true, hideAnswers: false, limit: 0, play: { sec: 0, last: 0 }, rest: null, bow: 0, boss: {}, quests: {}, week: null });
 
 export class Save {
   constructor(device = deviceStore, copies = COPIES) {

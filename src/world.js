@@ -9,9 +9,10 @@ import { PER_ISLAND } from './lessons.js';
 import { clamp, damp, makeRng, smooth } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TOP = 1.5, R = 7;
-/** Where the islands lie. On a wide screen they go up and down towards the last one, on a tall one they wind in rows of three. */
+/** Where the islands lie. They wind in rows: of five on a wide screen, of three on a tall one. */
 const places = (w, h) => LANDS.map((_, i) => {
-  const last = LANDS.length - 1; if (w > h) return V((i - last / 2) * 13, 0, clamp(12 + (1.9 - w / h) * 14, 12, 19) * (i % 2 ? -1 : 1));
+  const last = LANDS.length - 1;
+  if (w > h) { const row = Math.floor(i / 5), n = i % 5; return V(((row % 2 ? 4 - n : n) - 2) * clamp((w / h) * 11, 17, 24), 0, (Math.floor(last / 5) / 2 - row) * 23 + (n % 2 ? 2.5 : -2.5)); }
   const row = Math.floor(i / 3), at = i === last && i % 3 === 0 ? 0 : (row % 2 ? 2 - (i % 3) : i % 3) - 1; return V(at * 17, 0, (Math.floor(last / 3) / 2 - row) * clamp((h / w) * 16, 20, 31) + (at ? 3 : -4));
 });
 /** What makes an island easy to recognise. */
@@ -25,6 +26,10 @@ const SIGNS = {
   pines: (k) => k.add(new THREE.ConeGeometry(3.6, 5.6, 9), '#ffffff', { p: [0, 2.8, -1.5], flat: true, low: '#7fa9cc' }).add(new THREE.ConeGeometry(2.1, 3.4, 8), '#ffffff', { p: [2.6, 1.7, -1], flat: true, low: '#8fb8d8' }),
   crystals: (k) => { for (const [x, z, h, c, l] of [[0, -1.2, 5.6, '#8fe0e8', '#3a8fb8'], [1.7, -0.6, 4, '#c8a8f4', '#7a5fc0'], [-1.7, -0.7, 3.6, '#ffb0dc', '#b85f9a']]) k.add(new THREE.CylinderGeometry(h * 0.13, h * 0.17, h * 0.75, 6), c, { p: [x, h * 0.37, z], flat: true, low: l }).add(new THREE.ConeGeometry(h * 0.13, h * 0.28, 6), '#f4ecff', { p: [x, h * 0.88, z], flat: true, low: c }); },
   mushrooms: (k) => { for (const [x, z, s, c, l] of [[0, -1.2, 1.35, '#f2557a', '#a5307a'], [2.3, 0.2, 0.75, '#6f7fe0', '#4a4a9a']]) k.cyl(0.6 * s, 0.9 * s, 2.6 * s, '#fff0e0', { p: [x, 0, z], seg: 10 }).add(new THREE.SphereGeometry(2 * s, 16, 8, 0, 6.2832, 0, 1.6), c, { p: [x, 2.3 * s, z], s: [1, 0.8, 1], low: l }); },
+  money: (k) => { for (let n = 0; n < 5; n++) k.cyl(1.75, 1.75, 0.62, n % 2 ? '#ffd86a' : '#ffc02e', { p: [(n % 2) * 0.16 - 1.1, n * 0.66, -0.9], seg: 24, low: '#c98a1c' }); for (let n = 0; n < 3; n++) k.cyl(1.35, 1.35, 0.6, n % 2 ? '#ffd86a' : '#ffc02e', { p: [2 + (n % 2) * 0.12, n * 0.64, 0.1], seg: 22, low: '#c98a1c' }); k.cyl(1.9, 1.9, 0.45, '#ffc93a', { centered: true, p: [-0.95, 5.1, -0.8], r: [Math.PI / 2, 0, 0], seg: 26, low: '#c98a1c' }).cyl(1.45, 1.45, 0.52, '#ffe08a', { centered: true, p: [-0.95, 5.1, -0.8], r: [Math.PI / 2, 0, 0], seg: 26, low: '#ffd15a' }).box(0.45, 1.7, 0.62, '#b87a1c', { centered: true, p: [-0.95, 5.1, -0.8], low: '#b87a1c' }); },
+  measure: (k) => { k.group({ p: [0, 0, -0.9], r: [0, 0, 0.35] }, () => { k.box(1.7, 6.6, 0.45, '#ffd982', { low: '#f0b84a' }); for (let n = 1; n < 12; n++) k.box(n % 2 ? 0.55 : 0.95, 0.12, 0.08, '#5a3418', { p: [-0.55 + (n % 2 ? -0.02 : 0.18), n * 0.54, 0.25], low: '#5a3418' }); }); k.group({ p: [1.6, 0, -0.4], r: [0, 0, -0.32] }, () => k.cyl(0.6, 0.6, 4, '#f0602a', { seg: 6, low: '#ac3510' }).add(new THREE.ConeGeometry(0.6, 1.1, 6), '#f7d9a8', { p: [0, 4.55, 0], low: '#e0b070' }).add(new THREE.ConeGeometry(0.22, 0.42, 6), '#3a2115', { p: [0, 4.92, 0], low: '#3a2115' })); },
+  weight: (k) => { k.cyl(0.28, 0.5, 5.2, '#a87445', { p: [0, 0, -0.8], seg: 8, low: '#6d4426' }).ball(0.42, '#ffd15a', { p: [0, 5.3, -0.8] }); k.group({ p: [0, 5, -0.8], r: [0, 0, 0.14] }, () => k.box(6.4, 0.32, 0.4, '#c98f52', { centered: true, low: '#8a5a33' })); for (const [s, y] of [[-1, 2.1], [1, 2.95]]) { k.cyl(0.05, 0.05, 2.4, '#6d4426', { p: [s * 3, y, -0.8], seg: 5 }).cyl(1.35, 0.8, 0.45, '#ffd15a', { p: [s * 3, y - 0.3, -0.8], seg: 18, low: '#c98a1c' }); } k.box(1.1, 1, 1, '#f2385a', { p: [-3, 2.2, -0.8], low: '#a5173a' }).cyl(0.35, 0.55, 0.7, '#5b6f80', { p: [3, 3.05, -0.8], seg: 12, low: '#33414f' }); },
+  story: (k) => { for (const s of [-1, 1]) k.group({ p: [0, 1.5, -0.6], r: [0.75, 0, s * 0.22] }, () => k.round(3.2, 0.3, 4.4, 0.08, '#9a3f5f', { p: [s * 1.62, -0.2, 0], low: '#6a2440' }).round(3, 0.4, 4.1, 0.08, '#fff4d8', { p: [s * 1.55, 0.05, 0], low: '#e8d4a8' }).box(2, 0.06, 1.5, s < 0 ? '#8fd8f0' : '#ffc4dc', { p: [s * 1.6, 0.27, -0.8], low: s < 0 ? '#8fd8f0' : '#ffc4dc' }).box(2.2, 0.06, 0.2, '#b08a5a', { p: [s * 1.6, 0.27, 0.6] }).box(2.2, 0.06, 0.2, '#b08a5a', { p: [s * 1.6, 0.27, 1.2] })); k.add(new THREE.OctahedronGeometry(0.8), '#ffd84a', { p: [0, 5, -0.6], s: [0.8, 1.2, 0.5], flat: true, low: '#e0922a' }); },
   clock: (k) => { k.box(2.6, 4.4, 2.2, '#e6d0a8', { p: [0, 0, -1], low: '#c2a06c' }).add(new THREE.ConeGeometry(2.05, 2.2, 4), '#1f93b2', { p: [0, 5.5, -1], r: [0, Math.PI / 4, 0], low: '#11607a' }).cyl(1.15, 1.15, 0.22, '#ffd15a', { centered: true, p: [0, 3.1, 0.14], r: [Math.PI / 2, 0, 0], seg: 18, low: '#e0922a' }).cyl(0.95, 0.95, 0.26, '#fffaf0', { centered: true, p: [0, 3.1, 0.16], r: [Math.PI / 2, 0, 0], seg: 18, low: '#fffaf0' }).box(0.14, 0.65, 0.08, '#1f93b2', { p: [0, 3.1, 0.34] }).box(0.14, 0.45, 0.08, '#f0602a', { p: [0.16, 3.1, 0.36], r: [0, 0, -1.2] }); },
 };
 
@@ -32,7 +37,7 @@ const REST = Math.PI - 0.75; // how the dragon stands on an island: half turned,
 export class World {
   constructor() {
     const scene = (this.scene = new THREE.Scene()); scene.background = new THREE.Color('#7fd0f0'); this.time = { value: 0 }; scene.add(sea(this.time, LANDS[0].sea), new THREE.HemisphereLight('#d9efff', '#e8b874', 1.8));
-    const sun = (this.sun = new THREE.DirectionalLight('#fff0cf', 2.4)); sun.position.set(-45, 80, 40); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 5, far: 220 }); sun.shadow.normalBias = 0.12; scene.add(sun);
+    const sun = (this.sun = new THREE.DirectionalLight('#fff0cf', 2.4)); sun.position.set(-45, 80, 40); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 5, far: 220 }); sun.shadow.normalBias = 0.12; scene.add(sun);
     this.fogged = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#8fa6bc' });
     const puff = new Kit(); for (const [x, y, z, r] of [[0, 0, 0, 1.7], [1.9, -0.2, 0.2, 1.3], [-1.9, -0.2, 0.1, 1.35], [0.8, 0.7, -0.4, 1.2]]) puff.ball(r, '#ffffff', { p: [x, y, z], s: [1, 0.7, 1], low: '#d3e2ee', seg: 12, rows: 8 }); const cloud = puff.geometry();
     this.isles = LANDS.map((l, i) => {

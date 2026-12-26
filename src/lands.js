@@ -30,6 +30,11 @@ export const LANDS = [
     ground: { beach: '#ffe9c8', grass: '#ffb3d2', deep: '#f08fbc', steep: '#a8643f', path: '#fff6e8', verge: '#c98f62', wet: '#e8a8a0' },
     peaks: [{ x: 150, z: -640, size: 0.9, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }, { x: -200, z: -600, size: 0.6, color: '#8a5236', low: '#f08fbc', tip: '#ffffff' }],
   },
+  { // Money Island: green hills with a golden shine, and market tents.
+    seed: 1013, bend: -0.8, sky: { top: '#1f8fc8', mid: '#7fdcd8', horizon: '#fff6cc', fog: '#e0efd0' }, cloud: '#fffbe8', sun: '#fff0b8', below: '#d8c060', sea: '#1fa89a', plants: 'tents', sign: 'money',
+    ground: { beach: '#ffe08a', grass: '#5fc08a', deep: '#2f8f6a', steep: '#c99a3a', path: '#fff4c8', verge: '#e0b24a', wet: '#c99a4a' },
+    peaks: [{ x: 150, z: -660, size: 0.9, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }, { x: -200, z: -620, size: 0.6, color: '#ffd15a', low: '#c98a1c', tip: '#fff4c8' }],
+  },
   { // Snow Island: pines, ice and a clear blue sky.
     seed: 211, bend: 0.8, sky: { top: '#2b7fd8', mid: '#86cdf6', horizon: '#eef8ff', fog: '#d8ecf8' }, cloud: '#ffffff', sun: '#fff4dc', below: '#b8d4ea', sea: '#3fb0dc', plants: 'pines',
     ground: { beach: '#e3eef7', grass: '#f7fbff', deep: '#d3e7f6', steep: '#8fb8d8', path: '#f6e3b4', verge: '#dcc592', wet: '#a9cbe0' },
@@ -40,14 +45,29 @@ export const LANDS = [
     ground: { beach: '#ddd0f0', grass: '#7fc8c4', deep: '#4f9fb0', steep: '#8a78cc', path: '#fff0dc', verge: '#c8a8dc', wet: '#9a94c4' },
     peaks: [{ x: 180, z: -640, size: 0.8, color: '#a890e0', low: '#4f8fb0', tip: '#a8f0ea' }, { x: -190, z: -760, size: 0.9, color: '#8a5fb8', low: '#4f6fa8', tip: '#ffe08a' }],
   },
+  { // Measuring Island: a bright meadow with flowers taller than houses.
+    seed: 1117, bend: 0.85, sky: { top: '#2f86e8', mid: '#8fdcff', horizon: '#f4ffd8', fog: '#d8f0d0' }, cloud: '#ffffff', sun: '#fff6cc', below: '#b8d070', sea: '#2fb0d8', plants: 'blooms', sign: 'measure',
+    ground: { beach: '#f7e6a8', grass: '#a8dc58', deep: '#6fb03a', steep: '#d9a05a', path: '#fff4d0', verge: '#e8b86a', wet: '#cfae6a' },
+    peaks: [{ x: 170, z: -640, size: 0.85, color: '#8a5fb8', low: '#4f6fa8', tip: '#ffe08a' }, { x: -190, z: -560, size: 0.5, color: '#a8dc58', low: '#5f9a3a', tip: '#ffd23a' }],
+  },
   { // Star Island: evening light and glowing mushrooms.
     seed: 307, bend: -0.8, sky: { top: '#343c98', mid: '#9a6fc8', horizon: '#ffc0a0', fog: '#dba4bc' }, cloud: '#ffd3d8', sun: '#ffd9b8', below: '#a878b8', sea: '#4a86c8', stars: true, plants: 'mushrooms',
     ground: { beach: '#f2c9a4', grass: '#58a898', deep: '#3f8290', steep: '#a5689c', path: '#ffe3b4', verge: '#dc9c8c', wet: '#b98a92' },
     peaks: [{ x: -200, z: -700, size: 0.9, color: '#8a5fb8', low: '#4f6fa8', tip: '#ffe08a' }, { x: 190, z: -760, size: 0.7, color: '#a5689c', low: '#58588f', tip: '#ffe08a' }],
   },
+  { // Weight Island: stone hills in the warm light of a fair.
+    seed: 1213, bend: -0.85, sky: { top: '#3f6fd0', mid: '#a8b8f0', horizon: '#ffe4c8', fog: '#e8d8dc' }, cloud: '#fff0e8', sun: '#ffe8c4', below: '#c9a08a', sea: '#3f8fd0', plants: 'stones', sign: 'weight',
+    ground: { beach: '#ecd8c0', grass: '#b8b46a', deep: '#8a8a4a', steep: '#9a7a90', path: '#ffeccc', verge: '#d0a080', wet: '#b09a88' },
+    peaks: [{ x: -170, z: -680, size: 0.85, color: '#d99a52', low: '#8a6036', tip: '#ffe08a' }, { x: 190, z: -600, size: 0.7, color: '#9a7a90', low: '#6a5070', tip: '#ffeccc' }],
+  },
   { // Clock Island: warm brass, clear skies and a clock tower on the map.
     seed: 911, bend: 0.75, sky: { top: '#2474c8', mid: '#78c6ec', horizon: '#fff2d8', fog: '#d9ecf4' }, cloud: '#fffaf0', sun: '#ffefd0', below: '#d8b878', sea: '#269cc0', plants: 'town', sign: 'clock',
     ground: { beach: '#f2d89c', grass: '#84be62', deep: '#4f8f48', steep: '#c99058', path: '#fff2d2', verge: '#d9aa62', wet: '#c29a62' },
     peaks: [{ x: -160, z: -680, size: 0.8, color: '#d99a52', low: '#8a6036', tip: '#ffe08a' }, { x: 180, z: -760, size: 0.75, color: '#6f9ac8', low: '#4a6a9c', tip: '#fff4d8' }],
+  },
+  { // Story Island: a rose evening, and trees with leaves like the pages of a book.
+    seed: 1319, bend: 0.8, sky: { top: '#5a4fc0', mid: '#d08fd8', horizon: '#ffd8c0', fog: '#ecc4cc' }, cloud: '#ffe4ec', sun: '#ffe0c0', below: '#c88aa8', sea: '#5f7fd0', plants: 'tales', sign: 'story',
+    ground: { beach: '#ffdcc0', grass: '#c88ac0', deep: '#8a5fa8', steep: '#b06a8a', path: '#fff0dc', verge: '#e0a0a8', wet: '#c890a0' },
+    peaks: [{ x: -150, z: -680, size: 0.9, color: '#7a5fc0', low: '#4f3f8a', tip: '#ffe08a' }, { x: 190, z: -740, size: 1, color: '#e07a9a', low: '#7a4a8a', tip: '#fff4d8' }],
   },
 ];

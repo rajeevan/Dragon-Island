@@ -23,10 +23,20 @@ const bead = (c, low, r) => geo((k) => k.ball(r, c, { low, seg: 12, rows: 8 }));
 const rod = (c, low, back) => geo((k) => { k.round(0.44, 3.26, 0.1, 0.05, back, { p: [0, 0, -0.1] }); for (let i = 0; i < 10; i++) k.ball(0.16, c, { p: [0, stick(i), 0], low, seg: 9, rows: 6 }); });
 const things = (big, small, [a, aLow, aBack], [b, bLow, bBack]) => ({ red: big(a, aLow, 0.46), gold: big(b, bLow, 0.46), dot: small(a, aLow, 0.23), sun: small(b, bLow, 0.23), rodRed: rod(a, aLow, aBack), rodSun: rod(b, bLow, bBack) });
 const SETS = [
-  () => things(berry, bead, ['#f2385a', '#a5173a', '#a5173a'], ['#ffc62e', '#e0851a', '#c96f12']), () => things(berry, bead, ['#ff8a2a', '#c9541a', '#a8461a'], ['#8fd03a', '#4f8a1f', '#3f7a1f']), () => things(gem, gem, ['#e8304a', '#a01838', '#8a1a34'], ['#22a7c4', '#11607a', '#11607a']),
+  () => things(berry, bead, ['#f2385a', '#a5173a', '#a5173a'], ['#ffc62e', '#e0851a', '#c96f12']),
+  () => things(berry, bead, ['#ff8a2a', '#c9541a', '#a8461a'], ['#8fd03a', '#4f8a1f', '#3f7a1f']),
+  () => things(gem, gem, ['#e8304a', '#a01838', '#8a1a34'], ['#22a7c4', '#11607a', '#11607a']),
   () => things(apple, bead, ['#e8304a', '#a01838', '#8a1a34'], ['#f0b52a', '#c9801a', '#a86a14']),
-  () => things(coin, coin, ['#ffb52a', '#d9821a', '#b86a14'], ['#3f8fe0', '#1f5aa8', '#1f5aa8']), () => things(sweet, bead, ['#f04a9a', '#a8286a', '#a8286a'], ['#2ab0d8', '#147a9a', '#147a9a']), () => things(bauble, bead, ['#2f8fe0', '#1a559a', '#1a559a'], ['#f2557a', '#b0284a', '#a5284a']), () => things(gem, gem, ['#8a4fd8', '#4f2a98', '#4f2a98'], ['#2ac0b0', '#147a78', '#147a78']), () => things(spark, spark, ['#8a5ae0', '#5a32a8', '#5a32a8'], ['#ffb52a', '#e0801a', '#c96f12']),
+  () => things(coin, coin, ['#ffb52a', '#d9821a', '#b86a14'], ['#3f8fe0', '#1f5aa8', '#1f5aa8']),
+  () => things(sweet, bead, ['#f04a9a', '#a8286a', '#a8286a'], ['#2ab0d8', '#147a9a', '#147a9a']),
+  () => things(coin, coin, ['#ffc93a', '#c98a1c', '#a86a14'], ['#2fb89a', '#13705c', '#13705c']),
+  () => things(bauble, bead, ['#2f8fe0', '#1a559a', '#1a559a'], ['#f2557a', '#b0284a', '#a5284a']),
+  () => things(gem, gem, ['#8a4fd8', '#4f2a98', '#4f2a98'], ['#2ac0b0', '#147a78', '#147a78']),
+  () => things(berry, bead, ['#ff7d9b', '#c9406a', '#a5305a'], ['#6fb0f0', '#2f6fc0', '#2f6fc0']),
+  () => things(spark, spark, ['#8a5ae0', '#5a32a8', '#5a32a8'], ['#ffb52a', '#e0801a', '#c96f12']),
+  () => things(gem, gem, ['#8a78c0', '#4f3f88', '#4f3f88'], ['#ff9d2e', '#c9601a', '#c9601a']),
   () => things(coin, coin, ['#f0b84a', '#b87a20', '#8a5a18'], ['#1f93b2', '#11607a', '#11607a']),
+  () => things(spark, spark, ['#e0609a', '#982a68', '#982a68'], ['#5f8fe0', '#2f4fa8', '#2f4fa8']),
 ], made = [];
 const shapes = {
   gone: geo((k) => { k.add(new THREE.TorusGeometry(0.34, 0.045, 6, 22), '#cda766', { low: '#cda766' }); }),
