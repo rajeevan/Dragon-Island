@@ -77,6 +77,12 @@ export class Learner {
     if (this.course) return this.#question(this.#step(), 'learn');
     return this.#question(this.#choose(byId.get(ids[Math.floor(this.random() * ids.length)])), 'learn');
   }
+  /** A sum the child surely knows, for a success at the end of a session: remembered best, or else the smallest ones. */
+  easy() {
+    this.asked++; const f = this.data.facts, all = SKILLS.filter((s) => !s.slow).flatMap((s, i) => s.facts.map(([a, b]) => ({ k: key(s.op, a, b), rank: i + s.hard(a, b) }))).filter(({ k }) => !this.recent.includes(k) && this.#may(k));
+    const known = all.filter(({ k }) => f[k]?.box >= 2 && !f[k].slow).sort((x, y) => f[y.k].box - f[x.k].box || x.rank - y.rank), from = (known.length > 3 ? known : all.filter(({ k }) => !f[k]?.slow && f[k]?.box !== 0).sort((x, y) => x.rank - y.rank)).slice(0, 10); this.form = 'answer';
+    return this.#question(from[Math.floor(this.random() * from.length)].k, 'easy');
+  }
   /** A question made only of reminders, or null when nothing is waiting. */
   nextReminder() {
     this.asked++;
@@ -123,10 +129,10 @@ export class Learner {
     this.recent = [...this.recent, k].slice(-4);
     // 2: every object is there to count. 1: one part is only a number. 0: numbers alone.
     let help = lv < 0.35 ? 2 : lv < 0.7 ? 1 : 0;
-    if (why === 'again') help = 2;
+    if (why === 'again') help = 2; else if (why === 'easy') help = Math.min(help, 1);
     else if (f?.miss && f.box === 0) help = Math.max(help, 1);
     // Well-known sums are typed in: remembering an answer is worth more than spotting it.
-    const type = help === 0 && why !== 'again' && (f?.box >= 2 || lv >= 0.85) && this.random() < 0.6;
+    const type = help === 0 && why !== 'again' && why !== 'easy' && (f?.box >= 2 || lv >= 0.85) && this.random() < 0.6;
     const answer = answerOf(skill.op, a, b), q = { key: k, type, skill: skill.id, op: skill.op, a, b, answer, help, why, form: 'answer', want: answer };
     // The same sum the other way round: with a missing part, or by finding the sum that fits an answer.
     if (this.form !== 'answer' && help === 0 && why === 'learn') {

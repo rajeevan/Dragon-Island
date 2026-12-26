@@ -6,7 +6,7 @@ import { PER_ISLAND } from './lessons.js';
 
 /** More wrong picks than this for one sum, and it pays nothing: that is guessing. */
 export const WRONGS = 2;
-export const PAID = 99, REVIEWS_A_DAY = 6, BONUS = 5;
+export const PAID = 99, REVIEWS_A_DAY = 6, BONUS = 5, BACK = 5;
 const ALL = -1; // every bit of a path is set
 /** Harder islands pay more: 1 on the first, 4 on the last. */
 const RATES = [1, 2, 2, 2, 3, 3, 3, 4, 4];
@@ -30,3 +30,6 @@ export function payReview(d, day, bonus = false, wrong = 0) {
   if (bonus) { if (r.bonus) return 0; r.bonus = true; return BONUS; }
   if (r.n >= REVIEWS_A_DAY) return 0; r.n++; return 1;
 }
+/** A small present for coming back on another day, after the child let the dragon sleep. Once for every such break, so at most once a day. */
+export const present = (d, day) => !!d.rest?.gift && d.rest.day < day;
+export function payBack(d, day) { if (!present(d, day)) return 0; d.rest.gift = false; return BACK; }

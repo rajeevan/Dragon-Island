@@ -11,7 +11,7 @@ function step(d, route) {
   const done = Math.min(d.done ?? 0, count), all = Array.from({ length: done }, (_, i) => i);
   // From before there was a record: everything finished was paid for. See src/earn.js.
   const e = d.earned ?? (done ? { stops: Object.fromEntries(all.map((i) => [i, 99])), path: Object.fromEntries(all.map((i) => [i, -1])), review: null } : null);
-  return { ...d, route: route + 1, done: done ? at(done - 1) + 1 : 0, earned: e && { ...e, stops: keys(e.stops), path: keys(e.path) } };
+  return { ...d, route: route + 1, done: done ? at(done - 1) + 1 : 0, ...(d.rest ? { rest: { ...d.rest, at: at(d.rest.at) } } : {}), earned: e && { ...e, stops: keys(e.stops), path: keys(e.path) } };
 }
 /** Returns the same save in today's numbering. Islands that are new to this player count as open, and still pay. */
 export function upgrade(d) {

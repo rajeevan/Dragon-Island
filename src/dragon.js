@@ -35,7 +35,7 @@ export class Dragon {
   constructor() {
     this.group = new THREE.Group(); this.group.rotation.order = 'YXZ';
     this.body = new THREE.Group(); this.group.add(this.body);
-    this.size = 1; this.wings = 0.35; this.wingsNow = 0.35; this.hop = 0; this.chew = 0; this.tilt = 0; this.blink = 2; this.flying = 0; this.wobble = 0;
+    this.size = 1; this.wings = 0.35; this.wingsNow = 0.35; this.hop = 0; this.chew = 0; this.tilt = 0; this.blink = 2; this.flying = 0; this.wobble = 0; this.sleep = 0; this.wantSleep = 0; this.gape = 0;
     this.mouth = new THREE.Vector3();
     this.paint('ember');
   }
@@ -63,7 +63,7 @@ export class Dragon {
       for (const t of [-0.2, 0, 0.2]) k.ball(0.09, CREAM, { p: [t, -0.26, -0.7 + Math.abs(t) * 0.25], seg: 8, rows: 6 });
       g.add(k.mesh(paint)); this.group.add(g); return g;
     });
-    this.group.children.filter((g) => g !== this.body && !this.feet.includes(g) && g !== this.shell).forEach((g) => this.group.remove(g));
+    this.group.children.filter((g) => g !== this.body && !this.feet.includes(g) && g !== this.shell && !this.zs?.includes(g)).forEach((g) => this.group.remove(g));
     this.wing = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * 0.45, 1.75, 0.62); g.add(wingShape(c, s)); this.body.add(g); return g; });
 
     this.head = new THREE.Group(); this.head.position.set(0, 2.02, -0.12); this.body.add(this.head);
@@ -92,7 +92,7 @@ export class Dragon {
       k.ball(0.075, '#ffffff', { p: [-s * 0.03 + 0.06, 0.1, -0.18], s: [1, 1, 0.5], seg: 8, rows: 6, low: '#ffffff' });
       g.add(k.mesh(paint, false)); this.head.add(g); return g;
     });
-    this.#egg(c); this.#saddle(); this.gear = null; this.clothes = []; this.wear(this.worn ?? {});
+    this.#egg(c); this.#saddle(); this.#snore(); this.gear = null; this.clothes = []; this.wear(this.worn ?? {});
   }
   /** Puts on a hat, something round the neck and glasses, by their names in the wardrobe. */
   wear({ hat, neck, face }) {
@@ -100,6 +100,12 @@ export class Dragon {
     this.clothes?.forEach((m) => { m.parent?.remove(m); m.geometry.dispose(); });
     this.clothes = [hat, neck, face].filter((id) => DRAGON_WEAR[id]).map((id) => { const w = DRAGON_WEAR[id], k = new Kit(); w.build(k); const m = k.mesh(paintTwoSided); (w.on === 'head' ? this.head : this.body).add(m); return m; });
   }
+  /** Three letters Z that drift up while it sleeps. */
+  #snore() {
+    this.zs?.forEach((z) => z.removeFromParent());
+    this.zs = [0, 1, 2].map(() => { const k = new Kit(), b = (p, s, r = 0) => k.add(new THREE.BoxGeometry(...s), '#ffffff', { p, r: [0, 0, r], low: '#cfe6ff' }); b([0, 0.3, 0], [0.66, 0.14, 0.12]); b([0, -0.3, 0], [0.66, 0.14, 0.12]); b([0, 0, 0], [0.8, 0.14, 0.12], -0.84); const m = k.mesh(paint, false); m.visible = false; this.group.add(m); return m; });
+  }
+  yawn() { this.gape = 1; }
   #saddle() {
     const k = new Kit(); k.ball(0.62, '#b5713f', { s: [1, 0.3, 1], low: '#7d4a28', seg: 18, rows: 10 }).ball(0.3, '#d99a5c', { p: [0, 0.2, 0.5], s: [1.5, 1, 0.5], low: '#a5683a' }).add(new THREE.TorusGeometry(0.6, 0.06, 8, 24).rotateX(Math.PI / 2), GOLD, { p: [0, 0.02, 0], low: '#e0922a' });
     this.saddle = k.mesh(paint); this.saddle.position.set(0, 1.82, 0.78); this.saddle.rotation.x = 0.62; this.saddle.visible = this.saddled ?? false; this.body.add(this.saddle);
@@ -180,10 +186,12 @@ export class Dragon {
     this.arms.forEach((a, i) => { a.rotation.x = Math.sin(step + i * Math.PI) * 0.5 * walk - (this.hop > 0 ? 1.8 : 0); });
     const look = Math.sin(t * 0.7) * 0.08;
     this.head.rotation.set(Math.sin(t * 2.4 + 1) * 0.025 + up * 0.35, look, Math.sin(Math.min(1, this.tilt * 2) * Math.PI / 2) * 0.32);
-    const bite = this.chew > 0 ? Math.abs(Math.sin(this.chew * Math.PI * 3)) : this.hop > 0 ? 0.9 : 0;
+    const doze = (this.sleep = damp(this.sleep, this.inEgg ? 0 : this.wantSleep, 2, dt)); this.gape = Math.max(0, this.gape - dt * 0.45); this.head.rotation.x += Math.sin(this.gape * Math.PI) * 0.25 - doze * (0.3 + Math.sin(t * 1.3) * 0.05); this.head.rotation.z += doze * 0.16;
+    this.zs.forEach((z, i) => { const u = (t * 0.28 + i / 3) % 1; z.visible = this.wantSleep === 1 && doze > 0.75; z.position.set(-1.1 - u * 0.9 - Math.sin(u * 7) * 0.15, 3.1 + u * 1.9, -0.8); z.scale.setScalar((0.35 + u * 0.75) * smooth(0, 0.15, u) * smooth(1, 0.8, u) + 0.001); });
+    const bite = this.gape > 0 ? Math.sin(this.gape * Math.PI) * 1.2 : this.chew > 0 ? Math.abs(Math.sin(this.chew * Math.PI * 3)) : this.hop > 0 ? 0.9 : 0;
     this.open.scale.set(1, Math.max(0.01, bite), 1); this.open.visible = bite > 0.08; this.smile.visible = !this.open.visible;
     this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3;
-    const lid = this.blink < 0 ? 0.12 : 1; this.eyes.forEach((e) => { e.scale.y = lid; });
+    const lid = this.blink < 0 ? 0.12 : Math.max(0.05, 1 - doze - Math.sin(this.gape * Math.PI) * 0.8); this.eyes.forEach((e) => { e.scale.y = lid; });
     this.mouth.set(0, 2.2, -1.3).multiplyScalar(this.size).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.group.rotation.y).add(this.group.position);
   }
 }

@@ -19,7 +19,7 @@ export function pattern(op, a, b, given) {
 }
 
 export class History {
-  constructor(data = {}, now = () => Date.now()) { this.data = data; this.now = now; data.days ??= {}; data.misses ??= {}; data.memory ??= {}; data.slows ??= {}; }
+  constructor(data = {}, now = () => Date.now()) { this.data = data; this.now = now; data.days ??= {}; data.misses ??= {}; data.memory ??= {}; data.slows ??= {}; data.rests ??= []; }
   #today() {
     const k = dayKey(this.now()), days = this.data.days;
     if (!days[k]) { days[k] = { sec: 0, skills: {} }; const all = Object.keys(days).sort(); while (all.length > KEEP_DAYS) delete days[all.shift()]; }
@@ -36,6 +36,11 @@ export class History {
     if (tries > 1) { const m = (this.data.misses[q.key] ??= { op: q.op, a: q.a, b: q.b, n: 0, given: {} }); m.n++; m.last = dayKey(this.now()); for (const g of given) m.given[g] = (m.given[g] ?? 0) + 1; }
     if (waited) { const m = (this.data.memory[waited] ??= { kept: 0, asked: 0 }); m.asked++; if (alone) m.kept++; }
   }
+
+  /** The dragon got sleepy after `sec` seconds, and why. `took` is whether the child took the break. */
+  rest(sec, why, took) { this.data.rests = [...this.data.rests, { day: dayKey(this.now()), min: Math.max(1, Math.round(sec / 60)), why, took }].slice(-20); }
+  /** The usual time in milliseconds for this kind of sum, from the last days this child played, without today. Null when there is too little to go by. */
+  pace(skill) { let n = 0, ms = 0; const today = dayKey(this.now()); for (const k of Object.keys(this.data.days).filter((k) => k < today).sort().reverse()) { const s = this.data.days[k].skills[skill]; if (s) { n += s.timed; ms += s.ms; } if (n >= 30) break; } return n >= 6 ? ms / n : null; }
 
   // ---- What the report reads
   overview() {
