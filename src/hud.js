@@ -139,9 +139,9 @@ export class Hud {
   }
   /** The bow and arrow puzzle: the sum with a place for every number that was hit. `state` is 'right' or 'wrong' once all are filled. */
   shoot(p, hit, state = '') {
-    const box = this.$('.ask'), s = sign(p.op), slot = (i) => `<i class="slot ${hit[i] === undefined ? '' : state || 'full'}">${hit[i] ?? '?'}</i>`; box.classList.add('on', 'bow'); box.classList.toggle('long', p.start !== null); this.$('.why').hidden = true; this.$('.split').hidden = true;
-    this.$('.sum b').innerHTML = `${p.start === null ? '' : `${p.start} ${s} `}${slot(0)} ${s} ${slot(1)} = ${p.goal}`; this.$('.help').textContent = t('hint'); this.$('.help').hidden = false;
-    const read = (a, b) => t(p.op === '+' ? 'sayPlus' : p.op === '-' ? 'sayMinus' : 'sayTimes', { a, b }), what = t('what'); this.sayNow = () => this.say(t('sayMissing', { sum: p.start === null ? read(hit[0] ?? what, hit[1] ?? what) : read(read(p.start, hit[0] ?? what), hit[1] ?? what), answer: p.goal }));
+    const box = this.$('.ask'), s = sign(p.op), slot = (i) => `<i class="slot ${hit[i] === undefined ? '' : state || 'full'}">${hit[i] ?? '?'}</i>`; box.classList.add('on', 'bow'); box.classList.toggle('long', p.lead.length + p.slots > 2); this.$('.why').hidden = true; this.$('.split').hidden = true;
+    const open = Array.from({ length: p.slots }, (_, i) => i); this.$('.sum b').innerHTML = `${[...p.lead, ...open.map(slot)].join(` ${s} `)} = ${p.goal}`; this.$('.help').textContent = t('hint'); this.$('.help').hidden = false;
+    const read = (a, b) => t(p.op === '+' ? 'sayPlus' : p.op === '-' ? 'sayMinus' : 'sayTimes', { a, b }), what = t('what'); this.sayNow = () => this.say(t('sayMissing', { sum: [...p.lead, ...open.map((i) => hit[i] ?? what)].reduce(read), answer: p.goal }));
   }
   /** Asks how the child wants to work out a plus or minus sum: split it, use the number line, or try alone. */
   ways(q, on) {

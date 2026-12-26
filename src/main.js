@@ -15,7 +15,7 @@ import { Learner } from './learn.js';
 import { Save } from './save.js';
 import { Sound } from './audio.js';
 import { paint } from './kit.js';
-import { puzzle, solution, worth } from './puzzle.js';
+import { CLEAN, READY, puzzle, solution, worth } from './puzzle.js';
 import { split } from './split.js';
 import { World } from './world.js';
 import { Sparks } from './sparks.js';
@@ -224,21 +224,22 @@ class Game {
       help: () => { helped = true; if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return; } if (q.help < 2) showAll(); else count(); },
     }); if (teach) on.help(); }));
   }
-  /** The bow and arrow puzzle: shoot the numbers that make the sum right. Resolves when it is solved. A miss costs nothing. */
+  /** The bow and arrow puzzle: shoot the number that is missing, or both once the child is ahead and makes no mistakes. Resolves when it is solved. A miss costs nothing. */
   async #shoot(go, lesson) {
-    const p = puzzle(lesson), A = this.archery, at = onPath(this.s); let hit = [], slips = 0;
+    const d = this.save.data, ahead = d.bow >= CLEAN && !this.learner.misses, p = puzzle(lesson, (id) => ahead && this.learner.level(id) >= READY), how = t(p.slots === 1 ? 'aimOne' : 'aim'), A = this.archery, at = onPath(this.s); let hit = [], slips = 0, helped = false;
     A.group.position.copy(this.#near(this.wide ? BESIDE.x : 0, 0, 0)); A.group.rotation.y = at.yaw; this.mode = 'shoot'; this.sound.shimmer(); A.set(p.numbers, this.wide);
     const numbers = () => hit.map((i) => p.numbers[i]), show = (state) => this.hud.shoot(p, numbers(), state);
     const hint = () => { let way = solution(p, hit); if (!way) { hit = []; A.again(); show(); way = solution(p); } A.glow([way.find((i) => !hit.includes(i))]); this.hud.words(t('fits')); };
-    show(); this.hud.words(t('aim')); this.hud.onHelp = () => { if (!A.busy && hit.length < 2) hint(); };
+    show(); this.hud.words(how); this.hud.onHelp = () => { if (!A.busy && hit.length < p.slots) { helped = true; hint(); } };
     await go(new Promise((done) => { this.fire = async (which) => {
-      if (A.busy || this.paused || hit.length > 1 || hit.includes(which)) return; this.sound.tap(); const i = await go(A.shoot(which));
+      if (A.busy || this.paused || hit.length >= p.slots || hit.includes(which)) return; this.sound.tap(); const i = await go(A.shoot(which));
       if (i < 0) { this.hud.words(t('missed2')); return; }
       hit.push(i); A.glow(null); this.sparks.burst(A.spot(i), 16); this.sound.count(hit.length * 3); show(); this.hud.words('');
-      if (hit.length < 2) return;
+      if (hit.length < p.slots) return;
       const made = worth(p, numbers()); if (made === p.goal) { show('right'); done(); return; }
-      show('wrong'); this.sound.hmm(); this.dragon.wonder(); this.hud.words(t('makes', { n: made, goal: p.goal })); await go(this.wait(2.2)); hit = []; slips++; A.again(); show(); if (slips > 1) hint(); else this.hud.words(t('aim'));
+      show('wrong'); this.sound.hmm(); this.dragon.wonder(); this.hud.words(t('makes', { n: made, goal: p.goal })); await go(this.wait(2.2)); hit = []; slips++; A.again(); show(); if (slips > 1) hint(); else this.hud.words(how);
     }; }));
+    d.bow = slips || helped ? 0 : (d.bow ?? 0) + 1;
     this.fire = null; this.sound.heart(3, true); this.dragon.jump(); this.kid.jump(); this.hud.onHelp = null; await go(this.wait(0.7)); A.leave(); this.hud.cheer(this.#praise()); await go(this.wait(0.7)); this.hud.ask(null); A.clear(); this.mode = 'story';
   }
   #earn(n) { if (!n) return; this.save.data.hearts += n; this.hud.hearts(purse(this.save.data), true); }
