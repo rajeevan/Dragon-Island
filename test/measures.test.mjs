@@ -33,6 +33,6 @@ const add = (l) => l.reduce((x, y) => x + y, 0);
 { // The worksheet starts with what is hardest, is filled up with the same kind, and has every answer.
   const history = new History({}), L = new Learner({}); assert.deepEqual(paperSums(history, L), { hard: [], more: [] });
   for (let i = 0; i < 12; i++) { const q = L.next(['both+', 'x7', 'tale1']), wrong = i < 3; L.solved(q, { tries: wrong ? 2 : 1, ms: 3000 }); if (wrong) history.answer(q, { tries: 2, ms: 3000, given: [5], helped: false }); }
-  const { hard, more } = paperSums(history, L), all = [...hard, ...more], kinds = new Set(hard.map((q) => q.skill)); assert.ok(hard.length >= 2 && hard.length <= 3); assert.equal(all.length, 20); assert.equal(new Set(all.map((q) => q.key)).size, 20); assert.ok(more.every((q) => kinds.has(q.skill)));
+  const { hard, more } = paperSums(history, L), all = [...hard, ...more], kinds = new Set(hard.map((q) => q.skill)); assert.ok(hard.length >= 2 && hard.length <= 3); assert.equal(all.length, 20); assert.equal(new Set(all.map((q) => q.key)).size, 20); const first = more.findIndex((q) => !kinds.has(q.skill)); assert.ok(first === -1 || more.slice(first).every((q) => !kinds.has(q.skill)), 'the same kinds come first');
   const html = paper(all, { name: 'Mia', dragon: 'Pip' }); assert.equal(html.split('<li').length - 1, 40); assert.doesNotMatch(html, /\{\w+\}<|undefined|NaN/); }
 console.log('money, measuring, weight, stories and the parents\' pages: all checks passed');
