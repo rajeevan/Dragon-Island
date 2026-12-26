@@ -1,5 +1,6 @@
 // The first places, and the list of every stop. See src/stop.js for what they share.
 import * as THREE from 'three';
+import { star } from './clothes.js';
 import { Cake, Carousel, Drawbridge, Gingerbread, Gumballs, Jellies } from './candy.js';
 import { Kit, glow, paint } from './kit.js';
 import { Bubbles, Chest, Door, Feeding, Fireflies, Garden, Ladder, Lost, Raft, Sails, Scale, Shop, Slide, Sphinx, Stones, Treehouse, Vines, Zip } from './errands.js';
@@ -49,6 +50,68 @@ const crab = () => {
 /** A sleepy boulder with a face: it rolls out of the way. */
 const boulder = () => { const k = new Kit(); k.add(new THREE.IcosahedronGeometry(0.95, 1), '#b46a52', { p: [0, 0.85, 0], s: [1.05, 0.95, 0.95], flat: true, low: '#6a3a3a' }); eyes(k, 1.05, 0.8, 0.11, 0.27); k.add(new THREE.TorusGeometry(0.17, 0.04, 5, 10, Math.PI), '#3a2115', { p: [0, 0.72, 0.9], r: [0, 0, Math.PI], low: '#3a2115' }); for (const [x, y] of [[-0.6, 1.4], [0.55, 0.5]]) k.ball(0.13, '#ffb53a', { p: [x, y, 0.55], seg: 7, rows: 5, low: '#ff7a2b' }); return k.geometry(); };
 const penguin = () => { const k = new Kit(); k.ball(0.72, '#3f5f8f', { p: [0, 0.85, 0], s: [1, 1.2, 0.9], low: '#27406a', seg: 16, rows: 12 }).ball(0.58, '#ffffff', { p: [0, 0.78, 0.22], s: [0.95, 1.15, 0.85], low: '#e3eef7', seg: 14, rows: 10 }); eyes(k, 1.32, 0.52, 0.09, 0.2); k.add(new THREE.ConeGeometry(0.13, 0.3, 7), '#ff9d2e', { p: [0, 1.12, 0.78], r: [Math.PI / 2, 0, 0] }); for (const s of [-1, 1]) k.ball(0.26, '#3f5f8f', { p: [s * 0.74, 0.85, 0], s: [0.4, 1.7, 0.8], r: [0, 0, s * 0.35], low: '#27406a', seg: 8, rows: 7 }).ball(0.22, '#ff9d2e', { p: [s * 0.3, 0.06, 0.3], s: [1, 0.4, 1.4], seg: 8, rows: 5 }); return k.geometry(); };
+
+// One distinct monster theme per island: palette + one silhouette/texture feature.
+const MONSTERS = [
+  { body: '#f06a4a', low: '#a83622', belly: '#ffe6b8', bellyLow: '#f0be74', foot: '#d98a3a', footLow: '#8a4f20', horn: '#ffd15a', hornLow: '#e0922a', feat: 'leaf' },
+  { body: '#4fa84a', low: '#266b30', belly: '#e2f4a8', bellyLow: '#a8cc62', foot: '#a5643a', footLow: '#6d3c20', horn: '#f7dd78', hornLow: '#c9a038', feat: 'spots' },
+  { body: '#e8a83a', low: '#b06e1c', belly: '#fff4cf', bellyLow: '#e8c882', foot: '#c9502a', footLow: '#8a2e14', horn: '#fff0c0', hornLow: '#d9b468', feat: 'straw' },
+  { body: '#6e5050', low: '#3d2828', belly: '#ff9a3a', bellyLow: '#d9481f', foot: '#ff6a2b', footLow: '#a82e12', horn: '#ffd84a', hornLow: '#f0602a', feat: 'spikes' },
+  { body: '#22a7c4', low: '#11607a', belly: '#fff4d8', bellyLow: '#d8c4a0', foot: '#f2385a', footLow: '#a5173a', horn: '#ffd15a', hornLow: '#e0922a', feat: 'sailor' },
+  { body: '#ff7fb0', low: '#c9447a', belly: '#fff0f8', bellyLow: '#f2bcd6', foot: '#2ab0d8', footLow: '#147a9a', horn: '#ffe08a', hornLow: '#f0a03a', feat: 'sprinkles' },
+  { body: '#7cc4ee', low: '#3a7cb8', belly: '#f7fbff', bellyLow: '#cfe3f4', foot: '#f2557a', footLow: '#b0284a', horn: '#ffffff', hornLow: '#bfe0f2', feat: 'beanie' },
+  { body: '#8a5fd0', low: '#52348a', belly: '#d8f0ff', bellyLow: '#a8d4f0', foot: '#2ab0d8', footLow: '#147a9a', horn: '#a8f0ea', hornLow: '#4fa8c4', feat: 'crystal' },
+  { body: '#4a4a9a', low: '#26265e', belly: '#ffe98a', bellyLow: '#e0a83a', foot: '#c58ae0', footLow: '#7a48a8', horn: '#ffd84a', hornLow: '#e0922a', feat: 'stars' },
+  { body: '#d99a42', low: '#8a5a22', belly: '#fffaf0', bellyLow: '#e6d4b0', foot: '#1f93b2', footLow: '#11607a', horn: '#ffd15a', hornLow: '#c98a28', feat: 'clock' },
+];
+/** A friendly monster tailored to island `land` that offers a shortcut sum from the next island. */
+export const monster = (land = 0) => {
+  const m = MONSTERS[land] ?? MONSTERS[0], k = new Kit(), hatted = ['straw', 'sailor', 'beanie'].includes(m.feat);
+  k.ball(0.95, m.body, { p: [0, 0.95, 0], s: [1, 1.05, 0.9], low: m.low, seg: 16, rows: 12 })
+    .ball(0.56, m.belly, { p: [0, 0.68, 0.62], s: [0.92, 0.78, 0.45], low: m.bellyLow, seg: 14, rows: 10 });
+  eyes(k, 1.32, 0.72, 0.12, 0.3);
+  k.add(new THREE.TorusGeometry(0.21, 0.04, 5, 10, Math.PI), '#3a2115', { p: [0, 1.1, 0.87], r: [0, 0, Math.PI], low: '#3a2115' });
+  for (const s of [-1, 1]) {
+    if (!hatted) k.add(new THREE.ConeGeometry(0.18, 0.48, 7), m.horn, { p: [s * 0.52, 1.85, 0], r: [0, 0, -s * 0.4], low: m.hornLow });
+    k.ball(0.28, m.body, { p: [s * 0.98, 0.95, 0.15], s: [0.9, 0.65, 0.7], low: m.low, seg: 8, rows: 6 });
+    k.ball(0.26, m.foot, { p: [s * 0.38, 0.12, 0.2], s: [1, 0.45, 1.3], low: m.footLow, seg: 8, rows: 5 });
+  }
+  if (m.feat === 'leaf') {
+    for (const s of [-1, 0, 1]) k.ball(0.18, '#63b52f', { p: [s * 0.2, 2.02 - Math.abs(s) * 0.08, 0], s: [0.7, 1.4, 0.5], r: [0, 0, -s * 0.55], low: '#34701a', seg: 7, rows: 5 });
+    for (const [x, y] of [[-0.62, 1.15], [0.64, 1.05], [-0.5, 0.62]]) k.ball(0.1, '#ffd15a', { p: [x, y, 0.66], seg: 7, rows: 5, low: '#e0922a' });
+  } else if (m.feat === 'spots') {
+    for (const [x, y, z] of [[-0.55, 1.3, 0.64], [0.62, 1.12, 0.6], [-0.58, 0.68, 0.58], [0.5, 0.55, 0.64], [0, 1.72, 0.54]]) k.ball(0.13, '#7dbf3c', { p: [x, y, z], s: [1, 1, 0.45], low: '#3f8a35', seg: 8, rows: 6 });
+    for (const s of [-1, 1]) k.ball(0.2, '#4f9a35', { p: [s * 0.85, 1.55, 0], s: [1, 0.55, 0.7], r: [0, 0, s * 0.4], low: '#266b30', seg: 7, rows: 5 });
+  } else if (m.feat === 'straw') {
+    k.cyl(0.95, 1.0, 0.11, '#f2dc9a', { p: [0, 1.78, 0], seg: 18, low: '#c9a050' }).cyl(0.45, 0.56, 0.36, '#f2dc9a', { p: [0, 1.88, 0], seg: 14, low: '#c9a050' }).cyl(0.57, 0.57, 0.1, '#f2385a', { p: [0, 1.9, 0], seg: 14, low: '#a5173a' });
+    for (const s of [-1, 1]) k.ball(0.13, '#ff8fb8', { p: [s * 0.56, 1.1, 0.7], s: [1.1, 0.7, 0.4], low: '#e06090', seg: 7, rows: 5 });
+  } else if (m.feat === 'spikes') {
+    for (const [x, y, r] of [[0, 2.02, 0], [-0.24, 1.92, 0.35], [0.24, 1.92, -0.35]]) k.add(new THREE.ConeGeometry(0.17, 0.44, 5), '#ff6a2b', { p: [x, y, -0.05], r: [0, 0, r], low: '#b43018' });
+    for (const [x, y] of [[-0.22, 0.56], [0.22, 0.56], [0, 0.72]]) k.ball(0.09, '#ffe08a', { p: [x, y, 0.87], seg: 6, rows: 5, low: '#ff9d2e' });
+  } else if (m.feat === 'sailor') {
+    k.cyl(0.62, 0.56, 0.28, '#ffffff', { p: [0, 1.74, 0], seg: 16, low: '#dce8f0' }).cyl(0.59, 0.59, 0.1, '#11607a', { p: [0, 1.74, 0], seg: 16, low: '#0a3f52' });
+    for (const [y, w] of [[0.72, 0.62], [0.54, 0.5]]) k.box(w, 0.08, 0.12, '#11607a', { p: [0, y, 0.86], low: '#0a3f52' });
+  } else if (m.feat === 'sprinkles') {
+    k.cyl(0.05, 0.05, 0.42, '#fffaf0', { p: [0, 1.96, 0], seg: 6 }).ball(0.24, '#ffd23a', { p: [0, 2.38, 0], s: [1, 1, 0.5], low: '#f2557a', seg: 12, rows: 8 });
+    const cols = ['#f2385a', '#2ab0d8', '#ffd23a', '#63b52f', '#9a5fd0'];
+    for (const [i, [x, y]] of [[-0.24, 0.7], [0.18, 0.74], [0, 0.6], [-0.2, 0.48], [0.22, 0.5]].entries()) k.box(0.13, 0.05, 0.08, cols[i], { p: [x, y, 0.88], r: [0, 0, i * 0.7], low: cols[i] });
+  } else if (m.feat === 'beanie') {
+    k.add(new THREE.SphereGeometry(0.76, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), '#f2557a', { p: [0, 1.36, 0], s: [1.05, 0.85, 0.96], low: '#a5173a' }).add(new THREE.TorusGeometry(0.72, 0.13, 6, 18).rotateX(Math.PI / 2), '#ffffff', { p: [0, 1.64, 0], low: '#d9ebf7' }).ball(0.2, '#ffffff', { p: [0, 2.13, 0], low: '#d9ebf7', seg: 10, rows: 8 });
+    for (const s of [-1, 1]) k.ball(0.12, '#ff8fb8', { p: [s * 0.56, 1.1, 0.7], s: [1.1, 0.7, 0.4], low: '#e06090', seg: 7, rows: 5 });
+  } else if (m.feat === 'crystal') {
+    for (const [x, h, r] of [[0, 0.62, 0], [-0.34, 0.44, 0.35], [0.34, 0.44, -0.35]]) k.add(new THREE.ConeGeometry(0.16, h, 5), '#8fe0e8', { p: [x, 1.98, 0], r: [0, 0, r], flat: true, low: '#3a8fb8' });
+    k.add(new THREE.OctahedronGeometry(0.2), '#c8a8f4', { p: [0, 0.6, 0.88], s: [0.85, 1.05, 0.55], flat: true, low: '#7a5fc0' });
+  } else if (m.feat === 'stars') {
+    k.add(star(0.3, 0.12), '#ffd84a', { p: [0, 2.14, 0.12], low: '#e0922a' }).add(star(0.22, 0.09), '#f2557a', { p: [0, 0.6, 0.88], low: '#a5173a' });
+    for (const s of [-1, 1]) k.add(star(0.15, 0.06), '#ffd84a', { p: [s * 0.68, 1.24, 0.62], low: '#e0922a' });
+  } else if (m.feat === 'clock') {
+    k.cyl(0.28, 0.28, 0.1, '#ffd15a', { centered: true, p: [0, 0.6, 0.87], r: [Math.PI / 2, 0, 0], seg: 16, low: '#c98a28' })
+      .cyl(0.22, 0.22, 0.12, '#fffaf0', { centered: true, p: [0, 0.6, 0.89], r: [Math.PI / 2, 0, 0], seg: 16, low: '#fffaf0' })
+      .box(0.045, 0.18, 0.06, '#1f93b2', { p: [0, 0.65, 0.95] }).box(0.14, 0.045, 0.06, '#f0602a', { p: [0.05, 0.6, 0.96] })
+      .add(new THREE.TorusGeometry(0.16, 0.045, 6, 14), '#ffd15a', { p: [0, 2.12, 0], low: '#c98a28' });
+  }
+  return k.geometry();
+};
 
 /** Someone who drops by between two rounds. */
 export const VISITORS = [crab, penguin, boulder];
