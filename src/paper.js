@@ -15,10 +15,12 @@ export function paperSums(history, learner, most = PAPER) {
   const sum = (k) => { const { s, a, b } = of.get(k); return { key: k, op: s.op, a, b, skill: s.id }; };
   const hard = [...new Set([...Object.keys(misses), ...Object.keys(slows), ...Object.keys(f)])].filter((k) => of.has(k) && score(k) >= 1).sort((x, y) => score(y) - score(x)).slice(0, most);
   const from = hard.length ? hard : Object.keys(f).filter((k) => of.has(k)).slice(-4), used = new Set(hard), more = [];
-  for (let round = 0; from.length && round < most && hard.length + more.length < most; round++) for (const k of from) {
+  // First sums of the same kinds; when those run out (a table has only ten), sums of the other kinds the child has played.
+  const fill = (keys) => { for (let round = 0; keys.length && round < most && hard.length + more.length < most; round++) for (const k of keys) {
     const { s, a, b } = of.get(k), h = s.hard(a, b), next = s.facts.map(([x, y]) => ({ k: key(s.op, x, y), d: Math.abs(s.hard(x, y) - h) })).filter((x) => !used.has(x.k)).sort((x, y) => x.d - y.d)[0];
     if (next && hard.length + more.length < most) { used.add(next.k); more.push(next.k); }
-  }
+  } };
+  fill(from); fill(Object.keys(f).filter((k) => of.has(k) && !used.has(k)));
   return { hard: hard.map(sum), more: more.map(sum) };
 }
 
