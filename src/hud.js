@@ -1,6 +1,6 @@
 // Every screen and button. The game tells it what to show; it answers with promises.
 import { Steps } from './steps.js';
-import { clockSvg, formatTime } from './clock.js';
+import { formatTime } from './clock.js';
 import { LIMITS } from './energy.js';
 import { LANG, language, lessonName, sign, t } from './lang.js';
 import { NumberLine } from './line.js';
@@ -50,7 +50,7 @@ export class Hud {
         <button class="round pause" data-do="pause">${I.pause}</button>
         <div class="cheer" aria-live="polite"></div><div class="hint"></div>
         <div class="talk"><p></p><button class="main" data-do="ok"></button><button class="quiet" data-do="more" hidden></button></div>
-        <div class="ask"><p class="why"></p><div class="sum"><b aria-live="polite"></b><button class="round say" data-do="say">${I.sound}</button></div><div class="clock-box" hidden></div><div class="split" hidden></div><p class="words" aria-live="polite"></p><div class="ways" hidden></div><div class="answers"></div><button class="help" data-do="help"></button></div>
+        <div class="ask"><p class="why"></p><div class="sum"><b aria-live="polite"></b><button class="round say" data-do="say">${I.sound}</button></div><div class="split" hidden></div><p class="words" aria-live="polite"></p><div class="ways" hidden></div><div class="answers"></div><button class="help" data-do="help"></button></div>
       </section>
       <section class="screen dress" data-screen="dress">
         <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div></div><button class="round pause" data-do="leave">${I.close}</button>
@@ -128,15 +128,13 @@ export class Hud {
       typed = k === 'back' ? typed.slice(0, -1) : typed.length < 3 ? (typed === '0' ? '' : typed) + k : typed; slot.textContent = typed || '?';
     };
   }
-  /** Renders the analog clock helper for a clock question. */
+  /** Sets the clock that hangs beside the dragon. */
   clockHelp(q, showTarget = false, solved = false) {
-    const box = this.$('.clock-box');
-    box.hidden = false;
-    box.innerHTML = clockSvg(q.a, { add: q.b, showHelp: solved || q.help >= 2 || showTarget, showTarget, solved });
+    this.game.clock.set(q.a, { add: q.b, labels: solved || q.help >= 2 || showTarget, target: showTarget, solved });
   }
   /** Shows a sum. `on.answer(n)` returns true when right. */
   ask(q, choices, on) {
-    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking', 'guided', 'over'); this.$('.ways').hidden = true; this.$('.clock-box').hidden = true; this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
+    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking', 'guided', 'over'); this.$('.ways').hidden = true; this.game.clock.hide(); this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
     this.$('.why').textContent = q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = !['reminder', 'again'].includes(q.why);
     const isClock = q.op === 't', deltaText = q.b >= 60 ? t(q.b === 60 ? 'clockHour' : 'clockHours', { n: q.b / 60 }) : t('clockMin', { n: q.b });
     this.$('.sum b').innerHTML = isClock ? (q.b ? `${formatTime(q.a)} + ${deltaText} = <i>?</i>` : `<i>?</i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
