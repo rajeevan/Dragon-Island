@@ -22,14 +22,13 @@ export const SKILLS = [
   { id: 'sub10', op: '-', facts: pairs(range(2, 10), range(1, 9), (a, b) => a - b >= 1), hard: (a, b) => (a - 2) / 16 + Math.min(b, a - b) / 10 },
   { id: 'add20', op: '+', facts: pairs(range(2, 10), range(2, 10), (a, b) => a + b > 10), hard: (a, b) => (a === 10 || b === 10 ? 0 : a === b ? 0.25 : 0.2 + (Math.min(a, b) - 2) / 8) },
   { id: 'sub20', op: '-', facts: pairs(range(11, 20), range(2, 10), (a, b) => a - b <= 10 && a - b >= 1), hard: (a, b) => (b === 10 || a - b === 10 ? 0 : 0.25 + Math.min(b, a - b) / 12) },
-  table(2),
   { id: 'tens+', op: '+', slow: 1.4, facts: [...pairs(tens, tens, (a, b) => a + b > 20 && a + b <= 100), ...some(pairs(two, tens, (a, b) => a + b < 100), 16)], hard: (a, b) => (a % 10 ? 0.6 : 0) + (a + b) / 300 },
   { id: 'tens-', op: '-', slow: 1.4, facts: [...pairs(tens, tens, (a, b) => a > 20 && a > b), ...some(pairs(two, tens, (a, b) => a > b), 16)], hard: (a, b) => (a % 10 ? 0.6 : 0) + (a + b) / 450 },
   { id: 'add100', op: '+', slow: 1.7, facts: some(pairs(two, ones, (a, b) => a + b <= 100), 40), hard: across('+') },
   { id: 'sub100', op: '-', slow: 1.7, facts: some(pairs(two, ones, () => true), 40), hard: across('-') },
   { id: 'both+', op: '+', slow: 3, facts: some(pairs(range(12, 88), range(12, 88), (a, b) => a % 10 && b % 10 && a + b <= 100), 40), hard: across('+') },
   { id: 'both-', op: '-', slow: 3, facts: some(pairs(two, range(12, 88), (a, b) => b % 10 && a - b >= 3), 40), hard: across('-') },
-  ...[10, 5, 3, 4, 6, 9, 7, 8].map(table),
+  ...[2, 10, 5, 3, 4, 6, 9, 7, 8].map(table),
 ];
 const byId = new Map(SKILLS.map((s) => [s.id, s]));
 const key = (op, a, b) => `${a}${op}${b}`;
@@ -42,6 +41,7 @@ export class Learner {
   constructor(data = {}, { now = () => Date.now(), random = Math.random } = {}) {
     this.data = data; this.now = now; this.random = random;
     data.facts ??= {}; data.levels ??= {};
+    this.tables = true; // whether sums from the tables may come back as reminders
     this.begin();
   }
   /** Forgets the short-term queue, keeps everything learned. With a lesson, a stop of `sums` questions starts; `earlier` are the skills from before. */
@@ -58,7 +58,7 @@ export class Learner {
   due(except = []) {
     const now = this.now();
     return Object.entries(this.data.facts)
-      .filter(([k, f]) => f.box > 0 && f.due <= now && skillOf.has(k) && !except.includes(skillOf.get(k).id))
+      .filter(([k, f]) => f.box > 0 && f.due <= now && this.#may(k) && !except.includes(skillOf.get(k).id))
       .sort((a, b) => a[1].due - b[1].due).map(([k]) => k);
   }
   /** `skills` is one skill, or a few to mix. During a stop, sums come from its lesson. */
@@ -83,10 +83,11 @@ export class Learner {
     const k = this.#fresh(this.due())[0], left = k ? null : this.#skipped([]); if (left) return this.#question(left, 'learn');
     return k ? this.#question(k, 'reminder') : null;
   }
+  #may(k) { return skillOf.has(k) && (this.tables || skillOf.get(k).op !== 'x'); }
   #fresh(keys) { return keys.filter((k) => !this.recent.includes(k)); }
   /** An earlier sum that went wrong last time, even if its day has not come yet. */
   #shaky(except) {
-    return this.#fresh(Object.keys(this.data.facts)).find((k) => this.data.facts[k].box === 0 && skillOf.has(k) && !except.includes(skillOf.get(k).id));
+    return this.#fresh(Object.keys(this.data.facts)).find((k) => this.data.facts[k].box === 0 && this.#may(k) && !except.includes(skillOf.get(k).id));
   }
   /** A sum from an earlier lesson that never had its turn. */
   #skipped(except) {

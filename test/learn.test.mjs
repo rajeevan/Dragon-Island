@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Learner, SKILLS } from '../src/learn.js';
-import { EXTRA, LESSONS, SUMS, before, formsOf } from '../src/lessons.js';
+import { EXTRA, LESSONS, SUMS, TABLES_FROM, before, formsOf } from '../src/lessons.js';
 import { makeRng } from '../src/util.js';
 const DAY = 864e5;
 const make = (seed = 1, data = {}) => { const c = { t: 1e12 }; const L = new Learner(data, { now: () => c.t, random: makeRng(seed) }); return { L, c }; };
@@ -74,5 +74,11 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
     });
     if (chance === 1) assert.equal(forms.size, 3); for (let b = 2; b <= 10; b++) { const n = SKILLS.find((s) => s.id === `x${b}`).facts.filter(([a]) => L.record(`${a}x${b}`)).length; assert.ok(n >= 6, `table of ${b}: ${n} sums seen`); }
   }
+}
+{ // Four islands of plus and minus come before the first table, and a table learned in an older version waits until then.
+  assert.equal(TABLES_FROM, 24); assert.ok(LESSONS.slice(0, 24).every((l) => [l.skill].flat().every((id) => id[0] !== 'x')));
+  const { L, c } = make(3), ops = {}; for (const b of [1, 2, 3, 4, 5]) L.data.facts[`${b}x2`] = { box: b % 2, due: 0, n: 1, miss: 0 }; L.tables = false; assert.equal(L.due().length, 0);
+  for (let i = 0; i < 24; i++) { L.begin(LESSONS[i], SUMS, before(i)); for (let n = 0; n < SUMS; n++) { const q = L.next(LESSONS[i].skill); ops[q.op] = (ops[q.op] ?? 0) + 1; L.solved(q, { tries: 1, ms: 3000 }); } c.t += DAY / 2; }
+  assert.equal(ops.x, undefined); assert.ok(ops['+'] > 70 && ops['-'] > 70, JSON.stringify(ops)); L.tables = true; assert.ok(L.due().some((k) => k.includes('x'))); console.log(`before the first table: ${ops['+']} plus and ${ops['-']} minus sums`);
 }
 console.log('learning engine: all checks passed');

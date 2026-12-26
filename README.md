@@ -23,7 +23,7 @@ The player chooses a girl or a boy, who walks beside the dragon and rides it onc
 
 ## How it is made
 
-- `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop.
+- `src/learn.js` decides which sum comes next, how much help it gets and when it returns. It knows nothing about dragons. `src/lessons.js` says which sums belong to which stop: the first four islands, 24 stops, are only plus and minus, and the tables start on Snow Island. Until then no table is asked, not even as a review sum.
 - A stop is short: eight sums, one for each piece, and one or two more after mistakes (`SUMS` and `EXTRA` in `src/lessons.js`). Sums the child has not had come first. Weak ones, sums whose day has come and sums that were left out return in later stops and in the dragon's meal. Halfway there is a treat.
 - `src/world.js` is the map of all islands. `src/route.js` gives saves from when there were four islands today's stop numbers.
 - `src/split.js` works a hard sum out in small steps. Plus and minus are split the way school does: 48 + 12 is 48 + 10 and then + 2. The tables start from the nearest 5 or 10 times: 7 x 8 is 5 x 8 and 16 more, 9 x 8 is 10 x 8 and 8 less. The child fills in the steps after a slip, or when asking for help.

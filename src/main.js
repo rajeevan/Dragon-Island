@@ -10,7 +10,7 @@ import { deviceLanguage, setLanguage, t } from './lang.js';
 import { finished, payPath, payPiece, payReview, payStop, taken } from './earn.js';
 import { History, dayKey } from './history.js';
 import { LANDS } from './lands.js';
-import { EXTRA, LESSONS, PER_ISLAND, SUMS, before, formsOf, shoots } from './lessons.js';
+import { EXTRA, LESSONS, PER_ISLAND, SUMS, TABLES_FROM, before, formsOf, shoots } from './lessons.js';
 import { Learner } from './learn.js';
 import { Save } from './save.js';
 import { Sound } from './audio.js';
@@ -42,7 +42,7 @@ class Game {
   /** Starts over from the first screen with the player that is now in the save. */
   #arrive() { const d = this.save.data; this.#read(); setLanguage(d.lang ?? deviceLanguage()); this.hud.relabel(); this.sound.setMuted(d.muted); this.home(); }
   replace(player) { this.save.replace(player); this.#arrive(); }
-  #read() { this.learner = new Learner(this.save.data.learn); this.history = new History(this.save.data.history); }
+  #read() { this.learner = new Learner(this.save.data.learn); this.learner.tables = this.save.data.done >= TABLES_FROM; this.history = new History(this.save.data.history); }
   #landOf(stop) { return Math.min(LANDS.length - 1, Math.floor(stop / PER_ISLAND)); }
   /** Builds one island and puts the dragon on it. */
   #build(land) {
@@ -145,7 +145,7 @@ class Game {
   }
   async #stop(go, i, opening) {
     const stop = this.stops[i], all = this.land * PER_ISLAND + i, lesson = LESSONS[all], d = this.save.data, name = d.name ?? '', L = this.learner, again = finished(d, all);
-    stop.reset(false); this.stage = true; L.begin(lesson, shoots(all) ? SUMS - 1 : SUMS, before(all)); this.mode = 'story';
+    stop.reset(false); this.stage = true; L.tables = Math.max(all, d.done) >= TABLES_FROM; L.begin(lesson, shoots(all) ? SUMS - 1 : SUMS, before(all)); this.mode = 'story';
     let done = 0; this.hud.progress(0);
     const more = again && opening ? ` ${t('practice', {}, this.outfit.charm)}` : ''; await go(this.hud.talk(t('intro', { name }, all) + more, t('ready')));
     // One sum for every piece. After mistakes, one or two more come before the last piece. Halfway there is a treat.
@@ -185,7 +185,7 @@ class Game {
       this.dragon.hatch(); this.sparks.burst(this.#near(0, 2, 0), 40, undefined, 1.5); await go(this.wait(2.9)); this.dragon.jump();
       if (!d.name) { d.name = await go(this.hud.name()); this.save.write(); this.dragon.jump(); }
     } else this.dragon.jump();
-    const news = all + 1 > d.done; d.done = Math.max(d.done, all + 1); this.dragon.wantSize = Math.max(this.dragon.wantSize, SIZE[Math.min(6, all + 1)]); 
+    const news = all + 1 > d.done; d.done = Math.max(d.done, all + 1); this.learner.tables = d.done >= TABLES_FROM; this.dragon.wantSize = Math.max(this.dragon.wantSize, SIZE[Math.min(6, all + 1)]); 
     // A present is worn straight away. What was worn before is still in the wardrobe.
     const gift = i === PER_ISLAND - 1 && news && ITEMS.find((x) => x.gift === this.land); if (gift) delete d.wears[gift.slot]; this.clothe();
     this.#earn(payStop(d, all)); this.save.write(); this.hud.show('play'); if (!first) this.hud.cheer(t('outro', { name: d.name }, all)); await go(this.wait(2.2)); this.hud.progress(null);

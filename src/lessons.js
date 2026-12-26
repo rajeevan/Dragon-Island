@@ -4,15 +4,15 @@
 const M = ['missing', 'answer'], F = ['match', 'missing'];
 export const LESSONS = [
   // Dragon Island
-  { skill: 'add10', upto: 0.4 }, { skill: 'add10' }, { skill: 'sub10' }, { skill: 'add20' }, { skill: 'sub20' }, { skill: 'x2' },
+  { skill: 'add10', upto: 0.4 }, { skill: 'add10' }, { skill: 'sub10' }, { skill: 'add20' }, { skill: 'sub20' }, { skill: ['add20', 'sub20'] },
   // Jungle Island: practice up to 20
-  { skill: ['add10', 'sub10'], from: 0.4 }, { skill: 'x2', forms: ['answer', 'missing'] }, { skill: 'sub20', from: 0.3, forms: M }, { skill: 'add20', from: 0.3, forms: M }, { skill: ['add10', 'sub10'], from: 0.4, forms: F }, { skill: ['add20', 'sub20', 'x2'], from: 0.3 },
+  { skill: ['add10', 'sub10'], from: 0.4 }, { skill: ['add10', 'add20'], from: 0.3 }, { skill: 'sub20', from: 0.3, forms: M }, { skill: 'add20', from: 0.3, forms: M }, { skill: ['add10', 'sub10'], from: 0.4, forms: F }, { skill: ['add10', 'sub10', 'add20', 'sub20'], from: 0.35 },
   // Volcano Island
   { skill: 'tens+' }, { skill: 'tens-' }, { skill: 'add100' }, { skill: 'sub100' }, { skill: 'both+' }, { skill: 'both-' },
   // Market Island: practice up to 100
   { skill: ['tens-', 'sub100'] }, { skill: ['add20', 'add100'], from: 0.2, forms: M }, { skill: 'both+' }, { skill: ['tens+', 'add100'] }, { skill: ['sub20', 'sub100'], from: 0.2, forms: F }, { skill: ['both+', 'both-'], from: 0.2 },
-  // Snow Island
-  { skill: 'x10' }, { skill: 'x5' }, { skill: ['x2', 'x5', 'x10'] }, { skill: 'x3' }, { skill: 'x4' }, { skill: ['x2', 'x3', 'x4', 'x5'] },
+  // Snow Island: the first tables. Everything before it is plus and minus, 24 stops long.
+  { skill: 'x2' }, { skill: 'x10' }, { skill: 'x5' }, { skill: 'x3' }, { skill: 'x4' }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'] },
   // Crystal Island: practice of the first tables, also backwards
   { skill: ['x5', 'x10'], forms: F }, { skill: ['x3', 'x4'], forms: M }, { skill: ['x2', 'x5'], forms: M }, { skill: ['both+', 'both-'], from: 0.3 }, { skill: ['x3', 'x4', 'x5'], forms: ['match', 'missing'] }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'], from: 0.25 },
   // Star Island
@@ -25,5 +25,7 @@ export const SUMS = 8, EXTRA = 2;
 export const formsOf = (stop) => LESSONS[stop].forms ?? ['answer', stop % 2 ? 'missing' : 'match'];
 /** Every second stop ends with the bow and arrow puzzle in place of its last sum. */
 export const shoots = (stop) => stop % 2 === 1;
+/** The first stop with a table. Until a child gets there, tables are not asked anywhere, not even to look back. */
+export const TABLES_FROM = LESSONS.findIndex((l) => [l.skill].flat().some((id) => id[0] === 'x'));
 /** Everything that came before a stop, to look back at. */
 export const before = (stop) => [...new Set(LESSONS.slice(0, stop).flatMap((l) => l.skill))];
