@@ -12,7 +12,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), TOP = 1.5, R = 7;
 /** Where the islands lie. On a wide screen they go up and down towards the last one, on a tall one they wind in rows of three. */
 const places = (w, h) => LANDS.map((_, i) => {
   const last = LANDS.length - 1; if (w > h) return V((i - last / 2) * 13, 0, clamp(12 + (1.9 - w / h) * 14, 12, 19) * (i % 2 ? -1 : 1));
-  const row = Math.floor(i / 3), at = (row % 2 ? 2 - (i % 3) : i % 3) - 1; return V(at * 17, 0, (Math.floor(last / 3) / 2 - row) * clamp((h / w) * 16, 20, 31) + (at ? 3 : -4));
+  const row = Math.floor(i / 3), at = i === last && i % 3 === 0 ? 0 : (row % 2 ? 2 - (i % 3) : i % 3) - 1; return V(at * 17, 0, (Math.floor(last / 3) / 2 - row) * clamp((h / w) * 16, 20, 31) + (at ? 3 : -4));
 });
 /** What makes an island easy to recognise. */
 const SIGNS = {
@@ -25,6 +25,7 @@ const SIGNS = {
   pines: (k) => k.add(new THREE.ConeGeometry(3.6, 5.6, 9), '#ffffff', { p: [0, 2.8, -1.5], flat: true, low: '#7fa9cc' }).add(new THREE.ConeGeometry(2.1, 3.4, 8), '#ffffff', { p: [2.6, 1.7, -1], flat: true, low: '#8fb8d8' }),
   crystals: (k) => { for (const [x, z, h, c, l] of [[0, -1.2, 5.6, '#8fe0e8', '#3a8fb8'], [1.7, -0.6, 4, '#c8a8f4', '#7a5fc0'], [-1.7, -0.7, 3.6, '#ffb0dc', '#b85f9a']]) k.add(new THREE.CylinderGeometry(h * 0.13, h * 0.17, h * 0.75, 6), c, { p: [x, h * 0.37, z], flat: true, low: l }).add(new THREE.ConeGeometry(h * 0.13, h * 0.28, 6), '#f4ecff', { p: [x, h * 0.88, z], flat: true, low: c }); },
   mushrooms: (k) => { for (const [x, z, s, c, l] of [[0, -1.2, 1.35, '#f2557a', '#a5307a'], [2.3, 0.2, 0.75, '#6f7fe0', '#4a4a9a']]) k.cyl(0.6 * s, 0.9 * s, 2.6 * s, '#fff0e0', { p: [x, 0, z], seg: 10 }).add(new THREE.SphereGeometry(2 * s, 16, 8, 0, 6.2832, 0, 1.6), c, { p: [x, 2.3 * s, z], s: [1, 0.8, 1], low: l }); },
+  clock: (k) => { k.box(2.6, 4.4, 2.2, '#e6d0a8', { p: [0, 0, -1], low: '#c2a06c' }).add(new THREE.ConeGeometry(2.05, 2.2, 4), '#1f93b2', { p: [0, 5.5, -1], r: [0, Math.PI / 4, 0], low: '#11607a' }).cyl(1.15, 1.15, 0.22, '#ffd15a', { centered: true, p: [0, 3.1, 0.14], r: [Math.PI / 2, 0, 0], seg: 18, low: '#e0922a' }).cyl(0.95, 0.95, 0.26, '#fffaf0', { centered: true, p: [0, 3.1, 0.16], r: [Math.PI / 2, 0, 0], seg: 18, low: '#fffaf0' }).box(0.14, 0.65, 0.08, '#1f93b2', { p: [0, 3.1, 0.34] }).box(0.14, 0.45, 0.08, '#f0602a', { p: [0.16, 3.1, 0.36], r: [0, 0, -1.2] }); },
 };
 
 export class World {
@@ -34,7 +35,7 @@ export class World {
     this.fogged = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, color: '#8fa6bc' });
     const puff = new Kit(); for (const [x, y, z, r] of [[0, 0, 0, 1.7], [1.9, -0.2, 0.2, 1.3], [-1.9, -0.2, 0.1, 1.35], [0.8, 0.7, -0.4, 1.2]]) puff.ball(r, '#ffffff', { p: [x, y, z], s: [1, 0.7, 1], low: '#d3e2ee', seg: 12, rows: 8 }); const cloud = puff.geometry();
     this.isles = LANDS.map((l, i) => {
-      const g = new THREE.Group(), k = new Kit(), rng = makeRng(l.seed), c = l.ground; k.cyl(R, R * 1.12, 1.6, c.beach, { p: [0, -0.9, 0], seg: 26, low: c.wet }).cyl(R * 0.82, R * 0.9, 0.9, c.grass, { p: [0, 0.6, -0.3], seg: 22, low: c.deep }); k.group({ p: [0, TOP - 0.05, -1.4] }, () => SIGNS[l.plants](k));
+      const g = new THREE.Group(), k = new Kit(), rng = makeRng(l.seed), c = l.ground; k.cyl(R, R * 1.12, 1.6, c.beach, { p: [0, -0.9, 0], seg: 26, low: c.wet }).cyl(R * 0.82, R * 0.9, 0.9, c.grass, { p: [0, 0.6, -0.3], seg: 22, low: c.deep }); k.group({ p: [0, TOP - 0.05, -1.4] }, () => SIGNS[l.sign ?? l.plants](k));
       const parts = [new THREE.Mesh(k.geometry(), paintTwoSided)], [a, b] = PLANTS[l.plants]();
       for (let n = 0; n < 7; n++) { const t = 0.35 + n * 0.72 + rng() * 0.25, m = new THREE.Mesh(n % 2 ? a : b, paintTwoSided); if (Math.sin(t) < -0.35) continue; m.position.set(Math.cos(t) * R * 0.66, TOP - 0.1, -Math.sin(t) * R * 0.62 - 0.4); m.rotation.y = rng() * 6; m.scale.setScalar(0.33 + rng() * 0.1); parts.push(m); }
       const clouds = [[-3.4, 3.4, 1.6], [3.3, 2.8, 2.4], [0, 5.4, 0]].map((p) => { const m = new THREE.Mesh(cloud, paint); m.position.set(...p); return m; });

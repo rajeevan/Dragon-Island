@@ -45,4 +45,9 @@ export const LANDS = [
     ground: { beach: '#f2c9a4', grass: '#58a898', deep: '#3f8290', steep: '#a5689c', path: '#ffe3b4', verge: '#dc9c8c', wet: '#b98a92' },
     peaks: [{ x: -200, z: -700, size: 0.9, color: '#8a5fb8', low: '#4f6fa8', tip: '#ffe08a' }, { x: 190, z: -760, size: 0.7, color: '#a5689c', low: '#58588f', tip: '#ffe08a' }],
   },
+  { // Clock Island: warm brass, clear skies and a clock tower on the map.
+    seed: 911, bend: 0.75, sky: { top: '#2474c8', mid: '#78c6ec', horizon: '#fff2d8', fog: '#d9ecf4' }, cloud: '#fffaf0', sun: '#ffefd0', below: '#d8b878', sea: '#269cc0', plants: 'town', sign: 'clock',
+    ground: { beach: '#f2d89c', grass: '#84be62', deep: '#4f8f48', steep: '#c99058', path: '#fff2d2', verge: '#d9aa62', wet: '#c29a62' },
+    peaks: [{ x: -160, z: -680, size: 0.8, color: '#d99a52', low: '#8a6036', tip: '#ffe08a' }, { x: 180, z: -760, size: 0.75, color: '#6f9ac8', low: '#4a6a9c', tip: '#fff4d8' }],
+  },
 ];
