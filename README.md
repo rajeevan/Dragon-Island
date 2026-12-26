@@ -2,8 +2,30 @@
 
 A maths adventure for the browser, in the style of Tour Bus. A baby dragon hatches and crosses fourteen islands by solving sums: plus and minus up to 20, plus and minus up to 100, the tables up to 10 × 10, an analog clock and elapsed time, money, lengths, weights and short stories. Sums return after 1, 3, 7 and 14 days, so they are not forgotten.
 
-    npm install && npm run build   # writes dist/index.html, one file that also works offline
+**Play it: https://rajeevan.github.io/Dragon-Island/** (the newest release). It runs in any modern browser, on a phone, a tablet or a computer, upright or sideways, in English, Dutch and German.
+
+## Install it as an app
+
+The game can go on the home screen and then opens full screen, also without internet.
+
+- Android and computers (Chrome, Edge): tap **Put the game on this device** on the first screen, or use the browser's own Install button.
+- iPhone and iPad (Safari): tap Share, then **Add to Home Screen**. The first screen shows this tip too.
+
+With internet, the installed game always loads the newest release; without it, the last one it saw. Progress stays on the device either way (`src/install.js`, `src/sw.js`).
+
+## What is in it now
+
+- 14 islands, 84 stops: plus and minus up to 20 and up to 100 (six islands before any tables), the tables up to 10 × 10, Money Island (coins, paying, change; whole amounts only), Measuring Island (longer, shorter, taller, a ruler, cm to a metre), Weight Island (heavier, lighter, scales, balancing), Clock Island and Story Island (short sums told as stories, read aloud).
+- Every island has its own obstacles, a big friendly boss dragon at the end with a medal to win, and a side quest to beat your own time. A map shows all islands; the dragon flies to the one that is tapped.
+- Help that the child chooses: splitting as at school, a number line, or trying alone; for the tables the nearest 5 or 10 times. A bow and arrow puzzle every second stop, a friendly monster that can skip to the next island, and small games when the dragon gets sleepy.
+- A girl or boy who rides the dragon, hearts or stars, a wardrobe, and presents that are never paid twice.
+- For parents: a report with a weekly summary, mistakes and slow sums, a memory check and tips; a printable worksheet of the hardest sums; time per session; hiding the answers after a wrong pick; moving progress to another device.
+
+## Build and test
+
+    npm install && npm run build   # writes dist/: index.html, one file that also works on its own, and what makes it installable
     npm test                       # checks the learning, the report, the saving, the earning, the wardrobe and moving between devices
+    node tools/icons.mjs           # only when the dragon changes: draws the app icons in assets/ (needs Playwright)
 
 ## Put a version online
 

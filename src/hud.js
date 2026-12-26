@@ -9,6 +9,7 @@ import { CHOICE, button } from './pictures.js';
 import { PAPER, paper, paperSums } from './paper.js';
 import { mondayKey, weekHtml, weekReady } from './week.js';
 import { BOSSES } from './bosses.js';
+import { apple, canInstall, install, onChange } from './install.js';
 import { options } from './split.js';
 import { clamp } from './util.js';
 import { LESSONS, PER_ISLAND } from './lessons.js';
@@ -50,7 +51,7 @@ export class Hud {
       <section class="screen title" data-screen="title"><header><h1></h1><p></p></header>
         <div class="depart"><div class="pair"><button class="place" data-do="map"></button><button class="place dressing" data-do="wardrobe"></button></div><button class="main" data-do="start"></button>
           <div class="languages" role="group">${Object.keys(LANG).map((l) => `<button data-do="speak" data-lang="${l}" lang="${l}">${LANG[l].language}</button>`).join('')}</div>
-          <button class="quiet pale" data-do="parents"></button></div></section>
+          <button class="quiet pale" data-do="parents"></button><button class="quiet pale install" data-do="install" hidden></button></div></section>
       <section class="screen play" data-screen="play">
         <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div></div>
         <button class="round pause" data-do="pause">${I.pause}</button>
@@ -70,7 +71,7 @@ export class Hud {
     this.$ = (q) => root.querySelector(q); this.card = this.$('.card'); this.over = this.$('.sheet');
     const acts = {
       start: () => game.start(), map: () => game.openWorld(), isle: (b) => game.visit(+b.dataset.n), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
-      ok: () => this.done?.(true), more: () => this.done?.(false), enough: () => game.mini?.finish(), limit: (b) => { game.save.data.limit = +b.dataset.v; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, way: (b) => this.onWay?.(b.dataset.v), jump: (b) => this.onJump?.(+b.dataset.n), answer: (b) => { if (!this.locked) this.onAnswer?.(+b.dataset.n, b); }, boss: (b) => { this.shut(); game.playBoss(+b.dataset.n); }, quest: (b) => { this.shut(); game.playQuest(+b.dataset.n); }, week: (b) => { this.card.querySelector('.week').innerHTML = weekHtml(game, +b.dataset.v); }, print: () => this.#print(), paper: () => this.#savePaper(), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
+      ok: () => this.done?.(true), more: () => this.done?.(false), enough: () => game.mini?.finish(), limit: (b) => { game.save.data.limit = +b.dataset.v; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, way: (b) => this.onWay?.(b.dataset.v), jump: (b) => this.onJump?.(+b.dataset.n), install: async () => { if (apple()) { this.sheet(`<h2>${t('install')}</h2><p class="how">${t('installApple')}</p><button class="main" data-do="shut">${t('ok')}</button>`); return; } await install(); }, answer: (b) => { if (!this.locked) this.onAnswer?.(+b.dataset.n, b); }, boss: (b) => { this.shut(); game.playBoss(+b.dataset.n); }, quest: (b) => { this.shut(); game.playQuest(+b.dataset.n); }, week: (b) => { this.card.querySelector('.week').innerHTML = weekHtml(game, +b.dataset.v); }, print: () => this.#print(), paper: () => this.#savePaper(), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
       resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
       unlock: () => { game.save.data.openAll = true; game.save.write(); this.report(); }, move: () => this.move(), saveFile: () => this.#saveFile(), copyText: () => this.#copyText(), pickFile: () => this.card.querySelector('#file').click(), readText: () => this.#check(this.card.querySelector('#code').value), undo: () => this.#compare(game.save.before, 'undoAsk'), swap: () => { const p = this.incoming; this.shut(); game.replace(p); this.sheet(`<h2>${t('moved')}</h2><p class="loaded">${this.#who(p)}</p><button class="main" data-do="shut">${t('ok')}</button>`); },
@@ -99,7 +100,7 @@ export class Hud {
     this.ask(null); this.talk(null); this.hint(''); this.cheer('');
     if (name === 'world') { this.$('.world h2').textContent = t('world'); this.$('.world p').textContent = t('worldSub'); this.$('.world .main').textContent = t('back'); this.$('.world').classList.remove('away'); }
     if (name === 'title') {
-      this.$('[data-do=parents]').innerHTML = `${t('parents')}${weekReady(this.game) ? `<small class="fresh">${t('weekFresh')}</small>` : ''}`;
+      this.#installButton(); this.$('[data-do=parents]').innerHTML = `${t('parents')}${weekReady(this.game) ? `<small class="fresh">${t('weekFresh')}</small>` : ''}`;
       const land = t('lands', {}, this.game.land); this.$('h1').innerHTML = big(land, 'gt', Math.max(400, land.length * 36), 84, 66, '#ffc2cf');
       const who = this.game.save.data.player; this.$('.title header p').textContent = who ? t('hello', { player: who }) : t('sub');
       const g = this.game, d = g.save.data, all = d.done >= LESSONS.length, due = g.learner.due().length >= 3 && d.name;
@@ -185,6 +186,8 @@ export class Hud {
   race(part, sec = 0, best = 0) {
     const e = this.$('.race'); e.hidden = part === null; if (part === null) return; e.querySelector('.mine').style.width = `${Math.max(4, part * 100)}%`; e.querySelector('.ghost').style.left = `${Math.min(100, best ? (sec / best) * 100 : 0)}%`; e.querySelector('.ghost').hidden = !best; e.querySelector('b').textContent = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; e.setAttribute('aria-label', best ? t('questTime', { time: best }) : '');
   }
+  /** A button on the title screen to put the game on the home screen, while it is not there yet. */
+  #installButton() { const b = this.$('[data-do=install]'); if (!this.installWatch) { this.installWatch = true; onChange(() => this.#installButton()); } b.hidden = !canInstall(); b.textContent = t('install'); }
   /** The medal of a boss dragon. */
   medal(boss) { return this.choose(`<div class="prize">${MEDAL}</div><h2>${t('bossWin', { boss })}</h2><button class="main" data-do="pick" data-v="ok">${t('thanks')}</button>`); }
   /** The bow and arrow puzzle: the sum with a place for every number that was hit. `state` is 'right' or 'wrong' once all are filled. */

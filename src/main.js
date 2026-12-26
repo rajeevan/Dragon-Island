@@ -15,6 +15,7 @@ import { LANDS } from './lands.js';
 import { EXTRA, LESSONS, PER_ISLAND, SUMS, ahead, before, formsOf, hangs, shoots } from './lessons.js';
 import { Learner } from './learn.js';
 import { BOSSES } from './bosses.js';
+import { start as offline } from './install.js';
 import { Save } from './save.js';
 import { Sound } from './audio.js';
 import { paint } from './kit.js';
@@ -529,6 +530,6 @@ const save = new Save();
 setLanguage(save.data.lang ?? deviceLanguage());
 document.getElementById('loading').textContent = t('loading');
 Promise.race([document.fonts.load('40px "Lilita One"'), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).then(() => requestAnimationFrame(() => setTimeout(() => {
-  try { const game = (window.game = new Game()); if (location.hash !== '#manual') game.loop(); document.body.classList.add('ready'); }
+  offline(); try { const game = (window.game = new Game()); if (location.hash !== '#manual') game.loop(); document.body.classList.add('ready'); }
   catch (e) { console.error(e); document.getElementById('loading').textContent = t('no3d'); }
 }, 30)));
