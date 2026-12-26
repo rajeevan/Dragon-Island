@@ -82,10 +82,14 @@ class Game {
   }
   get #rides() { return this.save.data.done >= PER_ISLAND && !!this.save.data.wears.look; }
   openWorld() { this.#stopStory(); this.#toWorld(this.land); }
+  /** Pinching, the wheel or the + and − buttons. `x` and `y` are the point on the screen to zoom around. */
+  zoomMap(z, x = innerWidth / 2, y = innerHeight / 2) { const w = this.world; if (this.mode !== 'world' || !w?.view) return; if (w.zoomTo(z, w.seaAt(this.camera, x, y))) this.hud.labels(w.spots(this.camera, innerWidth, innerHeight)); this.hud.zoomed(w.zoom); }
+  /** Dragging the zoomed map: what was under the finger stays under it. */
+  dragMap(from, x, y) { const w = this.world; if (this.mode !== 'world' || w.zoom <= 1) return; w.look(this.camera); w.move(from.clone().sub(w.seaAt(this.camera, x, y))); w.look(this.camera); }
   /** A tap on an island: the dragon flies there first, and then the island opens. */
   async visit(land) {
     const w = this.world; if (this.mode !== 'world' || w.trip) return; if (!w.isOpen(land)) { this.sound.hmm(); this.hud.closed(land); return; }
-    const my = this.run; if (land !== w.at) { this.sound.shimmer(); this.dragon.wings = 1; this.hud.flying(land); await w.fly(land); if (my !== this.run) return; this.sound.fanfare(); } this.hud.show('world'); this.hud.island(land);
+    const my = this.run; if (land !== w.at) { this.sound.shimmer(); this.dragon.wings = 1; this.hud.flying(land); await w.fly(land); if (my !== this.run) return; this.sound.fanfare(); this.hud.labels(w.spots(this.camera, innerWidth, innerHeight)); } this.hud.show('world'); this.hud.island(land);
   }
 
   // ---- Buttons
@@ -423,7 +427,7 @@ class Game {
     if (this.mini) { this.mini.update(dt); this.mini?.draw(); }
     this.time += dt; const T = this.time, d = this.dragon, g = d.group;
     const due = this.timers.filter((x) => x.at <= T); if (due.length) { this.timers = this.timers.filter((x) => x.at > T); due.forEach((x) => x.done()); }
-    if (this.mode === 'world') { d.size = 1.45; this.world.update(dt, T, d, this.kid, this.#rides); return; }
+    if (this.mode === 'world') { d.size = 1.45; this.world.update(dt, T, d, this.kid, this.#rides); this.world.look(this.camera); this.hud.moveLabels(this.world.spots(this.camera, innerWidth, innerHeight)); return; }
     if (this.mode === 'walk') {
       const k = this.keys, dir = (k.has('ArrowRight') || k.has('d') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') ? 1 : 0), left = this.leg ? this.leg.to - this.s : 0;
       const bridge = smooth(5, 0, Math.max(RIVER[0] - 1 - this.s, this.s - RIVER[1] - 1)), lim = lerp(3.4, 1.7, clamp(bridge, 0, 1));

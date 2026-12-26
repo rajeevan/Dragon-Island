@@ -9,6 +9,7 @@ import { CHOICE, button } from './pictures.js';
 import { PAPER, paper, paperSums } from './paper.js';
 import { mondayKey, weekHtml, weekReady } from './week.js';
 import { BOSSES } from './bosses.js';
+import { MOST as FAR } from './world.js';
 import { apple, canInstall, install, onChange } from './install.js';
 import { options } from './split.js';
 import { clamp } from './util.js';
@@ -63,14 +64,14 @@ export class Hud {
         <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div></div><button class="round pause" data-do="leave">${I.close}</button>
         <div class="closet"><div class="tabs" role="group"></div><div class="slots" role="group"></div><div class="items"></div><p class="tell" aria-live="polite"></p><button class="main" data-do="closet"></button></div>
       </section>
-      <section class="screen world" data-screen="world"><header><h2></h2><p aria-live="polite"></p></header><div class="isles"></div><button class="main" data-do="home"></button></section>
+      <section class="screen world" data-screen="world"><header><h2></h2><p aria-live="polite"></p></header><div class="isles"></div><div class="zoom"><button class="round" data-do="zoomIn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="round" data-do="zoomOut"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div><button class="main" data-do="home"></button></section>
       <div class="mini" hidden><canvas></canvas><header><p aria-live="polite"></p><button class="stop" data-do="enough"></button></header></div>
       <section class="screen sheet" data-screen="sheet"><div class="card"></div></section>
       <div class="bubbles"></div>
       <div class="confetti" aria-hidden="true"></div>`;
     this.$ = (q) => root.querySelector(q); this.card = this.$('.card'); this.over = this.$('.sheet');
     const acts = {
-      start: () => game.start(), map: () => game.openWorld(), isle: (b) => game.visit(+b.dataset.n), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
+      start: () => game.start(), map: () => game.openWorld(), isle: (b) => { if (!this.dragged) game.visit(+b.dataset.n); }, zoomIn: () => game.zoomMap(game.world.zoom * 1.6), zoomOut: () => game.zoomMap(game.world.zoom / 1.6), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
       ok: () => this.done?.(true), more: () => this.done?.(false), enough: () => game.mini?.finish(), limit: (b) => { game.save.data.limit = +b.dataset.v; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, way: (b) => this.onWay?.(b.dataset.v), jump: (b) => this.onJump?.(+b.dataset.n), install: async () => { if (apple()) { this.sheet(`<h2>${t('install')}</h2><p class="how">${t('installApple')}</p><button class="main" data-do="shut">${t('ok')}</button>`); return; } await install(); }, answer: (b) => { if (!this.locked) this.onAnswer?.(+b.dataset.n, b); }, boss: (b) => { this.shut(); game.playBoss(+b.dataset.n); }, quest: (b) => { this.shut(); game.playQuest(+b.dataset.n); }, week: (b) => { this.card.querySelector('.week').innerHTML = weekHtml(game, +b.dataset.v); }, print: () => this.#print(), paper: () => this.#savePaper(), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
       resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
@@ -78,7 +79,7 @@ export class Hud {
       switch: (b) => { const d = game.save.data, k = b.dataset.v; d[k] = d[k] === false; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, ask: () => this.report(true), keep: () => this.report(), key: (b) => this.onKey?.(b.dataset.k), erase: () => { this.shut(); game.erase(); },
     };
     const press = (e) => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { game.sound.start(); if (b.dataset.do !== 'answer') game.sound.tap(); acts[b.dataset.do](b); } };
-    root.addEventListener('click', press);
+    root.addEventListener('click', press); this.#mapHands();
     addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && game.mode === 'dress') { this.leave(); return; }
       if (e.key === 'Escape') this.over.classList.contains('on') ? (this.closable && (this.shut(), game.resume())) : game.pause();
@@ -342,11 +343,32 @@ export class Hud {
   paused() { const m = this.game.save.data.muted; this.sheet(`<h2>${t('break')}</h2><button class="main" data-do="resume">${t('on')}</button><button class="quiet" data-do="mute">${m ? I.muted : I.sound}${t(m ? 'soundOff' : 'soundOn')}</button><button class="quiet" data-do="home">${t('home')}</button>`); }
   /** The names on the map, which are also the buttons. */
   labels(spots) {
-    const w = this.game.world, d = this.game.save.data; this.$('.isles').innerHTML = t('lands').map((name, i) => { const { x, y, r, base } = spots[i], n = clamp(d.done - i * PER_ISLAND, 0, PER_ISLAND), open = w.isOpen(i); return `<button data-do="isle" data-n="${i}" class="${open ? '' : 'shut'}" style="left:${x - r}px;top:${y - r * 0.9}px;width:${r * 2}px;height:${base - y + r * 0.9 + 26}px"><span>${open ? '' : I.lock}${name}<small>${open ? (d.boss?.[i] ? MEDAL : n === PER_ISLAND ? I.check : `${n} / ${PER_ISLAND}`) : ''}</small></span></button>`; }).join('');
+    // From far away only the island the dragon is on has its name; the others have a small sign. Close up every island has its name.
+    const w = this.game.world, d = this.game.save.data; this.$('.isles').innerHTML = t('lands').map((name, i) => { const n = clamp(d.done - i * PER_ISLAND, 0, PER_ISLAND), open = w.isOpen(i), sign = open ? (d.boss?.[i] ? MEDAL : n === PER_ISLAND ? I.check : `${n} / ${PER_ISLAND}`) : '', full = w.close || i === w.at; return `<button data-do="isle" data-n="${i}" class="${open ? '' : 'shut'}" aria-label="${name}"><span class="${full ? '' : 'dot'}">${full ? `${open ? '' : I.lock}${name}<small>${sign}</small>` : open ? (n === PER_ISLAND ? sign : i + 1) : I.lock}</span></button>`; }).join(''); this.moveLabels(spots); this.zoomed(w.zoom);
+  }
+  /** Two fingers zoom the map, one finger moves it once it is zoomed in. A drag is never a tap on an island. */
+  #mapHands() {
+    const box = this.$('.isles'), hands = new Map(); let pinch = null, drag = null;
+    const spread = () => { const [a, b] = [...hands.values()]; return [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+    box.addEventListener('pointerdown', (e) => { hands.set(e.pointerId, [e.clientX, e.clientY]); this.dragged = false; if (hands.size === 2) { pinch = { d: spread()[0], z: this.game.world.zoom }; drag = null; this.dragged = true; } else drag = { x: e.clientX, y: e.clientY, at: this.game.world.seaAt(this.game.camera, e.clientX, e.clientY) }; });
+    addEventListener('pointermove', (e) => {
+      if (!hands.has(e.pointerId)) return; hands.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pinch && hands.size === 2) { const [d, x, y] = spread(); this.game.zoomMap(pinch.z * (d / pinch.d), x, y); return; }
+      if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 9) { this.dragged = true; this.game.dragMap(drag.at, e.clientX, e.clientY); }
+    });
+    const up = (e) => { hands.delete(e.pointerId); if (hands.size < 2) pinch = null; if (!hands.size) { drag = null; setTimeout(() => { this.dragged = false; }, 0); } };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    box.addEventListener('wheel', (e) => { e.preventDefault(); this.game.zoomMap(this.game.world.zoom * Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY); }, { passive: false });
+  }
+  /** Keeps the names on their islands while the map moves. */
+  moveLabels(spots) {
+    this.$('.isles').querySelectorAll('button').forEach((b, i) => { const { x, y, r, base } = spots[i]; b.style.cssText = `left:${x - r}px;top:${y - r * 0.9}px;width:${r * 2}px;height:${base - y + r * 0.9 + 26}px`; });
     // No name runs off the screen.
-    for (const e of this.$('.isles').querySelectorAll('span')) { const { left, right } = e.getBoundingClientRect(), by = left < 6 ? 6 - left : Math.min(0, innerWidth - 6 - right); if (by) e.style.translate = `${by}px`; }
+    if (this.game.world.zoom > 1) return;
+    for (const e of this.$('.isles').querySelectorAll('span')) { e.style.translate = ''; const { left, right } = e.getBoundingClientRect(), by = left < 6 ? 6 - left : Math.min(0, innerWidth - 6 - right); if (by) e.style.translate = `${by}px`; }
   }
   closed() { const p = this.$('.world p'); p.textContent = t('islandLocked'); p.animate?.([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], { duration: 300 }); }
+  zoomed(z) { this.$('[data-do=zoomIn]').disabled = z >= FAR - 0.01; this.$('[data-do=zoomOut]').disabled = z <= 1; }
   flying(land) { this.$('.world p').textContent = t('flyTo', { land: t('lands', {}, land) }); this.$('.world').classList.add('away'); }
   /** One island, with its six stops. */
   island(l) {

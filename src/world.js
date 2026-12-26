@@ -9,12 +9,23 @@ import { PER_ISLAND } from './lessons.js';
 import { clamp, damp, makeRng, smooth } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TOP = 1.5, R = 7;
-/** Where the islands lie. They wind in rows: of five on a wide screen, of three on a tall one. */
-const places = (w, h) => LANDS.map((_, i) => {
-  const last = LANDS.length - 1;
-  if (w > h) { const row = Math.floor(i / 5), n = i % 5; return V(((row % 2 ? 4 - n : n) - 2) * clamp((w / h) * 11, 17, 24), 0, (Math.floor(last / 5) / 2 - row) * 23 + (n % 2 ? 2.5 : -2.5)); }
-  const row = Math.floor(i / 3), at = i === last && i % 3 === 0 ? 0 : (row % 2 ? 2 - (i % 3) : i % 3) - 1; return V(at * 17, 0, (Math.floor(last / 3) / 2 - row) * clamp((h / w) * 16, 20, 31) + (at ? 3 : -4));
-});
+/** Where the islands lie, with room between them for a bridge. They wind in rows: of five on a wide screen, of three on a tall one. */
+const places = (w, h) => { const per = w > h ? 5 : 3, rows = Math.ceil(LANDS.length / per); return LANDS.map((_, i) => {
+  const row = Math.floor(i / per), n = i % per, k = row % 2 ? per - 1 - n : n, mid = (per - 1) / 2;
+  return w > h ? V((k - mid) * 26, 0, ((rows - 1) / 2 - row) * 25 + (k % 2 ? 2.5 : -2.5)) : V((k - mid) * 22, 0, ((rows - 1) / 2 - row) * 26 + (k === 1 ? -2.5 : 2.5));
+}); };
+/** From this zoom on, the map shows every name and rope bridges; further out, stepping stones. */
+export const CLOSE = 1.45, MOST = 2.6;
+/** What joins two islands. It is whole once the next island is open; until then only the first part is there. */
+function bridge(rope, a, b, open) {
+  const k = new Kit(), d = b.clone().sub(a), len = Math.max(3, d.length() - R * 1.72), n = Math.max(3, Math.round(len / (rope ? 0.95 : 2.7))), last = open ? n : Math.ceil(n * 0.34);
+  const y = (u) => (rope ? 1.05 - Math.min(1.1, len * 0.09) * 4 * u * (1 - u) : -0.15);
+  if (rope) {
+    for (let i = 0; i <= last; i++) { const u = i / n; k.box(2.5, 0.26, 0.74, i % 2 ? '#d9a05c' : '#c98a48', { p: [0, y(u), -u * len], r: [0, Math.sin(i * 9) * 0.05, 0], low: '#8a5a33' }); }
+    for (const s of [-1, 1]) { for (const u of open ? [0, 1] : [0]) k.cyl(0.24, 0.3, 2.6, '#8a5a33', { p: [s * 1.35, 0.4, -u * len], seg: 8, low: '#5a3418' }).ball(0.34, '#ffd15a', { p: [s * 1.35, 3.1, -u * len] }); for (let i = 0; i < last; i++) { const u = (i + 0.5) / n; k.box(0.13, 0.13, len / n + 0.12, '#fff0cf', { p: [s * 1.35, y(u) + 1.5, -u * len], low: '#cda766' }); if (i % 2) k.box(0.09, 1.4, 0.09, '#fff0cf', { p: [s * 1.35, y(u) + 0.1, -u * len], low: '#cda766' }); } }
+  } else for (let i = 0; i <= last; i++) { const u = i / n; k.cyl(0.95, 1.1, 0.75, i % 2 ? '#fff0cf' : '#f0d9a8', { p: [Math.sin(i * 2.4) * 0.4, y(u), -u * len], seg: 11, low: '#b08a5a' }); }
+  const m = new THREE.Mesh(k.geometry(), paint), dir = d.clone().normalize(); m.castShadow = m.receiveShadow = true; m.position.copy(a).addScaledVector(dir, R * 0.86); m.rotation.y = Math.atan2(-dir.x, -dir.z); return m;
+}
 /** What makes an island easy to recognise. */
 const SIGNS = {
   palms: (k) => k.cyl(1.5, 1.7, 0.4, '#c98f52', { p: [0, 0, -1], seg: 12 }).ball(1.1, '#fff0cf', { p: [0, 1.2, -1], s: [1, 1.25, 1], low: '#cda766' }),
@@ -47,32 +58,53 @@ export class World {
       const clouds = [[-3.4, 3.4, 1.6], [3.3, 2.8, 2.4], [0, 5.4, 0]].map((p) => { const m = new THREE.Mesh(cloud, paint); m.position.set(...p); return m; });
       parts.forEach((m) => { m.castShadow = m.receiveShadow = true; }); g.add(...parts, ...clouds); scene.add(g); return { g, parts, clouds };
     });
-    this.dots = Array.from({ length: (LANDS.length - 1) * 5 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff4d8' })); m.scale.y = 0.4; scene.add(m); return m; });
+    this.joins = []; this.zoom = 1; this.pan = V(0, 0, 0); this.close = false; this.view = null;
     this.wave = new THREE.Mesh(new Kit().add(new THREE.TorusGeometry(R * 1.2, 0.1, 5, 40).rotateX(Math.PI / 2), '#ffffff', { low: '#ffffff' }).geometry(), glow); scene.add(this.wave); this.at = 0; this.trip = null; this.p = V(0, 0, 0); this.yaw = REST;
   }
   /** Which islands are open, and where the dragon is. */
-  set(done, all, at) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || i * PER_ISLAND <= done; x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); }
+  set(done, all, at) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || i * PER_ISLAND <= done; x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); this.laid = null; }
   isOpen(i) { return this.isles[i].open; }
   /** Everything the camera has to keep in view, between the title and the buttons. */
   frame(camera, w, h) {
-    const wide = w > h; places(w, h).forEach((p, i) => this.isles[i].g.position.copy(p)); this.dots.forEach((m, n) => { const i = Math.floor(n / 5), u = 0.24 + (n % 5) * 0.13; m.position.lerpVectors(this.isles[i].g.position, this.isles[i + 1].g.position, u); m.position.y = 0.25; });
+    const wide = w > h; places(w, h).forEach((p, i) => this.isles[i].g.position.copy(p)); this.zoom = 1; this.pan.set(0, 0, 0); this.close = false; this.#bridges();
     const top = wide ? 60 : 92, bottom = wide ? 64 : 92, side = wide ? 26 : 10, dir = V(0, wide ? 1.15 : 2, 1).normalize(); camera.clearViewOffset(); const v = V(0, 0, 0), test = (D, shift) => {
       camera.position.copy(dir).multiplyScalar(D).add(V(0, 0, shift)); camera.lookAt(0, 0, shift); camera.updateMatrixWorld(); let x = 0, y0 = 1e9, y1 = -1e9;
       for (const { g } of this.isles) for (const [a, b, c] of [[-R, 0, 0], [R, 0, 0], [0, 7, -2], [0, -1, R + 3.4]]) { v.set(a, b, c).add(g.position).project(camera); x = Math.max(x, Math.abs(v.x) * w / 2); y0 = Math.min(y0, (1 - v.y) * h / 2); y1 = Math.max(y1, (1 - v.y) * h / 2); } return [x, y0, y1];
     };
     let D = 40; for (; D < 400; D += 2) { const [x, a, b] = test(D, 0); if (x < w / 2 - side && b - a < h - top - bottom) break; }
-    const [, a, b] = test(D, 0); camera.setViewOffset(w, h, 0, (a + b) / 2 - (top + h - bottom) / 2, w, h); camera.updateMatrixWorld();
+    const [, a, b] = test(D, 0); this.view = { D, dir, w, h, off: (a + b) / 2 - (top + h - bottom) / 2 }; this.look(camera);
   }
+  /** Bridges for the islands as they lie now: rope close up, stepping stones from far. */
+  #bridges() {
+    const key = `${this.close}${this.isles.map((x) => +x.open).join('')}${this.isles[1].g.position.x}`; if (key === this.laid) return; this.laid = key;
+    this.joins.forEach((m) => { m.removeFromParent(); m.geometry.dispose(); }); this.joins = this.isles.slice(1).map((x, i) => { const m = bridge(this.close, this.isles[i].g.position, x.g.position, x.open); this.scene.add(m); return m; });
+  }
+  /** Points the camera at the part of the map that is in view. */
+  look(camera) { const v = this.view; if (!v) return; camera.clearViewOffset(); camera.position.copy(v.dir).multiplyScalar(v.D / this.zoom).add(this.pan); camera.lookAt(this.pan); camera.setViewOffset(v.w, v.h, 0, v.off / this.zoom, v.w, v.h); camera.updateMatrixWorld(); }
+  /** Zooms around a point of the sea, so that what is under the fingers stays there. Returns true when the names or bridges change. */
+  zoomTo(z, at = null) {
+    const was = this.zoom; this.zoom = clamp(z, 1, MOST); if (at) this.pan.lerp(at, 1 - was / this.zoom); this.#keep(); const close = this.zoom >= CLOSE;
+    if (close === this.close) return false; this.close = close; this.#bridges(); return true;
+  }
+  /** Moves the view by what was dragged, but never off the islands. */
+  move(by) { this.pan.add(by); this.#keep(); }
+  #keep() {
+    const ps = this.isles.map(({ g }) => g.position), f = 1 - 1 / this.zoom, x0 = Math.min(...ps.map((p) => p.x)), x1 = Math.max(...ps.map((p) => p.x)), z0 = Math.min(...ps.map((p) => p.z)), z1 = Math.max(...ps.map((p) => p.z));
+    this.pan.x = clamp(this.pan.x, (x0 + x1) / 2 - ((x1 - x0) / 2 + R) * f, (x0 + x1) / 2 + ((x1 - x0) / 2 + R) * f); this.pan.z = clamp(this.pan.z, (z0 + z1) / 2 - ((z1 - z0) / 2 + R) * f, (z0 + z1) / 2 + ((z1 - z0) / 2 + R) * f);
+  }
+  /** Where on the sea a point of the screen is. */
+  seaAt(camera, x, y) { const v = V((x / this.view.w) * 2 - 1, 1 - (y / this.view.h) * 2, 0.5).unproject(camera).sub(camera.position).normalize(); return camera.position.clone().addScaledVector(v, -camera.position.y / v.y).setY(0); }
   /** Where an island is on the screen: the middle, how wide it is, and where its label goes. */
   spots(camera, w, h) { return this.isles.map(({ g }) => { const p = (x, y, z) => { const v = V(x, y, z).add(g.position).project(camera); return [(v.x + 1) * w / 2, (1 - v.y) * h / 2]; }, [x, y] = p(0, 0.5, 0), [r] = p(R, 0, 0), [, base] = p(0, 0, R); return { x, y, r: r - x, base }; }); }
   /** Resolves when the dragon has landed. */
-  fly(to) { if (to === this.at) return Promise.resolve(); return new Promise((done) => { const d = this.isles[to].g.position.distanceTo(this.isles[this.at].g.position); this.trip = { from: this.at, to, t: 0, long: clamp(d / 13, 1.6, 3.6), done }; }); }
+  fly(to) { if (to === this.at) return Promise.resolve(); if (this.zoom > 1) this.follow = true; return new Promise((done) => { const d = this.isles[to].g.position.distanceTo(this.isles[this.at].g.position); this.trip = { from: this.at, to, t: 0, long: clamp(d / 13, 1.6, 3.6), done }; }); }
   update(dt, t, dragon, kid, riding) {
     this.time.value = t; const spotOf = (i) => V(0, TOP, 2.9).add(this.isles[i].g.position), trip = this.trip; let up = 0;
     if (trip) {
       trip.t += dt / trip.long; const u = smooth(0, 1, trip.t), a = spotOf(trip.from), b = spotOf(trip.to); this.p.lerpVectors(a, b, u); up = Math.min(1, Math.sin(clamp(trip.t, 0, 1) * Math.PI) * 2.2); this.p.y += Math.sin(u * Math.PI) * 6.5;
       const want = trip.t > 0.88 ? REST : Math.atan2(-(b.x - a.x), -(b.z - a.z)); this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-8 * dt));
-      if (trip.t >= 1) { this.at = trip.to; this.trip = null; dragon.jump(); trip.done(); }
+      if (this.follow) { this.pan.lerp(this.p.clone().setY(0), 1 - Math.exp(-5 * dt)); this.#keep(); }
+      if (trip.t >= 1) { this.at = trip.to; this.trip = null; this.follow = false; dragon.jump(); trip.done(); }
     } else { this.p.copy(spotOf(this.at)); this.yaw = damp(this.yaw, REST, 6, dt); }
     dragon.group.position.copy(this.p); dragon.group.rotation.set(up * -0.12, this.yaw, 0); dragon.flying = up; dragon.update(dt, t, { speed: 0, turn: 0 }); dragon.group.updateMatrixWorld(true);
     if (kid.group.visible) kid.update(dt, t, { ground: spot(this.p.clone().add(V(2.6, 0, 0.6)), Math.PI), seat: { p: dragon.seat.getWorldPosition(V(0, 0, 0)), q: dragon.seat.getWorldQuaternion(new THREE.Quaternion()) }, riding: riding || trip ? 'now' : false });
