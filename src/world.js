@@ -28,6 +28,7 @@ const SIGNS = {
   clock: (k) => { k.box(2.6, 4.4, 2.2, '#e6d0a8', { p: [0, 0, -1], low: '#c2a06c' }).add(new THREE.ConeGeometry(2.05, 2.2, 4), '#1f93b2', { p: [0, 5.5, -1], r: [0, Math.PI / 4, 0], low: '#11607a' }).cyl(1.15, 1.15, 0.22, '#ffd15a', { centered: true, p: [0, 3.1, 0.14], r: [Math.PI / 2, 0, 0], seg: 18, low: '#e0922a' }).cyl(0.95, 0.95, 0.26, '#fffaf0', { centered: true, p: [0, 3.1, 0.16], r: [Math.PI / 2, 0, 0], seg: 18, low: '#fffaf0' }).box(0.14, 0.65, 0.08, '#1f93b2', { p: [0, 3.1, 0.34] }).box(0.14, 0.45, 0.08, '#f0602a', { p: [0.16, 3.1, 0.36], r: [0, 0, -1.2] }); },
 };
 
+const REST = Math.PI - 0.75; // how the dragon stands on an island: half turned, so the child on its back can be seen
 export class World {
   constructor() {
     const scene = (this.scene = new THREE.Scene()); scene.background = new THREE.Color('#7fd0f0'); this.time = { value: 0 }; scene.add(sea(this.time, LANDS[0].sea), new THREE.HemisphereLight('#d9efff', '#e8b874', 1.8));
@@ -42,7 +43,7 @@ export class World {
       parts.forEach((m) => { m.castShadow = m.receiveShadow = true; }); g.add(...parts, ...clouds); scene.add(g); return { g, parts, clouds };
     });
     this.dots = Array.from({ length: (LANDS.length - 1) * 5 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff4d8' })); m.scale.y = 0.4; scene.add(m); return m; });
-    this.wave = new THREE.Mesh(new Kit().add(new THREE.TorusGeometry(R * 1.2, 0.1, 5, 40).rotateX(Math.PI / 2), '#ffffff', { low: '#ffffff' }).geometry(), glow); scene.add(this.wave); this.at = 0; this.trip = null; this.p = V(0, 0, 0); this.yaw = Math.PI;
+    this.wave = new THREE.Mesh(new Kit().add(new THREE.TorusGeometry(R * 1.2, 0.1, 5, 40).rotateX(Math.PI / 2), '#ffffff', { low: '#ffffff' }).geometry(), glow); scene.add(this.wave); this.at = 0; this.trip = null; this.p = V(0, 0, 0); this.yaw = REST;
   }
   /** Which islands are open, and where the dragon is. */
   set(done, all, at) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || i * PER_ISLAND <= done; x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); }
@@ -65,9 +66,9 @@ export class World {
     this.time.value = t; const spotOf = (i) => V(0, TOP, 2.9).add(this.isles[i].g.position), trip = this.trip; let up = 0;
     if (trip) {
       trip.t += dt / trip.long; const u = smooth(0, 1, trip.t), a = spotOf(trip.from), b = spotOf(trip.to); this.p.lerpVectors(a, b, u); up = Math.min(1, Math.sin(clamp(trip.t, 0, 1) * Math.PI) * 2.2); this.p.y += Math.sin(u * Math.PI) * 6.5;
-      const want = trip.t > 0.88 ? Math.PI : Math.atan2(-(b.x - a.x), -(b.z - a.z)); this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-8 * dt));
+      const want = trip.t > 0.88 ? REST : Math.atan2(-(b.x - a.x), -(b.z - a.z)); this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-8 * dt));
       if (trip.t >= 1) { this.at = trip.to; this.trip = null; dragon.jump(); trip.done(); }
-    } else { this.p.copy(spotOf(this.at)); this.yaw = damp(this.yaw, Math.PI, 6, dt); }
+    } else { this.p.copy(spotOf(this.at)); this.yaw = damp(this.yaw, REST, 6, dt); }
     dragon.group.position.copy(this.p); dragon.group.rotation.set(up * -0.12, this.yaw, 0); dragon.flying = up; dragon.update(dt, t, { speed: 0, turn: 0 }); dragon.group.updateMatrixWorld(true);
     if (kid.group.visible) kid.update(dt, t, { ground: spot(this.p.clone().add(V(2.6, 0, 0.6)), Math.PI), seat: { p: dragon.seat.getWorldPosition(V(0, 0, 0)), q: dragon.seat.getWorldQuaternion(new THREE.Quaternion()) }, riding: riding || trip ? 'now' : false });
     this.wave.position.copy(this.isles[this.trip?.to ?? this.at].g.position).setY(0.15); this.wave.scale.setScalar(1 + Math.sin(t * 2.5) * 0.03);

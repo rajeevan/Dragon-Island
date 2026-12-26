@@ -106,10 +106,13 @@ export class Dragon {
     this.zs = [0, 1, 2].map(() => { const k = new Kit(), b = (p, s, r = 0) => k.add(new THREE.BoxGeometry(...s), '#ffffff', { p, r: [0, 0, r], low: '#cfe6ff' }); b([0, 0.3, 0], [0.66, 0.14, 0.12]); b([0, -0.3, 0], [0.66, 0.14, 0.12]); b([0, 0, 0], [0.8, 0.14, 0.12], -0.84); const m = k.mesh(paint, false); m.visible = false; this.group.add(m); return m; });
   }
   yawn() { this.gape = 1; }
+  /** A high seat: the child looks over the dragon's head and hat, so its face stays free when the dragon leans forward to fly. */
   #saddle() {
-    const k = new Kit(); k.ball(0.62, '#b5713f', { s: [1, 0.3, 1], low: '#7d4a28', seg: 18, rows: 10 }).ball(0.3, '#d99a5c', { p: [0, 0.2, 0.5], s: [1.5, 1, 0.5], low: '#a5683a' }).add(new THREE.TorusGeometry(0.6, 0.06, 8, 24).rotateX(Math.PI / 2), GOLD, { p: [0, 0.02, 0], low: '#e0922a' });
-    this.saddle = k.mesh(paint); this.saddle.position.set(0, 1.82, 0.78); this.saddle.rotation.x = 0.62; this.saddle.visible = this.saddled ?? false; this.body.add(this.saddle);
-    this.seat = new THREE.Object3D(); this.seat.position.set(0, 2.02, 0.84); this.body.add(this.seat);
+    const k = new Kit();
+    k.ball(0.74, '#f2385a', { p: [0, -0.6, -0.46], s: [1, 0.4, 1], r: [0.62, 0, 0], low: '#b81f40', seg: 18, rows: 10 }).cyl(0.4, 0.52, 0.62, '#a5683a', { p: [0, -0.6, -0.3], r: [0.4, 0, 0], low: '#7d4a28', seg: 16 });
+    k.ball(0.62, '#b5713f', { s: [1, 0.3, 1], r: [0.2, 0, 0], low: '#7d4a28', seg: 18, rows: 10 }).ball(0.3, '#d99a5c', { p: [0, 0.16, 0.52], s: [1.5, 1, 0.5], low: '#a5683a' }).add(new THREE.TorusGeometry(0.6, 0.06, 8, 24).rotateX(Math.PI / 2), GOLD, { p: [0, 0.02, 0], r: [0.2, 0, 0], low: '#e0922a' });
+    this.saddle = k.mesh(paint); this.saddle.position.set(0, 2.38, 1.3); this.saddle.visible = this.saddled ?? false; this.body.add(this.saddle);
+    this.seat = new THREE.Object3D(); this.seat.position.set(0, 2.6, 1.32); this.body.add(this.seat);
   }
   #egg(c) {
     const on = this.shell?.visible ?? false, n = this.cracked ?? 0;
