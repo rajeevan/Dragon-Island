@@ -1,4 +1,5 @@
 // Every screen and button. The game tells it what to show; it answers with promises.
+import { Steps } from './steps.js';
 import { clockSvg, formatTime } from './clock.js';
 import { LIMITS } from './energy.js';
 import { LANG, language, lessonName, sign, t } from './lang.js';
@@ -135,7 +136,7 @@ export class Hud {
   }
   /** Shows a sum. `on.answer(n)` returns true when right. */
   ask(q, choices, on) {
-    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking'); this.$('.ways').hidden = true; this.$('.clock-box').hidden = true; this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
+    const box = this.$('.ask'); box.classList.toggle('on', !!q); box.classList.remove('bow', 'choosing', 'lining', 'clocking', 'guided', 'over'); this.$('.ways').hidden = true; this.$('.clock-box').hidden = true; this.onWay = this.onJump = this.again = null; this.onAnswer = this.onHelp = this.onKey = this.guiding = null; this.$('.split').hidden = true; if (!q) { this.speech.stop(); return; }
     this.$('.why').textContent = q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = !['reminder', 'again'].includes(q.why);
     const isClock = q.op === 't', deltaText = q.b >= 60 ? t(q.b === 60 ? 'clockHour' : 'clockHours', { n: q.b / 60 }) : t('clockMin', { n: q.b });
     this.$('.sum b').innerHTML = isClock ? (q.b ? `+ ${deltaText} = <i>?</i>` : `<i>?</i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
@@ -183,25 +184,23 @@ export class Hud {
   }
   /** Works a sum out in the small steps of src/split.js the child fills in. `on.step(part)` moves the picture, `on.slip()` is a wrong pick, `on.answer(n)` ends it. */
   guide(q, on) {
-    const { of, parts, steps, near, rest, left } = q.split, box = this.$('.split'), a = this.$('.answers'), line = (s, got) => { const n = (k) => (k === s.ask ? `<i class="${got ? 'got' : ''}">${got ? s[k] : '?'}</i>` : s[k]), sum = `${n('a')} ${sign(s.op)} ${n('b')}`; return s.whole ? `${n('c')} = ${sum}` : `${sum} = ${n('c')}`; };
-    this.onAnswer = this.onKey = null; this.$('.sum i').textContent = '?'; a.classList.remove('keys', 'sums'); box.hidden = false; this.helpLabel(this.secret ? null : 3); box.classList.toggle('plain', !parts);
-    const show = (at) => {
-      // The two legs of the number fill in as soon as they are known.
-      const legs = parts?.map((p, i) => (at > (steps[0].ask === 'b' && steps[1].ask === 'b' ? i : i ? 0 : -1) ? p : '?'));
-      box.innerHTML = `${!parts ? '' : `<div class="legs"><b>${of}</b><svg viewBox="0 0 100 26" aria-hidden="true"><path d="M44 2 24 24M56 2l20 22"/></svg><span>${legs[0]}</span><span>${legs[1]}</span></div>`}<ol>${steps.map((s, i) => `<li class="${i === at ? 'here' : i < at ? 'did' : 'later'}">${i > at ? '&nbsp;' : line(s, i < at)}</li>`).join('')}</ol>`;
-    };
+    const { of, steps, near, rest, left } = q.split, box = this.$('.split'), a = this.$('.answers'), color = COLORS[this.game.painted]?.main;
+    // The sum itself becomes a small reminder, so the step is the biggest thing to see.
+    this.onAnswer = this.onKey = this.onHelp = null; this.$('.sum i').textContent = '?'; a.classList.remove('keys', 'sums'); a.innerHTML = ''; box.hidden = false; this.$('.ask').classList.add('guided'); this.helpLabel(this.secret ? null : 3); this.words('');
+    box.innerHTML = '<svg aria-hidden="true"></svg>'; const picture = new Steps(box.firstChild, q, { color, words: { tens: t('tensWord'), ones: t('onesWord'), later: t('laterWord') } }), soon = (at, ms) => { clearTimeout(this.stepTime); this.stepTime = setTimeout(() => { if (this.guiding === q) go(at); }, ms); };
     const go = (at) => {
-      const s = steps[at]; let slips = 0; a.classList.remove('keys'); this.onKey = null; show(at); on.step(s.part); this.words(t(s.say, { ...s, of, ten: s.c, rest, left, near, table: q.b, x: sign('x') }));
+      const s = steps[at]; let slips = 0; a.classList.remove('keys'); this.onKey = null; picture.show(at); on.step(s.part); this.words(t(s.say, { ...s, of, ten: s.c, rest, left, near, table: q.b, x: sign('x') }));
       const read = (b) => t(s.op === '+' ? 'sayPlus' : s.op === '-' ? 'sayMinus' : 'sayTimes', { a: s.a, b }); this.sayNow = () => this.say(s.ask === 'b' ? t('sayMissing', { sum: read(t('what')), answer: s.c }) : t('howMuch', { sum: read(s.b) }));
       a.innerHTML = options(s).map((n) => `<button data-do="answer" data-n="${n}">${n}</button>`).join(''); this.onHelp = () => { if (!this.secret) this.point(s.want); };
       const check = this.onAnswer = (n, b) => {
-        if (n !== s.want && this.secret) { on.slip(); this.#keys(box.querySelector('.here i'), check); return; }
+        if (n !== s.want && this.secret) { on.slip(); this.#keys([...box.querySelectorAll('.slot text')].at(-1), check); return; }
         if (n !== s.want) { b.classList.add('wrong'); b.disabled = true; on.slip(); if (++slips > 1) this.point(s.want); return; }
-        b?.classList.add('right'); if (at < steps.length - 1) { on.good(at); this.onAnswer = this.onKey = null; show(at + 1); const el = box.querySelector('.here'); el.className = 'later'; el.innerHTML = '&nbsp;'; clearTimeout(this.stepTime); this.stepTime = setTimeout(() => { if (this.guiding === q) go(at + 1); }, 650); return; }
-        this.guiding = null; show(steps.length); this.$('.sum i').textContent = n; this.$('.sum i').className = 'got'; this.onAnswer = this.onHelp = this.onKey = null; on.answer(n);
+        b?.classList.add('right'); picture.show(at, true); this.onAnswer = this.onHelp = this.onKey = null;
+        if (at < steps.length - 1) { on.good(at); soon(at + 1, 1100); return; }
+        this.guiding = null; this.$('.ask').classList.add('over'); this.$('.sum i').textContent = n; this.$('.sum i').className = 'got'; on.answer(n);
       };
     };
-    this.guiding = q; go(0);
+    this.guiding = q; picture.show(-1); soon(0, 1000);
   }
   /** 0 to 2 is how much of the picture is there. 3: a sum in small steps. 'ways': a sum with a choice of helpers. 'hint': one from the tables. */
   helpLabel(help) { this.$('.help').textContent = t(help === 'ways' ? 'helpMe' : help === 'hint' ? 'hint' : help === 2 ? 'count' : 'show'); this.$('.help').hidden = help === null; }
