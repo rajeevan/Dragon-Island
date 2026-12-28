@@ -98,3 +98,9 @@ export const SHAPE_LAND = {
   peaks: [{ x: 160, z: -680, size: 0.9, color: '#a890e0', low: '#5f7fb8', tip: '#ffe08a' }, { x: -200, z: -620, size: 0.6, color: '#8fd07a', low: '#4f9a4a', tip: '#fff0cf' }],
 };
 export const SHAPES = LANDS.length;
+/** Challenge Island: one big island where the boss dragon of every island lives. It brings its own land (src/challenge.js), so the usual path is left out. On the map it comes after Shape Island. */
+export const CHALLENGE_LAND = {
+  ...LANDS[0], seed: 2028, plants: 'palms', sign: 'crown', bare: true,
+  peaks: [{ x: -260, z: -720, size: 0.9, color: '#c9764a', low: '#7ab54a', tip: '#ffb53a', smoke: true }, { x: 320, z: -640, size: 0.7, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }],
+};
+export const CHALLENGE = LANDS.length + 1;

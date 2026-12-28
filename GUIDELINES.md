@@ -56,6 +56,16 @@ All text lives in `src/lang.js`. English, Dutch and German have exactly the same
 - The friendly monster comes once per island, halfway. It asks 3 sums from the next island. With 2 right the first time, in time, the child skips to the next island.
 - During "feed the dragon", the boss and the extra challenge, the dragon faces the child and doesn't turn.
 
+## Challenge Island
+
+- One big island where the big dragon of every island lives. A road sign shows the island's name and its kind of sums. The big dragons are friendly and each one looks like its own island.
+- No menus to choose from. The child moves the dragon by holding a finger on the island and dragging; the dragon walks to the spot under the finger. Arrows round the dragon show this until the first drag. Moving must be smooth, with no bouncing at the edge of a path.
+- The signs only point the way. Flying is allowed anywhere, and flying back to the square is a choice, never needed.
+- Three easy warm-up gates come before each big dragon, then its hardest sums. Once the first gate is answered, the rest (the other gates and the big dragon) follows by itself.
+- Flying never skips the warm-ups: flying over closed gates lands the dragon at the first one.
+- After a big dragon the child walks back on their own. The big dragon must not block the view of the way back.
+- A road opens when its island is finished. Only the first medal of each big dragon pays.
+
 ## Look and feel
 
 - Colours and style follow the TourBus game.

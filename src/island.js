@@ -261,7 +261,8 @@ export class Island {
     land = typeof index === 'object' ? index : LANDS[index]; this.index = index;
     const scene = (this.scene = new THREE.Scene()); scene.fog = new THREE.Fog(land.sky.fog, 130, 900);
     this.time = { value: 0 };
-    this.sky = sky(scene); scene.add(ground(), path(), sea(this.time)); plants(scene); this.smoke = peaks(scene); if (land.lava) scene.add(lava(this.time)); if (land.stars) stars(this.sky);
+    // A bare island (Challenge Island) brings its own land, and only borrows the sky, the sea and the light.
+    this.sky = sky(scene); scene.add(sea(this.time)); if (!land.bare) { scene.add(ground(), path()); plants(scene); } this.smoke = peaks(scene); if (land.lava) scene.add(lava(this.time)); if (land.stars) stars(this.sky);
     scene.add(new THREE.HemisphereLight('#d9efff', land.below, 1.75));
     const sun = (this.sun = new THREE.DirectionalLight(land.sun, 2.5)); this.sunDir = new THREE.Vector3(-0.55, 0.78, 0.5).normalize();
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);

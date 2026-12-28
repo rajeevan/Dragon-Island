@@ -55,7 +55,7 @@ const boulder = () => { const k = new Kit(); k.add(new THREE.IcosahedronGeometry
 const penguin = () => { const k = new Kit(); k.ball(0.72, '#3f5f8f', { p: [0, 0.85, 0], s: [1, 1.2, 0.9], low: '#27406a', seg: 16, rows: 12 }).ball(0.58, '#ffffff', { p: [0, 0.78, 0.22], s: [0.95, 1.15, 0.85], low: '#e3eef7', seg: 14, rows: 10 }); eyes(k, 1.32, 0.52, 0.09, 0.2); k.add(new THREE.ConeGeometry(0.13, 0.3, 7), '#ff9d2e', { p: [0, 1.12, 0.78], r: [Math.PI / 2, 0, 0] }); for (const s of [-1, 1]) k.ball(0.26, '#3f5f8f', { p: [s * 0.74, 0.85, 0], s: [0.4, 1.7, 0.8], r: [0, 0, s * 0.35], low: '#27406a', seg: 8, rows: 7 }).ball(0.22, '#ff9d2e', { p: [s * 0.3, 0.06, 0.3], s: [1, 0.4, 1.4], seg: 8, rows: 5 }); return k.geometry(); };
 
 // One distinct monster theme per island: palette + one silhouette/texture feature.
-const MONSTERS = [
+export const MONSTERS = [
   { body: '#f06a4a', low: '#a83622', belly: '#ffe6b8', bellyLow: '#f0be74', foot: '#d98a3a', footLow: '#8a4f20', horn: '#ffd15a', hornLow: '#e0922a', feat: 'leaf' },
   { body: '#4fa84a', low: '#266b30', belly: '#e2f4a8', bellyLow: '#a8cc62', foot: '#a5643a', footLow: '#6d3c20', horn: '#f7dd78', hornLow: '#c9a038', feat: 'spots' },
   { body: '#e8a83a', low: '#b06e1c', belly: '#fff4cf', bellyLow: '#e8c882', foot: '#c9502a', footLow: '#8a2e14', horn: '#fff0c0', hornLow: '#d9b468', feat: 'straw' },

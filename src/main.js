@@ -6,12 +6,13 @@ import { Dragon } from './dragon.js';
 import { HangingClock, HangingPicture } from './hangclock.js';
 import { Hud } from './hud.js';
 import { Kid, spot } from './kid.js';
-import { Island, RIVER, STOPS_AT, onPath } from './island.js';
+import { GROUND, Island, RIVER, STOPS_AT, onPath } from './island.js';
 import { deviceLanguage, setLanguage, t } from './lang.js';
 import { finished, payBack, payExtra, payPath, payPiece, payReview, payStop, present, taken } from './earn.js';
 import { Energy, HASTY } from './energy.js';
 import { History, dayKey } from './history.js';
-import { LANDS, SHAPES, SHAPE_LAND } from './lands.js';
+import { CHALLENGE, CHALLENGE_LAND, LANDS, SHAPES, SHAPE_LAND } from './lands.js';
+import { ChallengeRun } from './challenge.js';
 import { ShapeRun } from './shapes.js';
 import { levelFor } from './shapelogic.js';
 import { EXTRA, LESSONS, PER_ISLAND, SUMS, ahead, before, formsOf, hangs, shoots } from './lessons.js';
@@ -60,10 +61,12 @@ class Game {
   /** Builds one island and puts the dragon on it. */
   #build(land) {
     const back = () => { this.scene = this.island.scene; this.scene.add(this.dragon.group, this.kid.group); }; if (this.land === land) { if (this.scene !== this.island.scene) back(); return; }
-    if (this.island) { for (const x of [this.dragon, this.kid, this.board, this.archery, this.clock, this.pic]) x.group.removeFromParent(); this.island.dispose(); }
+    this.#drop();
     this.land = land; this.island = new Island(land); this.scene = this.island.scene; this.stops = makeStops(land); this.board.setLand(land); this.sparks = new Sparks(this.scene);
     this.scene.add(this.dragon.group, this.kid.group, this.board.group, this.archery.group, this.clock.group, this.pic.group, ...this.stops.map((s) => s.group)); this.clothe(); if (this.hud) this.resize();
   }
+  /** Takes everyone off the island that is built now, and frees it. */
+  #drop() { if (!this.island) return; for (const x of [this.dragon, this.kid, this.board, this.archery, this.clock, this.pic]) x.group.removeFromParent(); this.island.dispose(); this.cl = null; this.frame = null; }
   /** The same, behind a cover, because building holds up the page for a moment. */
   async #travel(go, land) {
     if (this.land === land) { this.#build(land); return; }
@@ -74,7 +77,7 @@ class Game {
     const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.fov = w > h ? 42 : 52; this.camera.updateProjectionMatrix();
     if (this.mode === 'world') { this.world.frame(this.camera, w, h); this.hud.labels(this.world.spots(this.camera, w, h)); }
-    if (this.mode === 'shapes') this.shapes?.resize();
+    if (this.mode === 'shapes') this.shapes?.resize(); if (this.mode === 'challenge') this.cl?.resize();
     if (this.board.show) this.#boardSpot(); this.mini?.resize();
     this.sparks.points.material.uniforms.px.value = (h * this.ratio) / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
   }
@@ -94,7 +97,7 @@ class Game {
   /** A tap on an island: the dragon flies there first, and then the island opens. */
   async visit(land) {
     const w = this.world; if (this.mode !== 'world' || w.trip) return; if (!w.isOpen(land)) { this.sound.hmm(); this.hud.closed(land); return; }
-    const my = this.run; if (land !== w.at) { this.sound.shimmer(); this.dragon.wings = 1; this.hud.flying(land); await w.fly(land); if (my !== this.run) return; this.sound.fanfare(); this.hud.labels(w.spots(this.camera, innerWidth, innerHeight)); } this.hud.show('world'); if (land === SHAPES) this.hud.shapeIsland(); else this.hud.island(land);
+    const my = this.run; if (land !== w.at) { this.sound.shimmer(); this.dragon.wings = 1; this.hud.flying(land); await w.fly(land); if (my !== this.run) return; this.sound.fanfare(); this.hud.labels(w.spots(this.camera, innerWidth, innerHeight)); } this.hud.show('world'); if (land === SHAPES) this.hud.shapeIsland(); else if (land === CHALLENGE) this.hud.challengeIsland(); else this.hud.island(land);
   }
 
   // ---- Buttons
@@ -132,7 +135,7 @@ class Game {
   wardrobe() { this.mode = 'dress'; this.look = null; this.hud.wardrobe(); }
 
   // ---- The story, written as a script. It is dropped when the child goes home.
-  #stopStory() { this.run++; this.facing = false; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; if (this.shapes) { this.shapes.stop(); this.shapes = null; } }
+  #stopStory() { this.run++; this.facing = false; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; if (this.shapes) { this.shapes.stop(); this.shapes = null; } this.cl?.stop(); this.frame = null; }
   #story(script) {
     this.#stopStory(); const my = this.run, never = new Promise(() => {});
     // Every step passes through `go`, so an abandoned story never continues.
@@ -269,7 +272,7 @@ class Game {
     if (this.land !== SHAPES) {
       this.hud.cover(t('flyTo', { land: t('shapeIsland') })); await go(new Promise((r) => setTimeout(r, 550)));
       try {
-        if (this.island) { for (const x of [this.dragon, this.kid, this.board, this.archery, this.clock, this.pic]) x.group.removeFromParent(); this.island.dispose(); }
+        this.#drop();
         this.land = SHAPES; this.island = new Island(SHAPE_LAND); this.scene = this.island.scene; this.stops = []; this.sparks = new Sparks(this.scene); for (const h of this.sparks.hearts) { h.taken = true; h.m.visible = false; } this.scene.add(this.dragon.group, this.kid.group); this.clothe(); this.resize();
       } finally { this.cut = true; this.hud.cover(null); }
     } else { this.scene = this.island.scene; this.scene.add(this.dragon.group, this.kid.group); }
@@ -283,8 +286,41 @@ class Game {
       if (!again) return;
     }
   }
-  /** Words of praise, for Shape Island. */
+  /** Words of praise, for Shape Island and Challenge Island. */
   praise() { return this.#praise(); }
+  earn(n) { this.#earn(n); }
+  /** Challenge Island, the island where every big dragon lives. The child walks and flies there freely (src/challenge.js). */
+  playChallenge() { this.#story(async (go) => { await this.#challengeIsland(go); this.openWorld(); }); }
+  async #challengeIsland(go) {
+    const d = this.save.data; d.challenge ??= { best: {} };
+    if (this.land !== CHALLENGE || !this.cl) {
+      this.hud.cover(t('flyTo', { land: t('clIsland') })); await go(new Promise((r) => setTimeout(r, 550)));
+      try {
+        this.#drop(); this.land = CHALLENGE; this.island = new Island(CHALLENGE_LAND); this.scene = this.island.scene; this.stops = []; this.sparks = new Sparks(this.scene); for (const h of this.sparks.hearts) { h.taken = true; h.m.visible = false; }
+        this.cl = new ChallengeRun(this); this.scene.add(this.dragon.group, this.kid.group, this.board.group, this.clock.group, this.pic.group); this.clothe(); this.resize();
+      } finally { this.cut = true; this.hud.cover(null); }
+    } else { this.scene = this.island.scene; this.scene.add(this.dragon.group, this.kid.group, this.board.group, this.clock.group, this.pic.group); }
+    this.#dress(d.done); this.dragon.setEgg(false); this.board.hide(); this.hud.show('play'); this.hud.hearts(purse(d)); this.hud.progress(null); this.at = 0; this.mode = 'challenge';
+    await this.cl.play(go);
+  }
+  /** Challenge Island hands the dragon to the usual way of asking: it stands at `at` ({ x, z, yaw }), and `boss`, if there is one, stands still in front of it. */
+  stageAt(at, boss = null) {
+    this.frame = { x: at.x, z: at.z, yaw: at.yaw, s: 0 }; this.#place(0); this.at = 0; this.mode = 'story'; this.stage = true; this.facing = true; this.free = null; this.shift = 0; this.side = 0;
+    this.eye.copy(this.camera.position); this.aim.copy(this.camera.position).add(this.camera.getWorldDirection(V(0, 0, 0)).multiplyScalar(12));
+    this.boss = boss ? { d: boss, from: this.time, away: 0, still: true } : null; this.bossy = !!boss; this.learner.begin(null);
+  }
+  /** Asks the sums one by one, where the dragon stands. `label(k)` is the line over a sum, `boss` the name of who asks. Resolves to how many were right at the first try. */
+  async sumsHere(go, qs, { boss = null, label = null, by = null } = {}) {
+    const n = qs.length; let right = 0; this.hud.progress(0, n);
+    for (const [k, q] of qs.entries()) {
+      if (boss) Object.assign(q, { boss, help: q.pic ? Math.min(q.help, 1) : 0 }); if (label) q.label = label(k);
+      const wrong = await this.#sum(go, q); this.mode = 'story'; if (!wrong) right++; this.hud.progress((k + 1) / n, n); this.hud.cheer(this.#praise()); this.sound.count(k + 2);
+      if (by) { if (k % 2) by.jump(); else { by.chomp(); this.sparks.burst(by.mouth, 26, [[1, 0.45, 0.1], [1, 0.8, 0.2]], 1.6); } } this.kid.jump(); await go(this.wait(boss ? 1.2 : 0.7));
+    }
+    this.hud.progress(null); return right;
+  }
+  /** And back to walking freely. */
+  unstage() { this.boss = null; this.bossy = false; this.stage = false; this.facing = false; this.frame = null; this.hud.ask(null); this.hud.talk(null); this.board.hide(); this.mode = 'challenge'; }
   playQuest(land) { this.#story(async (go) => { await this.#back(go, land, 0); await this.#quest(go); this.openWorld(); }); }
   /** At the end of an island a big, friendly dragon asks about everything that was done there. It helps along, so it cannot be lost, and the medal is won once. */
   async #boss(go, again = false) {
@@ -303,6 +339,7 @@ class Game {
   #bossGone() { this.facing = false; if (this.boss) this.boss.d.group.removeFromParent(); this.boss = null; this.bossy = false; }
   /** The big dragon comes down from the sky, stands behind the others and flies off again. */
   #bossMoves(dt, T, p) {
+    if (this.boss.still) { this.boss.d.update(dt, T, { speed: 0, turn: 0 }); return; } // a big dragon of Challenge Island, that stays where it lives
     const { d, from, away } = this.boss, down = smooth(0, 1.9, T - from), up = away ? smooth(0, 1.4, T - away) : 0, high = (1 - down) * 13 + up * 15; const at = this.wide ? [1.9, -7] : [-1.2, -7.5];
     d.flying = high > 0.3 ? 1 : 0; d.group.position.copy(this.#near(at[0] - (1 - down) * 9 + up * 11, 2.32 + high, at[1] - high * 0.5)); d.group.rotation.set(0, p.yaw + Math.PI + (this.wide ? 0.05 : -0.1), 0); d.update(dt, T, { speed: 0, turn: 0 });
   }
@@ -387,7 +424,7 @@ class Game {
   }
   /** The bow and arrow puzzle: shoot the number that is missing, or both once the child is ahead and makes no mistakes. Resolves to the number of wrong shots once it is solved. */
   async #shoot(go, lesson) {
-    const d = this.save.data, ahead = d.bow >= CLEAN && !this.learner.misses, p = puzzle(lesson, (id) => ahead && this.learner.level(id) >= READY), how = t(p.slots === 1 ? 'aimOne' : 'aim'), A = this.archery, at = onPath(this.s); let hit = [], slips = 0, secret = d.hideAnswers === true, helped = false;
+    const d = this.save.data, ahead = d.bow >= CLEAN && !this.learner.misses, p = puzzle(lesson, (id) => ahead && this.learner.level(id) >= READY), how = t(p.slots === 1 ? 'aimOne' : 'aim'), A = this.archery, at = this.#on(this.s); let hit = [], slips = 0, secret = d.hideAnswers === true, helped = false;
     A.group.position.copy(this.#near(this.wide ? BESIDE.x : 0, 0, 0)); A.group.rotation.y = at.yaw; this.mode = 'shoot'; this.sound.shimmer(); A.set(p.numbers, this.wide);
     const numbers = () => hit.map((i) => p.numbers[i]), show = (state) => this.hud.shoot(p, numbers(), state);
     const hint = () => { let way = solution(p, hit); if (!way) { hit = []; A.again(); show(); way = solution(p); } A.glow([way.find((i) => !hit.includes(i))]); this.hud.words(t('fits')); };
@@ -424,16 +461,18 @@ class Game {
   // ---- Moving things
   #dress(done) { const w = Math.max(done, this.save.data.done) >= PER_ISLAND ? 1 : 0.4, size = SIZE[Math.min(6, done)]; Object.assign(this.dragon, { size, wantSize: size, wings: w, flying: 0 }); this.kid.group.scale.setScalar(1); this.clothe(); }
   #place(s) { this.s = s; this.lat = this.target = 0; this.speed = 0; this.turn = 0; this.flight = null; this.face = this.mode === 'title' ? 1 : 0; this.kid.ride = this.glide = 0; this.kidSide = 1; }
+  /** A place on the path, as onPath gives it. On Challenge Island there is no path: there `frame` is a straight one, through the spot where the dragon stands and the way it looks. */
+  #on(s, side = 0) { const f = this.frame; if (!f) return onPath(s, side); const u = s - f.s, c = Math.cos(f.yaw), n = Math.sin(f.yaw); return { x: f.x - n * u + c * side, y: GROUND, z: f.z - c * u - n * side, yaw: f.yaw }; }
   /** A point near the dragon, in the frame of the path. */
-  #near(x, y, z) { const p = onPath(this.s), c = Math.cos(p.yaw), s = Math.sin(p.yaw); return V(p.x + x * c + z * s, p.y + y, p.z - x * s + z * c); }
+  #near(x, y, z) { const p = this.#on(this.s), c = Math.cos(p.yaw), s = Math.sin(p.yaw); return V(p.x + x * c + z * s, p.y + y, p.z - x * s + z * c); }
   /** On the start screen and in the wardrobe, everyone stands still and looks at the player. */
   get calm() { return ['title', 'dress', 'world'].includes(this.mode); }
   /** Whether the clock or a picture hangs beside the dragon now. */
   get hung() { return this.clock.on || this.pic.on; }
   get wide() { return innerWidth > innerHeight; }
-  #clockSpot() { for (const c of [this.clock, this.pic]) { const p = onPath(this.s), [size, x, y, turn] = CLOCK[this.wide ? 'wide' : 'tall']; c.size = size; c.group.position.copy(this.#near(x, y, -0.8)); c.group.rotation.y = p.yaw + turn; } }
+  #clockSpot() { for (const c of [this.clock, this.pic]) { const p = this.#on(this.s), [size, x, y, turn] = CLOCK[this.wide ? 'wide' : 'tall']; c.size = size; c.group.position.copy(this.#near(x, y, -0.8)); c.group.rotation.y = p.yaw + turn; } }
   #boardSpot() {
-    const b = this.board, d = this.dragon, p = onPath(this.s); b.group.rotation.y = p.yaw;
+    const b = this.board, d = this.dragon, p = this.#on(this.s); b.group.rotation.y = p.yaw;
     const fit = this.wide ? Math.min(1, BESIDE.w / b.w, BESIDE.h / b.h) : 1; b.group.scale.setScalar(fit);
     b.low = this.wide ? 1 : d.inEgg ? 2.9 : 4.3 * d.size + d.tall; b.group.position.copy(this.#near(this.wide ? BESIDE.x : 0, b.low + (b.h * fit) / 2, -1.6));
   }
@@ -454,6 +493,7 @@ class Game {
     const due = this.timers.filter((x) => x.at <= T); if (due.length) { this.timers = this.timers.filter((x) => x.at > T); due.forEach((x) => x.done()); }
     if (this.mode === 'world') { d.size = 1.45; this.world.update(dt, T, d, this.kid, this.#rides); this.world.look(this.camera); this.hud.moveLabels(this.world.spots(this.camera, innerWidth, innerHeight)); return; }
     if (this.mode === 'shapes') { this.shapes?.update(dt, T); this.island.update(T, g.position, this.camera); return; }
+    if (this.cl) { this.cl.scenery(dt, T); if (this.mode === 'challenge') { this.cl.update(dt, T); this.island.update(T, g.position, this.camera); return; } }
     if (this.mode === 'walk') {
       const k = this.keys, dir = (k.has('ArrowRight') || k.has('d') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') ? 1 : 0), left = this.leg ? this.leg.to - this.s : 0;
       const bridge = smooth(5, 0, Math.max(RIVER[0] - 1 - this.s, this.s - RIVER[1] - 1)), lim = lerp(3.4, 1.7, clamp(bridge, 0, 1));
@@ -465,8 +505,8 @@ class Game {
     } else { this.speed = damp(this.speed, 0, 8, dt); this.turn = damp(this.turn, 0, 8, dt); this.lat = damp(this.lat, 0, 4, dt); }
     d.size = damp(d.size, d.wantSize, 2, dt);
     // The dragon turns to the child for a question, and to the path for everything else.
-    const ask = this.mode === 'ask'; this.face = damp(this.face, ask || this.facing || d.shell.visible || this.calm || (this.mode === 'story' && this.stops[this.at ?? 0].wantOpen) ? 1 : 0, 6, dt);
-    const p = onPath(this.s, this.lat), stand = ask && this.board.show ? 1 : 0; this.side = damp(this.side ?? 0, stand, 5, dt);
+    const ask = this.mode === 'ask'; this.face = damp(this.face, ask || this.facing || d.shell.visible || this.calm || (this.mode === 'story' && this.stops[this.at ?? 0]?.wantOpen) ? 1 : 0, 6, dt);
+    const p = this.#on(this.s, this.lat), stand = ask && this.board.show ? 1 : 0; this.side = damp(this.side ?? 0, stand, 5, dt);
     const kid = this.kid.group.visible, still = this.cut ? 1 : 1 - Math.exp(-5 * dt), aside = this.mode === 'shoot' && !this.wide ? -2.3 : kid && (this.calm || (ask && !stand && !this.wide)) ? (ask && this.hung ? -1.5 : -1.1) : 0; this.shift = lerp(this.shift, aside, still);
     const home = this.#near(this.shift - (this.wide ? 0 : 1.5 * this.side), 0, (this.wide ? 0 : 1.2) * this.side);
     if (this.mode === 'fly') {
@@ -478,10 +518,10 @@ class Game {
       // Once the dragon can fly, it glides low over the path instead of walking.
       const wings = this.save.data.done >= PER_ISLAND && !d.inEgg; this.glide = damp(this.glide, wings && this.mode === 'walk' && this.leg && this.leg.to - this.s > 7 ? 1 : 0, 3, dt);
       d.flying = Math.max(this.glide * 0.6, this.calm && wings ? 0.25 : 0);
-      g.position.set(home.x + (p.x - onPath(this.s).x), 2.32 + this.glide * (1.1 + Math.sin(T * 2) * 0.12), home.z + (p.z - onPath(this.s).z)); g.rotation.set(0, p.yaw + this.face * (Math.PI - (this.calm || !this.wide ? 0.25 : -0.35) * 1) - this.turn * 0.6, 0);
+      g.position.set(home.x + (p.x - this.#on(this.s).x), 2.32 + this.glide * (1.1 + Math.sin(T * 2) * 0.12), home.z + (p.z - this.#on(this.s).z)); g.rotation.set(0, p.yaw + this.face * (Math.PI - (this.calm || !this.wide ? 0.25 : -0.35) * 1) - this.turn * 0.6, 0);
     }
     // Over the river: hopping from stone to stone, or gliding high.
-    const over = this.stops[3], wet = this.mode === 'walk' ? clamp((Math.min(this.s - RIVER[0] + 2.5, RIVER[1] + 2.5 - this.s)) / 2.5, 0, 1) : 0; this.leap = wet * (over.hop ? Math.abs(Math.sin((this.s - RIVER[0]) * 1.12)) * 0.95 : over.air ? 1.9 : 0); g.position.y += this.leap;
+    const over = this.stops[3], wet = this.mode === 'walk' ? clamp((Math.min(this.s - RIVER[0] + 2.5, RIVER[1] + 2.5 - this.s)) / 2.5, 0, 1) : 0; this.leap = wet * (over?.hop ? Math.abs(Math.sin((this.s - RIVER[0]) * 1.12)) * 0.95 : over?.air ? 1.9 : 0); g.position.y += this.leap;
     if (this.outfit.trail && (this.mode === 'walk' || (this.mode === 'dress' && this.look === 'more'))) this.sparks.trail(this.outfit.trail, V(g.position.x, g.position.y + 0.8, g.position.z), T, dt);
     if (this.trick) { // A flip, a spin or a fountain of fire.
       const u = clamp((T - this.trick.from) / 2, 0, 1), e = smooth(0, 1, u), up = Math.sin(u * Math.PI); g.position.y += up * 3.2; d.flying = Math.max(d.flying, up * 0.4);
@@ -529,7 +569,7 @@ class Game {
     } else if (m === 'story') {
       const far = this.wide ? 1 : 1.5, open = this.stops[this.at]?.wantOpen, close = this.land === 0 && this.at === 0;
       eye = this.boss ? this.#near(1, 5, 12.5 * far) : close ? this.#near(1.5, 4, 10.5 * far) : open ? this.#near(3.4, 4.2, 9.5 * far) : this.#near(6.2, 6.2, 9.5 * far); aim = this.boss ? this.#near(-0.5, 3.6, -1) : close ? this.#near(0, 1.9, 0) : open ? this.#near(this.stops[this.at].aim ?? 0, 2.4, -1) : this.#near(this.stops[this.at]?.aim ?? 0.4, 1.4, this.at === 5 ? -5 : -6); off = [cr / 2, cb / 2 * 0.8];
-    } else if (m === 'walk') { const b = onPath(this.s - 9.5, this.lat * 0.5), a = onPath(this.s + 9, this.lat * 0.4); const far = this.wide ? 1 : 1.35; eye = V(lerp(a.x, b.x, far), 7.1 * (this.wide ? 1 : 1.12) + this.glide * 1.8, lerp(a.z, b.z, far)); aim = V(a.x, 2.6, a.z); rate = 5; }
+    } else if (m === 'walk') { const b = this.#on(this.s - 9.5, this.lat * 0.5), a = this.#on(this.s + 9, this.lat * 0.4); const far = this.wide ? 1 : 1.35; eye = V(lerp(a.x, b.x, far), 7.1 * (this.wide ? 1 : 1.12) + this.glide * 1.8, lerp(a.z, b.z, far)); aim = V(a.x, 2.6, a.z); rate = 5; }
     else if (m === 'fly') { // Stays close, so the child can be seen riding while the island turns below.
       const f = smooth(0, 2.5, this.flight), far = this.wide ? 1 : 1.35, e = this.#near(lerp(5, 7, f) * far, 0, lerp(11, 13, f) * far).sub(this.#near(0, 0, 0)); eye = g.clone().add(e); eye.y += lerp(2, 5.5, f); aim = g.clone(); aim.y += 1.6; rate = 4; }
     else { // Keep the dragon in the gap between the title and the buttons.
