@@ -132,7 +132,7 @@ class Game {
   wardrobe() { this.mode = 'dress'; this.look = null; this.hud.wardrobe(); }
 
   // ---- The story, written as a script. It is dropped when the child goes home.
-  #stopStory() { this.run++; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; if (this.shapes) { this.shapes.stop(); this.shapes = null; } }
+  #stopStory() { this.run++; this.facing = false; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; if (this.shapes) { this.shapes.stop(); this.shapes = null; } }
   #story(script) {
     this.#stopStory(); const my = this.run, never = new Promise(() => {});
     // Every step passes through `go`, so an abandoned story never continues.
@@ -288,7 +288,7 @@ class Game {
   playQuest(land) { this.#story(async (go) => { await this.#back(go, land, 0); await this.#quest(go); this.openWorld(); }); }
   /** At the end of an island a big, friendly dragon asks about everything that was done there. It helps along, so it cannot be lost, and the medal is won once. */
   async #boss(go, again = false) {
-    const d = this.save.data, land = this.land, { name, color, hat } = BOSSES[land]; if ((d.boss ??= {})[land] && !again) return;
+    const d = this.save.data, land = this.land, { name, color, hat } = BOSSES[land]; if ((d.boss ??= {})[land] && !again) return; this.facing = true;
     const B = (this.bigOne ??= new Dragon()); if (B.dressed !== land) { B.dressed = land; B.paint(color === this.painted ? 'gold' : color); B.setEgg(false); B.wear({ hat }); } Object.assign(B, { size: 1.75, wantSize: 1.75, wings: 1 }); this.scene.add(B.group); this.boss = { d: B, from: this.time, away: 0 };
     this.stage = this.bossy = true; this.free = null; this.sound.shimmer(); await go(this.wait(2.2)); this.sound.fanfare(); B.jump(); const n = 5;
     if (!(await go(this.hud.talk(t('bossAsk', { boss: name, n }), t('bossGo'), again ? '' : t('bossNo'))))) { this.boss.away = this.time; this.stage = this.bossy = false; await go(this.wait(1.6)); this.#bossGone(); return; }
@@ -300,7 +300,7 @@ class Game {
     this.stage = false; d.boss[land] ??= dayKey(Date.now()); this.#earn(payExtra(d, `b${land}`, land)); this.save.write(); this.sound.fanfare(); this.hud.confetti(); B.jump(); this.dragon.jump(); this.hud.progress(null);
     await go(this.hud.medal(name)); this.boss.away = this.time; this.sound.shimmer(); await go(this.wait(1.4)); this.#bossGone();
   }
-  #bossGone() { if (this.boss) this.boss.d.group.removeFromParent(); this.boss = null; this.bossy = false; }
+  #bossGone() { this.facing = false; if (this.boss) this.boss.d.group.removeFromParent(); this.boss = null; this.bossy = false; }
   /** The big dragon comes down from the sky, stands behind the others and flies off again. */
   #bossMoves(dt, T, p) {
     const { d, from, away } = this.boss, down = smooth(0, 1.9, T - from), up = away ? smooth(0, 1.4, T - away) : 0, high = (1 - down) * 13 + up * 15; const at = this.wide ? [1.9, -7] : [-1.2, -7.5];
@@ -308,7 +308,7 @@ class Game {
   }
   /** Beat your own time: eight sums from this island that the child knows. It does not count for the report, and nothing is lost by being slow. */
   async #quest(go) {
-    const d = this.save.data, land = this.land, lessons = LESSONS.slice(land * PER_ISLAND, (land + 1) * PER_ISLAND), L = this.learner, n = SUMS, time = (s) => t(s < 60 ? 'sec' : 'minSec', { n: s < 60 ? s : s % 60, m: Math.floor(s / 60) }); d.quests ??= {};
+    this.facing = true; const d = this.save.data, land = this.land, lessons = LESSONS.slice(land * PER_ISLAND, (land + 1) * PER_ISLAND), L = this.learner, n = SUMS, time = (s) => t(s < 60 ? 'sec' : 'minSec', { n: s < 60 ? s : s % 60, m: Math.floor(s / 60) }); d.quests ??= {};
     for (let first = true; ; first = false) {
       const old = d.quests[land]?.s; if (first) await go(this.hud.talk(old ? t('questTry', { time: time(old) }) : t('questAsk', { n }), t('ready')));
       for (const i of [0, 1, 2]) { this.hud.cheer(t('questSteady', {}, i)); this.sound.count(i * 2 + (i > 1 ? 3 : 0)); await go(this.wait(i > 1 ? 0.5 : 0.8)); }
@@ -411,10 +411,10 @@ class Game {
   /** Sums from earlier days. The dragon is hungry for exactly these. */
   async #snack(go) {
     const d = this.save.data, name = d.name, n = 6, from = this.#landOf(d.done) * PER_ISLAND; await this.#travel(go, this.#landOf(d.done)); this.at = Math.min(d.done - from, 5);
-    this.#dress(d.done); this.#place(STOPS_AT[this.at]); this.stops.forEach((s, i) => s.reset(from + i < d.done)); this.cut = true; this.dragon.setEgg(false); this.learner.begin(null, 6, before(d.done)); this.stage = true;
+    this.#dress(d.done); this.#place(STOPS_AT[this.at]); this.stops.forEach((s, i) => s.reset(from + i < d.done)); this.cut = true; this.dragon.setEgg(false); this.learner.begin(null, 6, before(d.done)); this.stage = true; this.facing = true; // no obstacle here, so the dragon keeps looking at the child
     this.hud.show('play'); this.hud.hearts(purse(d)); this.hud.progress(0, n); this.mode = 'story'; await go(this.wait(0.4)); await this.#morning(go); await go(this.hud.talk(`${t('snack', { name })} ${t('snackSub')}`, t('ready')));
     for (let i = 0; i < n; i++) { const q = this.learner.nextReminder(); if (!q) break; const wrong = await this.#sum(go, q); this.#earn(payReview(d, dayKey(Date.now()), false, wrong)); this.save.write(); this.mode = 'story'; this.dragon.chomp(); this.hud.cheer(this.#praise()); this.hud.progress((i + 1) / n, n); await go(this.wait(1.1)); }
-    this.sound.fanfare(); this.hud.confetti(); this.dragon.jump(); this.#earn(payReview(d, dayKey(Date.now()), true)); this.save.write(); await go(this.wait(2));
+    this.sound.fanfare(); this.hud.confetti(); this.dragon.jump(); this.#earn(payReview(d, dayKey(Date.now()), true)); this.save.write(); await go(this.wait(2)); this.facing = false;
   }
   async #fly(go) {
     this.mode = 'fly'; this.flight = 0; this.hud.show('play'); this.hud.progress(null); this.sound.fanfare(); await go(this.wait(11));
@@ -465,7 +465,7 @@ class Game {
     } else { this.speed = damp(this.speed, 0, 8, dt); this.turn = damp(this.turn, 0, 8, dt); this.lat = damp(this.lat, 0, 4, dt); }
     d.size = damp(d.size, d.wantSize, 2, dt);
     // The dragon turns to the child for a question, and to the path for everything else.
-    const ask = this.mode === 'ask'; this.face = damp(this.face, ask || d.shell.visible || this.calm || (this.mode === 'story' && this.stops[this.at ?? 0].wantOpen) ? 1 : 0, 6, dt);
+    const ask = this.mode === 'ask'; this.face = damp(this.face, ask || this.facing || d.shell.visible || this.calm || (this.mode === 'story' && this.stops[this.at ?? 0].wantOpen) ? 1 : 0, 6, dt);
     const p = onPath(this.s, this.lat), stand = ask && this.board.show ? 1 : 0; this.side = damp(this.side ?? 0, stand, 5, dt);
     const kid = this.kid.group.visible, still = this.cut ? 1 : 1 - Math.exp(-5 * dt), aside = this.mode === 'shoot' && !this.wide ? -2.3 : kid && (this.calm || (ask && !stand && !this.wide)) ? (ask && this.hung ? -1.5 : -1.1) : 0; this.shift = lerp(this.shift, aside, still);
     const home = this.#near(this.shift - (this.wide ? 0 : 1.5 * this.side), 0, (this.wide ? 0 : 1.2) * this.side);
