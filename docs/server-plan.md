@@ -8,6 +8,7 @@ Status: design only, nothing is built yet. Written 2026-12-28.
 - The server never sees anything it can read. Progress is encrypted in the browser before it leaves the device, and so is every message between players. The server stores and forwards ciphertext only.
 - There are no accounts, emails or names on the server. A family has a **Sync ID** (a random code the game makes) and a **PIN** (chosen by the parent). Both are needed to load the progress on another device.
 - Kids play together in a **room**. A parent shares the room link or code. The room key is inside that code, so only the kids in the room can read what is sent. Only the player's name, the dragon's name, its look and where it is on the island are shared.
+- Only families with an **invite key** can use the server. The admin makes keys on demand and gives them to parents they know. Together with size caps, rate limits and a small proof of work, this makes the server useless as a free store or relay for anyone else.
 - The game itself stays a static page on GitHub Pages. The server is optional: without it, everything works as it does today.
 
 ## 1. Goals and rules
@@ -37,7 +38,7 @@ New files in the game (later, not now):
 
 ### 3.1 What the parent sees
 
-1. In the parents' area: **Keep progress safe online**. The parent picks a PIN of 6 digits or more.
+1. In the parents' area: **Keep progress safe online**. The first time on a device, the parent types the **invite key** they got from the admin (see 7.2). Then the parent picks a PIN of 6 digits or more.
 2. The game shows the **Sync ID**, for example `K7QM-X2PA-9FDE-HT4W-R6NB`, with a QR code and a "copy link" button. The parent writes it down or saves it.
 3. On another device: **Load progress** → type or scan the Sync ID → type the PIN → the game asks "Replace the progress on this device?" as it does today.
 4. After that, both devices keep syncing in the background. The PIN is not asked again on that device.
@@ -110,7 +111,7 @@ The device makes new keys from the same Sync ID and the new PIN, encrypts again,
 
 ### 4.1 What the kids see
 
-- A parent taps **Play together** in the parents' area. The game makes a room and shows a **room code** like `TQ4M-9XKD-2P`, a QR code and a "share link" button.
+- A parent taps **Play together** in the parents' area. Making a room needs a family pass (7.2), but joining one does not, so a friend's family only needs the link. The game makes a room and shows a **room code** like `TQ4M-9XKD-2P`, a QR code and a "share link" button.
 - The other kids open the link (or a parent types the code). They appear on the same island with their own dragon, rider, colours and clothes.
 - Each kid answers **their own sums at their own level**. When everyone has finished a stop, the group walks or flies on together. A kid who is waiting sees the others working and can send a cheer.
 - Kids can wave, cheer and send a few fixed stickers (a heart, a thumbs up, a dragon, fire). There is no typing.
@@ -165,7 +166,7 @@ All traffic is HTTPS and WSS. The server allows only the game's own address (`ht
 
 ### 5.1 Sync (HTTP)
 
-Headers: `Authorization: DI <authKey in base64url>`, and `If-Match: <rev>` when saving.
+Headers: `Authorization: DI <authKey in base64url>`, and `If-Match: <rev>` when saving. Creating a record also needs `X-DI-Pass: <family pass>` and `X-DI-Work: <proof of work>` (section 7).
 
 | Request | Answer |
 | --- | --- |
@@ -174,6 +175,8 @@ Headers: `Authorization: DI <authKey in base64url>`, and `If-Match: <rev>` when 
 | `PUT /v1/sync/{rid}` with `If-Match: rev` and a blob | `200 {rev}`, or `412 {rev}` when the server has a newer one |
 | `POST /v1/sync/{rid}/rekey` with `{auth, blob}` | `200 {rev}` after a PIN change |
 | `DELETE /v1/sync/{rid}` | `204`, the record is gone |
+| `GET /v1/work` | `200 {challenge, bits}`, a fresh puzzle for the proof of work, valid for 2 minutes |
+| `POST /v1/invite/redeem` with `{invite, work}` | `200 {pass}`, a family pass for this device. `403` for an unknown, used-up or expired key |
 | `GET /v1/health` | `200 ok` |
 
 ### 5.2 Rooms (WebSocket)
@@ -181,7 +184,7 @@ Headers: `Authorization: DI <authKey in base64url>`, and `If-Match: <rev>` when 
 `wss://<server>/v1/room/{roomId}`. Each frame is binary:
 
 ```
-client → server:  0x01 JOIN      host-token-hash (32 bytes, only from the host when it creates the room)
+client → server:  0x01 JOIN      host-token-hash, family pass, proof of work (only from the host when it creates the room)
                   0x02 SEND      ciphertext                       → to all others in the room
                   0x03 KICK      host token, slot                 → host only
                   0x04 LOCK      host token                       → no new joins
@@ -228,7 +231,22 @@ CREATE TABLE sync (
   created_day  INTEGER NOT NULL,         -- days since 1970, not the exact time
   touched_day  INTEGER NOT NULL,         -- last read or write, in days
   fails        INTEGER NOT NULL DEFAULT 0,
-  locked_until INTEGER NOT NULL DEFAULT 0  -- unix seconds
+  locked_until INTEGER NOT NULL DEFAULT 0, -- unix seconds
+  pass_id      INTEGER NOT NULL           -- the family pass that made it (see 7.2)
+);
+
+CREATE TABLE passes (
+  id           INTEGER PRIMARY KEY,
+  hash         BLOB    NOT NULL UNIQUE,  -- SHA-256 of the family pass
+  created_day  INTEGER NOT NULL,
+  revoked      INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE invites (
+  hash         BLOB    PRIMARY KEY,      -- SHA-256 of the invite key; the key itself is never stored
+  uses_left    INTEGER NOT NULL,         -- devices that can still redeem it (default 4)
+  expires_day  INTEGER NOT NULL,
+  pass_id      INTEGER REFERENCES passes(id)  -- the family pass it gives, after the first use
 );
 
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- schema version
@@ -237,6 +255,7 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- schema versio
 - Times are kept as days on purpose, so the database doesn't show when a child plays.
 - A daily job deletes records not touched for 400 days. The parents' area says so.
 - Rooms are not in SQLite.
+- No table holds a name, email or note. If the admin wants to remember which family got which key, they keep that list themselves, off the server.
 
 ### 6.3 Hosting
 
@@ -256,16 +275,79 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- schema versio
 | Database | about 20 to 50 KB per family, so 1 000 families is under 50 MB |
 | CPU | close to nothing: hashing and passing bytes |
 
-## 7. Order of work
+## 7. Abuse prevention
 
-1. **Server, sync part:** the routes in 5.1, the schema, the limits and tests. Run it locally.
-2. **Game, sync part:** `src/vault.js`, `serverStore`, and the screens in the parents' area. Test two browsers against the local server.
+There is no way to prove that a request really comes from the game, because anyone can copy a web page's code. So the aim is to make abuse useless and cheap to block, not impossible.
+
+### 7.1 Make it useless
+
+- The server only takes the formats in section 5: sync blobs up to 256 KB, room frames up to 2 KB, and a fixed list of frame types. Anything else is refused at once.
+- A room passes frames only between its own members, for at most 24 hours. That makes it no good as a free file store or a chat relay.
+- Sync records that are not used for 400 days are deleted.
+- **Hard caps:** the whole database stops taking new records at 1 GB, and the server stops making new rooms at 2 000. Existing families keep working.
+
+### 7.2 Parent invite keys
+
+Only families with an invite key can make a sync record or a room. Joining a friend's room needs no key.
+
+**How the admin makes keys.** On the server, one command makes a key on demand:
+
+```
+dragon-server invite new                 # one key, 4 devices, valid 30 days
+dragon-server invite new --uses 2 --days 7
+dragon-server invite list                # counts only: uses left and expiry
+dragon-server pass revoke <pass id>      # stop a family's pass
+```
+
+The key looks like `INV-7KQM-X2PA-9FDE` (60 random bits). The server stores only its SHA-256 hash, the uses left and the expiry day, with no name or note. The admin sends the key to the parent by any channel they like.
+
+**How the parent uses it.** In the parents' area, the first time on a device, the parent types or pastes the invite key. The game sends it to `POST /v1/invite/redeem` and gets back a **family pass**: 32 random bytes, kept on the device next to the sync keys. The server stores only the pass's hash.
+
+- One key can be redeemed on up to 4 devices (its `uses`), and all of them get the same family pass. A key that is used up or expired is refused.
+- The pass is sent when a sync record or a room is made. Everyday saving and loading use the `authKey` as before, so a revoked pass stops new records and rooms but does not lock a family out of progress they already have.
+- The admin can revoke a pass. Records made with a revoked pass can then be deleted with one command, if it was abused.
+- Wrong invite keys count toward the per-IP limit (10 tries an hour).
+
+**Why a pass and not the key itself:** the key is short-lived and may sit in a chat message. The pass never leaves the device, so a leaked key stops working after its uses or days, and the pass can be revoked without touching the key list.
+
+### 7.3 Limit the volume
+
+- Per IP address, in memory only: 30 sync requests a minute, 10 new records or rooms an hour, 10 invite tries an hour, and 4 open WebSockets.
+- Per room: at most 4 players and 20 frames a second per player. A player that goes over is disconnected.
+- Per record: the PIN lock from 3.4.
+
+### 7.4 Light gatekeeping
+
+- **Origin check:** the server only accepts requests and WebSocket upgrades with `Origin: https://rajeevan.github.io` (plus `http://localhost` when testing). That stops other websites from using the server in a visitor's browser. It doesn't stop scripts, which is what the invite key is for.
+- **Proof of work:** making a sync record, redeeming an invite key and creating a room each need a small puzzle. The game fetches a challenge from `GET /v1/work` and looks for a number so that `SHA-256(challenge ‖ number)` starts with about 18 zero bits. That takes about half a second on a phone, in a Web Worker so the game doesn't freeze. The server checks it with one hash. It only matters for mass abuse, so the difficulty can be raised when needed.
+
+### 7.5 Infrastructure
+
+- Put the server behind **Cloudflare's free plan** (DNS proxy). It hides the server's address and absorbs floods, and it passes WebSockets through. With a Raspberry Pi at home, Cloudflare Tunnel does the same without opening a port.
+- **Alerts without personal data:** the server keeps counters only (requests, refusals by reason, rooms, database size) on a `/v1/stats` route that only the admin can read. A simple cron job mails or pings the admin when refusals jump or the database nears its cap.
+
+### 7.6 Later: invite keys by email
+
+Later, a parent could type an email address and get an invite key automatically. An email address is personal data, so this needs care:
+
+- **Keep it apart.** The email is used only to send the key. It is never linked to the key's hash, the family pass, a sync record or a room. After sending, the server forgets the address.
+- **Store as little as possible.** To stop the same address asking again and again, keep only `HMAC(server secret, lowercase email)` and the day, and delete it after 30 days.
+- **Ask clearly.** The form says what the email is for, that it is deleted after sending, and links to a short privacy note. Only a parent should do this, behind the parents' lock.
+- **Who sends it.** Sending needs a mail service (for example a transactional email provider). That service then handles the address too, so pick one in the EU with a data processing agreement, and don't let it keep the mail longer than needed.
+- **Allow-list option.** If it should stay limited to families you know, the admin can add allowed addresses or domains, and others get no key.
+- **Abuse.** The same limits apply: proof of work, a per-IP limit, and at most one key a day per address.
+- Under GDPR this makes the admin a data controller for those emails, even if only briefly. That needs a privacy note and a way to ask for deletion. This is not legal advice.
+
+## 8. Order of work
+
+1. **Server, sync part:** the routes in 5.1, the schema, the limits, invite keys and family passes (section 7), and tests. Run it locally.
+2. **Game, sync part:** `src/vault.js`, `serverStore`, the proof of work, and the screens in the parents' area, including "enter invite key". Test two browsers against the local server.
 3. **Server, rooms:** the WebSocket relay in 5.2.
 4. **Game, together:** drawing other dragons, `hello` and `pose`, stickers, waiting for each other at a stop.
 5. **Co-op extras:** fighting a boss together, and a shared reward at the end of an island.
 6. Put the server online, then test on real phones over Wi-Fi and mobile data.
 
-## 8. Risks
+## 9. Risks
 
 | Risk | What we do |
 | --- | --- |
@@ -277,10 +359,12 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- schema versio
 | A modified client sends rude or broken data | No free text, and every field is checked against known values. |
 | The server sees metadata | IP addresses while connected, sizes, times, and how many kids are in a room. Nothing is written to disk. |
 | Privacy rules (GDPR) | No names or accounts, and progress is encrypted. An IP address still counts as personal data while it is in memory, so a short privacy note is needed. This is not legal advice. |
-| Server costs or attacks | Limits per IP and per room, size caps, and a hard cap on rooms. Sync and play stop gracefully when the server is down. |
+| Server costs or attacks | Invite keys, limits per IP and per room, size caps, proof of work, Cloudflare, and hard caps on rooms and database size (section 7). Sync and play stop gracefully when the server is down. |
+| An invite key or family pass leaks | Keys run out after their uses or days. A pass can be revoked with one command, which stops new records and rooms for it. |
+| Someone copies the game page to use the server | The Origin check stops other websites in browsers. Scripts still need an invite key. |
 | Two devices save at once | `rev` check, then "newest wins" with the player asked, as today. A merge per sum later. |
 
-## 9. Open questions for Rajeevan
+## 10. Open questions for Rajeevan
 
 1. **Rewards in a group:** a kid who finished an island already and joins a friend there would earn nothing, because nothing pays twice. Is that fine, or should playing together give a small capped reward, like the daily review reward?
 2. **Different levels:** when two kids are far apart (one on Volcano, one on Star), whose island do they play on? The plan says the host's island, with everyone doing their own sums at their own level. Tables must still not be asked before Snow Island.
@@ -290,3 +374,5 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- schema versio
 6. **Names:** show the child's name to friends, or the dragon's name only by default?
 7. **Where to host:** a VPS, a Raspberry Pi at home, or Fly.io? And which domain, for example a subdomain of rajeevan.dev?
 8. **The claude.ai test page:** it may not be allowed to connect to an outside server. The public GitHub Pages version can. Is it fine if playing together only works there?
+9. **Invite keys:** how many devices per key (the plan says 4), and how long a key stays valid before it is used (the plan says 30 days)?
+10. **Emails later:** worth it, or is handing out keys by hand enough for the families you know?
