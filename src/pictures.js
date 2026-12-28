@@ -1,5 +1,5 @@
 // The pictures for money, length and weight. The same drawing hangs beside the dragon and goes on the printed worksheet.
-import { ASKS, money, sizes, up, weighings } from './measures.js';
+import { ASKS, GRAPH, bars, money, quad, row, sizes, up, weighings } from './measures.js';
 
 export const WIDE = 1024, HIGH = 900;
 const INK = '#5a3418', SOFT = '#cda766', PAPER = '#fffaf0', RED = '#f2385a', BLUE = '#1f93b2', GREEN = '#43891c', ORANGE = '#f0602a', PI = Math.PI;
@@ -69,7 +69,37 @@ function balance(T, cx, foot, w, tilt, high = 380) {
   return [L, R].map(([px, py]) => { const s = w * 0.62; T.line([[px - s, py + drop], [px, py], [px + s, py + drop]], '#6d4426', 6); T.x.beginPath(); T.x.ellipse(px, py + drop, s * 1.12, 34, 0, 0, PI); T.x.fillStyle = '#ffd15a'; T.x.fill(); T.x.strokeStyle = '#a86a1c'; T.x.lineWidth = 6; T.x.stroke(); T.line([[px - s * 1.12, py + drop], [px + s * 1.12, py + drop]], '#a86a1c', 8); return [px, py + drop]; });
 }
 
+/** Dots in pairs, two by two. With `help` every pair gets a ring and a dot without a friend turns orange. */
+function pairs(T, n, cx, cy, r, help) {
+  const cols = Math.ceil(n / 2), gap = r * 2.7, l = cx - ((cols - 1) * gap) / 2;
+  for (let c = 0; c < cols; c++) { const x = l + c * gap, full = c * 2 + 1 < n; if (help && full) T.box(x - r * 1.25, cy - r * 2.6, r * 2.5, r * 5.2, r * 1.25, '#fff0c0', '#e0b24a', 5); for (let k = 0; k < (full ? 2 : 1); k++) T.disc(x, cy - r * 1.3 + k * r * 2.6, r, help && !full ? ORANGE : BLUE); }
+}
+const FLOWER = [['#f2385a', '#a5173a'], ['#1f93b2', '#11607a'], ['#ffc93a', '#c98a1c']];
+const bloom = (T, cx, cy, s, [c, low]) => { for (let k = 0; k < 5; k++) { const a = k * 1.2566; T.disc(cx + Math.sin(a) * s * 0.42, cy - Math.cos(a) * s * 0.42, s * 0.3, c, low, 3); } T.disc(cx, cy, s * 0.24, '#fff4c8', '#e0b24a', 3); };
+/** A row of shells with numbers; null is the one to find. With `help` the jumps between them are shown. */
+function shells(T, q, o) {
+  const list = row(q.op, q.a, q.b), n = list.length, w = 960 / n, l = 32 + w / 2, y = 560, r = Math.min(125, w * 0.47), step = q.op === 'v' ? '−' : '+';
+  if (o.help) for (let i = 0; i + 1 < n; i++) { const a = l + i * w, b = a + w, mid = (a + b) / 2; T.x.strokeStyle = i % 2 ? BLUE : ORANGE; T.x.lineWidth = 9; T.x.beginPath(); T.x.moveTo(a + r * 0.5, y - r * 1.5 - 6); T.x.quadraticCurveTo(mid, y - r * 1.5 - 150, b - r * 0.5, y - r * 1.5 - 6); T.x.stroke(); T.text(`${step}${q.b}`, mid, y - r * 1.5 - 110, 60, i % 2 ? BLUE : ORANGE); }
+  list.forEach((v, i) => { const cx = l + i * w, open = v === null; T.x.beginPath(); T.x.moveTo(cx - r, y + r * 0.5); for (let k = 0; k <= 8; k++) { const a = PI + (k / 8) * PI; T.x.lineTo(cx + Math.cos(a) * r, y + r * 0.2 + Math.sin(a) * r * 1.5); } T.x.lineTo(cx + r, y + r * 0.5); T.x.closePath(); T.x.fillStyle = open ? '#fff0c0' : ['#ff9fbe', '#ffd59a', '#a8e0f0', '#c8b8f4', '#b8e8a8'][i % 5]; T.x.fill(); T.x.strokeStyle = open ? ORANGE : SOFT; T.x.lineWidth = 7; T.x.stroke(); T.text(open ? (o.solved ? q.answer : '?') : v, cx, y - r * 0.3, String(v ?? q.answer).length > 2 ? r * 0.8 : r * 1.05, open ? ORANGE : INK); });
+  T.line([[40, y + r * 0.62], [984, y + r * 0.62]], '#e8c88a', 12);
+}
+/** A bar chart of flowers, 0 to 10, with three bars. */
+function chart(T, q, o) {
+  const c = bars(q.a), [x0, y0, cell] = [210, 800, 68], gap = 250, which = q.b < 3 ? [q.b] : GRAPH[q.b];
+  for (let v = 0; v <= 10; v++) { const y = y0 - v * cell; T.line([[x0 - 20, y], [x0 + 3 * gap - 30, y]], v ? '#efe2c6' : INK, v ? 3 : 7); if (v) T.text(v, x0 - 60, y + cell / 2, 40, INK); }
+  T.line([[x0 - 20, y0], [x0 - 20, y0 - 10 * cell - 20]], INK, 7);
+  c.forEach((n, b) => { const cx = x0 + 90 + b * gap, on = which.includes(b);
+    for (let k = 0; k < n; k++) { const cy = y0 - (k + 0.5) * cell, extra = o.help && q.b >= 10 && q.b < 20 && b === which[0] && k >= c[which[1]]; T.box(cx - 70, cy - cell / 2 + 3, 140, cell - 6, 12, extra ? '#ffe08a' : o.help && on ? '#fff4dc' : null, extra ? ORANGE : null, 5); bloom(T, cx, cy, cell * 0.85, FLOWER[b]); if (o.help && on && q.b >= 20) T.text(b === which[1] ? c[which[0]] + k + 1 : k + 1, cx + 95, cy, 34, BLUE); }
+    bloom(T, cx, y0 + 55, 60, FLOWER[b]); if (o.help && q.b < 10 && on) T.line([[cx - 80, y0 - (n - 0.5) * cell], [x0 - 20, y0 - (n - 0.5) * cell]], ORANGE, 6, [14, 12]); });
+}
 const DRAW = {
+  i: (T, q, o) => { if (q.a <= 20) { T.text(q.a, 512, 170, 200); pairs(T, q.a, 512, 600, Math.min(48, 330 / Math.ceil(q.a / 2)), o.help || o.solved); return; }
+    const s = String(q.a); T.text(s[0], 420, 360, 330); T.disc(620, 360, 150, o.help || o.solved ? '#fff0c0' : null, o.help || o.solved ? ORANGE : null, 10); T.text(s[1], 620, 365, 330, o.help || o.solved ? ORANGE : INK);
+    if (o.help || o.solved) [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].forEach((d) => T.text(d, 102 + d * 91, 720, 70, d % 2 ? RED : BLUE)); },
+  a: (T, q, o) => { quad(q.a, q.b).forEach((n, i) => { const cx = 134 + i * 252, top = 230; T.shape([[cx - 105, 800], [cx - 105, top + 90], [cx, top], [cx + 105, top + 90], [cx + 105, 800]], '#8a7ab0', '#4f3f7a', 7); T.box(cx - 80, top + 110, 160, 560, 70, '#2f2650'); T.text(n, cx, top + 260, n > 9 ? 100 : 130, '#fff4c8');
+    if (o.help && n <= 20) pairs(T, n, cx, top + 470, Math.min(15, 70 / Math.ceil(n / 2)), true); else if (o.help) T.disc(cx + 32, top + 262, 46, null, ORANGE, 7); }); },
+  f: shells, v: shells, q: shells,
+  m: chart,
   c: (T, q, o) => spread(T, money(q.a, q.b), 50, 50, 924, 800, { sums: o.help }),
   p: (T, q, o) => { thing(T, q.a * 7 + 3, 330, 175, 130); tag(T, q.a, 660, 175, 110); T.box(46, 340, 932, 516, 30, '#f7e3b4', SOFT, 7); spread(T, o.built ?? [], 76, 365, 872, 466, { most: 170, sums: o.help && 'all' }); if (!o.built?.length) T.text('?', 512, 600, 190, SOFT); },
   g: (T, q, o) => { thing(T, q.b * 3 + q.a, 200, 180, 118); tag(T, q.b, 230, 390, 92); piece(T, q.a, 700, 235, 280); if (o.solved) spread(T, money(q.answer), 80, 500, 864, 330, { most: 150 }); else if (o.help) T.hops(730, q.b, up(q.b, q.a))(); else { T.line([[330, 640], [690, 640]], SOFT, 14); T.shape([[330, 595], [250, 640], [330, 685]], SOFT); T.text('?', 780, 645, 190, ORANGE); } },

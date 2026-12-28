@@ -30,6 +30,10 @@ function bridge(rope, a, b, open) {
 }
 /** What makes an island easy to recognise. */
 const SIGNS = {
+  caves: (k) => { k.add(new THREE.SphereGeometry(3, 18, 9, 0, 6.2832, 0, Math.PI / 2), '#8a7ab0', { p: [0, -0.2, -1.4], s: [1, 0.9, 0.8], low: '#4f3f7a' }).round(2.2, 2.4, 0.4, 0.9, '#1f1838', { p: [0, 1, 1], low: '#1f1838' }); for (const [x, c] of [[-0.6, '#8fe0e8'], [0.7, '#ffb0dc']]) k.add(new THREE.ConeGeometry(0.4, 1.4, 6), c, { p: [x, 3.4, -0.4], flat: true }); },
+  mystery: (k) => { k.add(new THREE.TorusGeometry(1.4, 0.55, 8, 18, Math.PI * 1.4), '#9a5fd0', { p: [0, 4.4, -1], r: [0, 0, -0.65], low: '#5f3596' }).cyl(0.55, 0.55, 1.4, '#9a5fd0', { p: [0.15, 1.5, -1], seg: 12, low: '#5f3596' }).ball(0.7, '#9a5fd0', { p: [0.15, 0.4, -1], low: '#5f3596' }); },
+  reef: (k) => { for (let n = 0; n < 4; n++) k.cyl(1.2 - (n + 1) * 0.15, 1.2 - n * 0.15, 1.4, n % 2 ? '#fff4e8' : '#f2385a', { p: [0, n * 1.4, -1], seg: 14, low: n % 2 ? '#d8c8c8' : '#b81f40' }); k.ball(0.7, '#fff0a0', { p: [0, 6.2, -1], low: '#ffc93a' }).add(new THREE.ConeGeometry(0.9, 1, 14), '#f2385a', { p: [0, 7.2, -1] }); },
+  garden: (k) => { [[-1.6, 2.6, '#f2385a'], [0, 4.6, '#1f93b2'], [1.6, 3.4, '#ffc93a']].forEach(([x, h, c]) => k.round(1.3, h, 1.3, 0.2, c, { p: [x, 0, -1], low: '#5a3418' })); },
   palms: (k) => k.cyl(1.5, 1.7, 0.4, '#c98f52', { p: [0, 0, -1], seg: 12 }).ball(1.1, '#fff0cf', { p: [0, 1.2, -1], s: [1, 1.25, 1], low: '#cda766' }),
   jungle: (k) => k.cyl(1.9, 2.6, 2.6, '#c9804a', { p: [0, 0, -1.5], seg: 8, low: '#8a4f30' }).cyl(2, 1.9, 0.4, '#7dcf4a', { p: [0, 2.5, -1.5], seg: 9 }).round(1, 2.7, 0.2, 0.08, '#6fd0ee', { p: [0, 1.4, 0.75], r: [-0.25, 0, 0], low: '#ffffff' }),
   embers: (k) => k.cyl(1, 3.5, 5, '#b4503a', { p: [0, 0, -1.5], seg: 10, low: '#6a3a3a' }).cyl(0.85, 0.85, 0.12, '#ffb53a', { p: [0, 5, -1.5], seg: 10, low: '#ff6a2b' }).round(0.8, 3, 0.3, 0.1, '#ff7a2b', { p: [0.2, 3, 0.7], r: [-0.46, 0, 0], low: '#ffb53a' }),

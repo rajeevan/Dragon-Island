@@ -1,9 +1,9 @@
-// The islands were once four, then seven, then ten. Others were built in between, so stops have new numbers.
+// The islands were once four, then seven, then ten, then fourteen. Others were built in between, so stops have new numbers.
 // Saves carry `route`: which numbering they use. Older ones are renumbered once, and nothing that was earned is lost.
-export const ROUTE = 4;
+export const ROUTE = 5;
 const PER = 6;
 /** For each older numbering: where its islands lie in the next one. Add a row when islands are added in between. */
-const MOVED = [[0, 2, 4, 6], [0, 1, 3, 4, 6, 7, 8], [0, 1, 2, 3, 4, 5, 7, 8, 10, 12]];
+const MOVED = [[0, 2, 4, 6], [0, 1, 3, 4, 6, 7, 8], [0, 1, 2, 3, 4, 5, 7, 8, 10, 12], [0, 1, 2, 3, 4, 5, 7, 9, 11, 12, 14, 15, 16, 17]];
 /** One step, from numbering `route` to the next. */
 function step(d, route) {
   const moved = MOVED[route - 1], count = moved.length * PER, at = (stop) => moved[Math.floor(stop / PER)] * PER + (stop % PER);

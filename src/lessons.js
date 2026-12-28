@@ -2,7 +2,7 @@
 // `from` and `upto` leave out easier or harder sums. `forms` are the ways a sum is asked in the first and the second half.
 // Every stop is short. Sums a child has not had yet come first, and what is left out or went wrong returns in later stops.
 import { SKILLS } from './learn.js';
-const M = ['missing', 'answer'], F = ['match', 'missing'];
+const M = ['missing', 'answer'], F = ['match', 'missing'], MM = ['missing', 'missing'];
 export const LESSONS = [
   // Dragon Island
   { skill: 'add10', upto: 0.4 }, { skill: 'add10' }, { skill: 'sub10' }, { skill: 'add20' }, { skill: 'sub20' }, { skill: ['add20', 'sub20'] },
@@ -16,14 +16,22 @@ export const LESSONS = [
   { skill: ['tens-', 'sub100'] }, { skill: ['add20', 'add100'], from: 0.2, forms: M }, { skill: 'both+' }, { skill: ['tens+', 'add100'] }, { skill: ['sub20', 'sub100'], from: 0.2, forms: F }, { skill: ['both+', 'both-'], from: 0.2 },
   // Candy Island: more practice up to 100
   { skill: ['tens+', 'tens-'] }, { skill: ['add100', 'sub100'], from: 0.2 }, { skill: 'both+', from: 0.2 }, { skill: 'both-', from: 0.2 }, { skill: ['add20', 'sub20', 'add100', 'sub100'], from: 0.3, forms: F }, { skill: ['both+', 'both-'], from: 0.3 },
+  // Odd and Even Caves: pairs, and the last digit
+  { skill: 'par1', upto: 0.3 }, { skill: 'par1' }, { skill: 'pick1' }, { skill: 'par2' }, { skill: 'pick2' }, { skill: ['par1', 'par2', 'pick1', 'pick2'], from: 0.2 },
   // Money Island: whole amounts only
   { skill: 'coin1' }, { skill: 'pay1' }, { skill: 'coin2' }, { skill: ['buy1', 'pay2'] }, { skill: 'chg1' }, { skill: ['chg2', 'buy2', 'pay2'] },
-  // Snow Island: the first tables. Everything before it is plus and minus, 36 stops long.
+  // Mystery Island: which number is missing? 7 + ? = 15
+  { skill: 'add20', from: 0.2, forms: MM }, { skill: 'sub20', from: 0.2, forms: MM }, { skill: ['tens+', 'tens-'], forms: MM }, { skill: 'add100', forms: MM }, { skill: 'sub100', forms: MM }, { skill: ['add20', 'sub20', 'add100', 'sub100'], from: 0.3, forms: MM },
+  // Snow Island: the first tables. Everything before it is plus, minus, odd and even, 54 stops long.
   { skill: 'x2' }, { skill: 'x10' }, { skill: 'x5' }, { skill: 'x3' }, { skill: 'x4' }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'] },
+  // Pattern Reef: counting on and back in steps, and the gap in a row
+  { skill: 'row2' }, { skill: 'row5' }, { skill: 'back1' }, { skill: 'gap1' }, { skill: 'row3' }, { skill: ['row2', 'row5', 'back1', 'gap1', 'row3'], from: 0.2 },
   // Crystal Island: practice of the first tables, also backwards
   { skill: ['x5', 'x10'], forms: F }, { skill: ['x3', 'x4'], forms: M }, { skill: ['x2', 'x5'], forms: M }, { skill: ['both+', 'both-'], from: 0.3 }, { skill: ['x3', 'x4', 'x5'], forms: ['match', 'missing'] }, { skill: ['x2', 'x3', 'x4', 'x5', 'x10'], from: 0.25 },
   // Measuring Island: comparing, a ruler, and centimetres to a metre
   { skill: ['long1', 'tall1'] }, { skill: 'ruler1' }, { skill: 'cut1' }, { skill: 'ruler2' }, { skill: 'diff1' }, { skill: ['join1', 'metre1'] },
+  // Graph Garden: reading a bar chart of flowers
+  { skill: 'graph1', upto: 0.5 }, { skill: 'graph1' }, { skill: 'graph3' }, { skill: 'graph2', upto: 0.5 }, { skill: 'graph2' }, { skill: ['graph1', 'graph2', 'graph3'], from: 0.2 },
   // Star Island
   { skill: 'x6' }, { skill: 'x9' }, { skill: ['x3', 'x6', 'x9'] }, { skill: 'x7' }, { skill: 'x8' }, { skill: ['x3', 'x4', 'x6', 'x7', 'x8', 'x9'] },
   // Weight Island: heavier and lighter, and kilos
@@ -46,7 +54,7 @@ export const CLOCKS_FROM = FROM.clock, TABLES_FROM = FROM.table;
 /** The kinds that are still to come for a child who finished `done` stops. */
 export const ahead = (done) => new Set(Object.keys(FROM).filter((k) => FROM[k] > done));
 /** Whether something big hangs beside the dragon during a stop: the clock, or a picture. */
-export const hangs = (stop) => !!kinds[stop] && [...kinds[stop]].some((k) => ['clock', 'money', 'length', 'weight'].includes(k));
+export const hangs = (stop) => !!kinds[stop] && [...kinds[stop]].some((k) => ['clock', 'money', 'length', 'weight', 'parity', 'pattern', 'graph'].includes(k));
 /** Every second stop ends with the bow and arrow puzzle in place of its last sum. That needs plain sums. */
 export const shoots = (stop) => stop % 2 === 1 && [...kinds[stop]].every((k) => k === 'sum' || k === 'table');
 /** Everything that came before a stop, to look back at. */

@@ -173,7 +173,7 @@ class Game {
     // One sum for every piece. After mistakes, one or two more come before the last piece. Halfway there is a treat.
     for (let n = done + 1, half = done >= PIECES / 2; done < PIECES; n++) {
       if (shoots(all) && done === PIECES - 1 && n >= SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(1.4)); const wrong = await this.#shoot(go, lesson); this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress(1); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35))); break; }
-      L.form = formsOf(all)[done < PIECES / 2 ? 0 : 1]; const easy = this.wins > 0, wrong = await this.#sum(go, easy ? L.easy() : L.next(lesson.skill)); this.#feel(easy, wrong); this.mode = 'story'; this.hud.cheer(this.#praise());
+      L.form = formsOf(all)[done < PIECES / 2 ? 0 : 1]; L.force = formsOf(all).every((f) => f === 'missing'); const easy = this.wins > 0, wrong = await this.#sum(go, easy ? L.easy() : L.next(lesson.skill)); this.#feel(easy, wrong); this.mode = 'story'; this.hud.cheer(this.#praise());
       if (done === PIECES - 1 && n < SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(0.8)); continue; }
       this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress((this.pieceNow = done / PIECES)); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35)));
       if (done === PIECES / 2 && !half) {

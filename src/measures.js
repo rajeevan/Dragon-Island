@@ -8,7 +8,17 @@ export const ASKS = {
   w: { kind: 'length', which: true }, r: { kind: 'length' }, l: { kind: 'length', build: [1, 2, 5, 10] }, d: { kind: 'length', base: '-' }, j: { kind: 'length', base: '+' }, h: { kind: 'length' },
   o: { kind: 'weight', which: true }, k: { kind: 'weight' }, b: { kind: 'weight', build: [1, 2, 5, 10, 20] }, e: { kind: 'weight', base: '-' }, z: { kind: 'weight', base: '+' },
   s: { kind: 'story', base: '+' }, n: { kind: 'story', base: '-' }, y: { kind: 'story', base: 'x' },
+  // Odd and even: is a number odd or even (`words` names the two answers), and which of four numbers is.
+  i: { kind: 'parity', which: true, words: 'oddEven', pick: true }, a: { kind: 'parity', pick: true },
+  // Number patterns: counting on, counting back, and a gap in the middle.
+  f: { kind: 'pattern' }, v: { kind: 'pattern' }, q: { kind: 'pattern' },
+  // A bar chart of flowers: how many in one bar, how many more, how many together.
+  m: { kind: 'graph' },
 };
+/** The unit written after the answer. */
+export const unitOf = (op) => (ASKS[op]?.which ? '' : ASKS[op]?.kind === 'weight' ? ' kg' : ASKS[op]?.kind === 'length' ? ' cm' : '');
+/** One text from a list or a table, by the second number of a question. */
+export const pickText = (x, b) => (x && typeof x === 'object' ? x[b] : x);
 /** Every sign that can be in the name of a sum. */
 export const OPS = ['+', '-', 'x', 't', ...Object.keys(ASKS)];
 /** Whether a picture hangs beside the dragon for it. */
@@ -26,7 +36,24 @@ export const sizes = (a) => ORDERS[a % 6].map((n) => (a < 6 ? [4, 7, 10] : [6, 7
 export const weighings = (a) => { if (a > 5) return [[a % 2, 1 - (a % 2)]]; const [heavy, middle, light] = [2, 1, 0].map((n) => ORDERS[a].indexOf(n)); return [[heavy, middle], [middle, light]]; };
 const most = (list, sign) => list.indexOf(Math[sign > 0 ? 'max' : 'min'](...list));
 
+/** Four numbers for "which one is even?" (b = 0) or "which one is odd?" (b = 1): exactly one fits. Up to 20 for `a` below 40, up to 100 above. */
+export function quad(a, b) {
+  const top = a < 40 ? 20 : 99, r = (n) => ((a * 7919 + n * 104729 + 13) * 2654435761 % 4294967296) / 4294967296, fit = (n) => n % 2 === (b ? 1 : 0), out = [];
+  let n = 0; const one = () => Math.max(1, Math.floor(r(n++) * top) + 1);
+  let yes = one(); while (!fit(yes)) yes = one(); out.push(yes); while (out.length < 4) { const x = one(); if (!fit(x) && !out.includes(x)) out.push(x); }
+  return out.sort((x, y) => x - y);
+}
+/** The flowers in the three bars of a chart: red, blue and yellow, 1 to 10 each, all different. */
+export function bars(a) { const r = (n) => ((a * 2654435761 + n * 40503) % 4294967296) / 4294967296, out = []; for (let n = 0; out.length < 3; n++) { const x = 1 + Math.floor(r(n) * 10); if (!out.includes(x)) out.push(x); } return out; }
+/** Which bars a chart question is about: 0 to 2 one bar, 10 to 15 how many more (first minus second), 20 to 22 together. */
+export const GRAPH = { 10: [0, 1], 11: [0, 2], 12: [1, 2], 13: [1, 0], 14: [2, 0], 15: [2, 1], 20: [0, 1], 21: [0, 2], 22: [1, 2] };
+/** The numbers in a pattern, with null where the answer goes. */
+export function row(op, a, b) { const step = op === 'v' ? -b : b, all = [0, 1, 2, 3, 4].slice(0, op === 'q' ? 5 : 4).map((n) => a + n * step); if (op === 'q') all[2] = null; else all[3] = null; return all; }
+
 export function answerOf(op, a, b) {
+  if (op === 'i') return a % 2; if (op === 'a') return quad(a, b).find((n) => n % 2 === b);
+  if (op === 'f') return a + 3 * b; if (op === 'v') return a - 3 * b; if (op === 'q') return a + 2 * b;
+  if (op === 'm') { const c = bars(a), p = GRAPH[b]; return b < 3 ? c[b] : b < 20 ? c[p[0]] - c[p[1]] : c[p[0]] + c[p[1]]; }
   if (op === 't') return addMinutes(a, b); if (op === 'h') return b - a; if (op === 'w') return most(sizes(a), b % 2 ? -1 : 1);
   if (op === 'o') { const w = weighings(a); return b ? w.at(-1)[1] : w[0][0]; }
   const sum = ASKS[op]?.base ?? op; return sum === '+' ? a + b : sum === '-' ? a - b : sum === 'x' ? a * b : a;
@@ -77,6 +104,21 @@ export const MEASURE_SKILLS = [
   { id: 'tale4', op: 'n', slow: 4, facts: some(pairs(range(25, 99), range(6, 50), (a, b) => a - b > 4), 30), hard: (a, b) => (a % 10 < b % 10 ? 0.5 : 0) + a / 220 },
   { id: 'tale5', op: 'y', slow: STORY, facts: pairs(range(2, 10), [2, 3, 4, 5, 10]), hard: (a, b) => (a - 1) / 14 + (b === 2 || b === 10 || b === 5 ? 0 : 0.3) },
   { id: 'tale6', op: 'y', slow: 3, facts: pairs(range(2, 9), [6, 7, 8, 9]), hard: (a) => (a - 1) / 9 },
+  // Odd and even
+  { id: 'par1', op: 'i', slow: PIC, facts: pairs(range(1, 20), [0]), hard: (a) => (a < 11 ? 0 : 0.4) + (a % 2) * 0.1 + a / 100 },
+  { id: 'pick1', op: 'a', slow: PIC, facts: pairs(range(0, 39), [0, 1]), hard: (a, b) => b * 0.25 + a / 90 },
+  { id: 'par2', op: 'i', slow: PIC, facts: some(pairs(range(21, 99), [0]), 40), hard: (a) => a / 120 },
+  { id: 'pick2', op: 'a', slow: 2, facts: pairs(range(40, 69), [0, 1]), hard: (a, b) => b * 0.2 + (a - 40) / 60 },
+  // Patterns: start and step
+  { id: 'row2', op: 'f', slow: PIC, facts: [...pairs(range(0, 12), [2]), ...pairs([0, 10, 20, 30, 40, 50, 60], [10])], hard: (a, b) => (b === 10 ? 0.3 : 0) + a / 100 },
+  { id: 'row5', op: 'f', slow: PIC, facts: [...pairs(range(0, 60, 5), [5]), ...pairs([3, 4, 7, 12, 21, 36], [10])], hard: (a, b) => (b === 10 ? 0.5 : 0.1) + a / 150 },
+  { id: 'back1', op: 'v', slow: 2, facts: [...pairs(range(10, 20), [1, 2]), ...pairs(range(40, 100, 10), [10])], hard: (a, b) => (b === 2 ? 0.5 : 0) + a / 150 },
+  { id: 'gap1', op: 'q', slow: 2, facts: [...pairs(range(0, 10), [2]), ...pairs(range(0, 40, 5), [5]), ...pairs(range(0, 50, 10), [10])], hard: (a, b) => (b === 2 ? 0 : b === 5 ? 0.3 : 0.15) + a / 120 },
+  { id: 'row3', op: 'f', slow: 2, facts: [...pairs(range(0, 12, 3), [3]), ...pairs(range(0, 16, 4), [4]), ...pairs([1, 2, 5, 7], [3, 4])], hard: (a, b) => (b === 4 ? 0.3 : 0) + (a % b ? 0.4 : 0) + a / 80 },
+  // Bar charts
+  { id: 'graph1', op: 'm', slow: PIC, facts: pairs(range(0, 19), [0, 1, 2]), hard: (a, b) => bars(a)[b] / 11 },
+  { id: 'graph2', op: 'm', slow: 2.4, facts: pairs(range(0, 39), [10, 11, 12, 13, 14, 15], (a, b) => answerOf('m', a, b) > 0), hard: (a, b) => answerOf('m', a, b) / 10 },
+  { id: 'graph3', op: 'm', slow: 2.4, facts: pairs(range(0, 29), [20, 21, 22]), hard: (a, b) => answerOf('m', a, b) / 20 },
 ].map((s) => ({ ...s, kind: ASKS[s.op].kind }));
 
 /** Stories for each sign; how many there are is the same in every language. */
@@ -84,7 +126,9 @@ export const TALES = 8;
 
 /** Four answers to pick from, with the mistakes that belong to the question. For a choice between things: all of them. */
 export function pictureChoices({ op, a, b, answer }, random = Math.random) {
+  if (op === 'i') return [0, 1]; if (op === 'a') return quad(a, b);
   if (ASKS[op].which) return op === 'o' && a > 5 ? [0, 1] : [0, 1, 2];
+  if (ASKS[op].kind === 'pattern') { const step = b, pool = [...new Set([answer + step, answer - step, answer + 1, answer - 1, answer + 2 * step, answer + 10])].filter((n) => n >= 0 && n !== answer); return [answer, ...pool.sort(() => random() - 0.5).slice(0, 3)].sort((x, y) => x - y); }
   const s = random() < 0.5 ? 1 : -1, ten = answer > 14 ? [answer + 10 * s, answer - 10 * s] : [];
   const slips = op === 'c' ? [money(a, b).length, answer + s, answer - s, ...ten, answer + 5] : op === 'r' ? [b ? a + b : a + 1, answer + s, answer - s, answer + 2 * s] : op === 'k' ? (b > 20 ? [answer + 5 * s, answer - 5 * s, answer + 10 * s, answer - 10 * s] : [answer + s, answer - s, answer + 5 * s, answer + 2 * s])
     : op === 'h' ? [answer + 10 * s, answer - 10 * s, answer + 5, a] : [...ten, answer + s, answer - s, ASKS[op].base === '-' ? a + b : Math.abs(a - b), answer + 2 * s];

@@ -2,7 +2,7 @@
 import { addMinutes, clockSvg, formatTime } from './clock.js';
 import { SKILLS, SOLID, key } from './learn.js';
 import { sign, t } from './lang.js';
-import { ASKS, TALES, answerOf, money, pictured } from './measures.js';
+import { ASKS, TALES, answerOf, money, pickText, pictured, unitOf } from './measures.js';
 import { HIGH, WIDE, draw } from './pictures.js';
 
 export const PAPER = 20;
@@ -32,12 +32,12 @@ function ask(q) {
   const { op, a, b } = q, line = '<u></u>', kind = ASKS[op];
   if (op === 't') return `<div class="pic">${clockSvg(a)}</div><p>${b ? t('paperLater', { delta: later(b) }) : t('paperTime')} ${line}</p>`;
   if (kind?.build) return `<p>${fill(t('paperAsk')[op], q)}</p>${op === 'l' ? '<div class="room"></div>' : `<p>${line.repeat(3)}</p>`}`;
-  if (pictured(op)) { const x = t('asks')[op === 'r' && b ? 'rb' : op], unit = kind.which || kind.kind === 'money' ? '' : kind.kind === 'weight' ? ' kg' : ' cm'; return `<div class="pic">${picture(q)}</div><p>${fill(Array.isArray(x) ? x[b] : x, q)} ${line}${unit}</p>`; }
+  if (pictured(op)) { const x = t('asks')[op === 'r' && b ? 'rb' : op], unit = unitOf(op); return `<div class="pic">${picture(q)}</div><p>${fill(pickText(x, b), q)} ${line}${unit}</p>`; }
   if (kind) return `<p>${fill(t('tales')[BASIC[op]][(a * 3 + b) % TALES], q)}</p><p>${line}</p>`;
   return `<p class="plain">${a} ${sign(op)} ${b} = ${line}</p>`;
 }
 function answer({ op, a, b }) {
-  const n = answerOf(op, a, b), kind = ASKS[op]; if (op === 't') return formatTime(addMinutes(a, b)); if (kind?.which) return 'ABC'[n];
+  const n = answerOf(op, a, b), kind = ASKS[op]; if (op === 't') return formatTime(addMinutes(a, b)); if (kind?.which) return kind.words ? t(kind.words)[n] : 'ABC'[n];
   if (op === 'p' || op === 'b') return `${money(a).join(' + ')} = ${a}`; if (op === 'l') return `${a} cm`; return kind && !kind.base ? n : `${a} ${sign(kind?.base ?? op)} ${b} = ${n}`;
 }
 const STYLE = `#paper, .leaf { color: #222; background: #fff; font: 15px/1.4 Nunito, system-ui, sans-serif; } .leaf { max-width: 190mm; margin: 0 auto; } .leaf h1 { margin: 0 0 4mm; font-size: 24px; } .leaf .head { display: flex; gap: 10mm; margin: 0 0 6mm; } .leaf .head span { flex: 1; border-bottom: 1px solid #888; padding-bottom: 1mm; }

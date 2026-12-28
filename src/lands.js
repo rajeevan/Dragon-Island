@@ -30,15 +30,30 @@ export const LANDS = [
     ground: { beach: '#ffe9c8', grass: '#ffb3d2', deep: '#f08fbc', steep: '#a8643f', path: '#fff6e8', verge: '#c98f62', wet: '#e8a8a0' },
     peaks: [{ x: 150, z: -640, size: 0.9, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }, { x: -200, z: -600, size: 0.6, color: '#8a5236', low: '#f08fbc', tip: '#ffffff' }],
   },
+  { // Odd and Even Caves: violet rock, glowing crystals and a dusky sky.
+    seed: 1409, bend: 0.85, sky: { top: '#3a3f8a', mid: '#8a7ad0', horizon: '#e8d8f4', fog: '#c8c0e0' }, cloud: '#efe8ff', sun: '#f0e8ff', below: '#8a80b0', sea: '#3f7fc0', plants: 'caves', sign: 'caves',
+    ground: { beach: '#d8cce8', grass: '#9a8ac0', deep: '#6f5fa0', steep: '#5f4f8a', path: '#f4e8d8', verge: '#b8a8d0', wet: '#8a7aa8' },
+    peaks: [{ x: 170, z: -640, size: 0.9, color: '#6f5fa0', low: '#3f3570', tip: '#a8f0ea' }, { x: -190, z: -720, size: 0.8, color: '#8a7ab0', low: '#4f3f7a', tip: '#ffb0dc' }],
+  },
   { // Money Island: green hills with a golden shine, and market tents.
     seed: 1013, bend: -0.8, sky: { top: '#1f8fc8', mid: '#7fdcd8', horizon: '#fff6cc', fog: '#e0efd0' }, cloud: '#fffbe8', sun: '#fff0b8', below: '#d8c060', sea: '#1fa89a', plants: 'tents', sign: 'money',
     ground: { beach: '#ffe08a', grass: '#5fc08a', deep: '#2f8f6a', steep: '#c99a3a', path: '#fff4c8', verge: '#e0b24a', wet: '#c99a4a' },
     peaks: [{ x: 150, z: -660, size: 0.9, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }, { x: -200, z: -620, size: 0.6, color: '#ffd15a', low: '#c98a1c', tip: '#fff4c8' }],
   },
+  { // Mystery Island: soft fog, purple trees and little lights in the branches.
+    seed: 1511, bend: -0.85, sky: { top: '#4a5fb8', mid: '#a8a0e0', horizon: '#f0e4f8', fog: '#d8d4ec' }, cloud: '#f4f0ff', sun: '#fff0e8', below: '#a8a0c8', sea: '#4f8fd0', plants: 'mystery', sign: 'mystery',
+    ground: { beach: '#e8dcf0', grass: '#8fc0a8', deep: '#5f9a8a', steep: '#8a7ab0', path: '#fff0e0', verge: '#c8b0d8', wet: '#a898b8' },
+    peaks: [{ x: -160, z: -660, size: 0.85, color: '#8a7ab0', low: '#4f4a80', tip: '#ffffff' }, { x: 190, z: -740, size: 0.8, color: '#6fb0c8', low: '#3a6a8a', tip: '#fff4d8' }],
+  },
   { // Snow Island: pines, ice and a clear blue sky.
     seed: 211, bend: 0.8, sky: { top: '#2b7fd8', mid: '#86cdf6', horizon: '#eef8ff', fog: '#d8ecf8' }, cloud: '#ffffff', sun: '#fff4dc', below: '#b8d4ea', sea: '#3fb0dc', plants: 'pines',
     ground: { beach: '#e3eef7', grass: '#f7fbff', deep: '#d3e7f6', steep: '#8fb8d8', path: '#f6e3b4', verge: '#dcc592', wet: '#a9cbe0' },
     peaks: [{ x: 150, z: -560, size: 0.9, color: '#ffffff', low: '#7fa9cc', tip: '#ffffff' }, { x: -230, z: -620, size: 0.7, color: '#ffffff', low: '#8fb8d8', tip: '#ffffff' }, { x: -20, z: -860, size: 0.7, color: '#c58ae0', low: '#6f5fb0', tip: '#ffe08a' }],
+  },
+  { // Pattern Reef: white sand, turquoise water and coral as big as trees.
+    seed: 1601, bend: 0.8, sky: { top: '#1f8fe8', mid: '#6fd8f0', horizon: '#e8fbf4', fog: '#c8f0ec' }, cloud: '#ffffff', sun: '#fff4dc', below: '#e8d0a0', sea: '#1fc0c8', plants: 'reef', sign: 'reef',
+    ground: { beach: '#fbecc8', grass: '#f3dca8', deep: '#e0c088', steep: '#f0a88a', path: '#fffaf0', verge: '#e8c89a', wet: '#d8b888' },
+    peaks: [{ x: 180, z: -620, size: 0.8, color: '#ff8fb8', low: '#c9507a', tip: '#ffe8c0' }, { x: -200, z: -740, size: 0.9, color: '#f0c070', low: '#c99a55', tip: '#ffffff' }],
   },
   { // Crystal Island: teal and violet, with crystals as big as trees.
     seed: 617, bend: 0.85, sky: { top: '#2a5fb8', mid: '#6fc0dc', horizon: '#e8d8ff', fog: '#c8d4ee' }, cloud: '#f4e8ff', sun: '#f4ecff', below: '#8a8fd0', sea: '#3a9fd0', plants: 'crystals',
@@ -49,6 +64,11 @@ export const LANDS = [
     seed: 1117, bend: 0.85, sky: { top: '#2f86e8', mid: '#8fdcff', horizon: '#f4ffd8', fog: '#d8f0d0' }, cloud: '#ffffff', sun: '#fff6cc', below: '#b8d070', sea: '#2fb0d8', plants: 'blooms', sign: 'measure',
     ground: { beach: '#f7e6a8', grass: '#a8dc58', deep: '#6fb03a', steep: '#d9a05a', path: '#fff4d0', verge: '#e8b86a', wet: '#cfae6a' },
     peaks: [{ x: 170, z: -640, size: 0.85, color: '#8a5fb8', low: '#4f6fa8', tip: '#ffe08a' }, { x: -190, z: -560, size: 0.5, color: '#a8dc58', low: '#5f9a3a', tip: '#ffd23a' }],
+  },
+  { // Graph Garden: neat green lawns, flower beds and apple trees.
+    seed: 1709, bend: -0.8, sky: { top: '#2a8ae0', mid: '#8fd8f8', horizon: '#f4ffe4', fog: '#dcf0d4' }, cloud: '#ffffff', sun: '#fff6d0', below: '#a8c870', sea: '#2fb4d4', plants: 'garden', sign: 'garden',
+    ground: { beach: '#f4e4b0', grass: '#7fcf58', deep: '#4fa83a', steep: '#c9905a', path: '#fff2cc', verge: '#d9b070', wet: '#c0a068' },
+    peaks: [{ x: -170, z: -650, size: 0.85, color: '#4fa83a', low: '#2f7a35', tip: '#ffd23a' }, { x: 190, z: -720, size: 0.8, color: '#c9764a', low: '#8a4632', tip: '#fff0cf' }],
   },
   { // Star Island: evening light and glowing mushrooms.
     seed: 307, bend: -0.8, sky: { top: '#343c98', mid: '#9a6fc8', horizon: '#ffc0a0', fog: '#dba4bc' }, cloud: '#ffd3d8', sun: '#ffd9b8', below: '#a878b8', sea: '#4a86c8', stars: true, plants: 'mushrooms',

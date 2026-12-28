@@ -13,4 +13,4 @@ LESSONS.forEach((lesson, stop) => { if (shoots(stop)) for (const slots of [1, 2]
 assert.equal(puzzle(LESSONS[1]).slots, 1, 'one number unless told otherwise');
 assert.equal(solution({ op: '+', start: null, slots: 2, goal: 14, numbers: [8, 6, 1, 2, 3, 4] }, [2]), null);
 assert.equal(worth({ op: '-', start: 83 }, [40, 7]), 36); assert.equal(worth({ op: 'x', start: null }, [6, 4]), 24);
-assert.ok(n === 16200); console.log('bow and arrow: all checks passed');
+assert.ok(n === 18000); console.log('bow and arrow: all checks passed');

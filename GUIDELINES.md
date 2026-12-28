@@ -49,6 +49,9 @@ All text lives in `src/lang.js`. English, Dutch and German have exactly the same
 
 ## Islands and obstacles
 
+- The island order: Dragon, Jungle, Farm, Volcano, Market, Candy, Odd and Even Caves, Money, Mystery, then Snow (the first tables), Pattern Reef, Crystal, Measuring, Graph Garden, Star, Weight, Clock, Story.
+- Odd and even, missing numbers, patterns and bar charts are not tables, so they may come before Snow Island. On Mystery Island every new sum has a missing number (7 + ? = 15). After a mistake the retry is the plain sum with help.
+- Sharing Island (division) comes later. Don't build it until the owner asks.
 - Every island has its own obstacles. Don't repeat an obstacle from another island.
 - The friendly monster comes once per island, halfway. It asks 3 sums from the next island. With 2 right the first time, in time, the child skips to the next island.
 - During "feed the dragon", the boss and the extra challenge, the dragon faces the child and doesn't turn.

@@ -9,7 +9,7 @@ const DAY = 864e5;
 
 /** Why a wrong answer was probably given. */
 export function pattern(op, a, b, given) {
-  if (op === 't' || ASKS[op]?.which) return 'other';
+  if (op === 't' || ASKS[op]?.which || ASKS[op]?.pick) return 'other';
   const answer = answerOf(op, a, b), off = Math.abs(given - answer); op = ASKS[op]?.base ?? op;
   if ((op === '+' && given === Math.abs(a - b)) || (op === '-' && given === a + b)) return 'sign';
   if (op === 'x' && given === a + b) return 'plus';

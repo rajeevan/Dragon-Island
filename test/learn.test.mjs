@@ -12,7 +12,7 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   for (let i = 0; i < 20; i++) {
     const q = L.next(s.id), c = L.choices(q);
     assert.equal(q.answer, q.op === '+' ? q.a + q.b : q.op === '-' ? q.a - q.b : q.op === 't' ? (q.a + q.b) % 720 : q.op === 'x' ? q.a * q.b : answerOf(q.op, q.a, q.b));
-    assert.equal(new Set(c).size, q.which ? (s.id === 'heavy1' && q.a > 5 ? 2 : 3) : 4, q.key); assert.ok(c.includes(q.answer)); assert.ok(c.every((n) => n >= 0));
+    assert.equal(new Set(c).size, q.which ? (s.id === 'heavy1' && q.a > 5 ? 2 : q.op === 'i' ? 2 : 3) : 4, q.key); assert.ok(c.includes(q.answer)); assert.ok(c.every((n) => n >= 0));
     L.solved(q, { tries: 1, ms: 3000 });
   }
 }
@@ -83,18 +83,18 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   }
 }
 { // Six islands of plus and minus come before the first table, and a table learned in an older version waits until then.
-  assert.equal(TABLES_FROM, 42); assert.ok(LESSONS.slice(0, 42).every((l) => [l.skill].flat().every((id) => id[0] !== 'x')));
+  assert.equal(TABLES_FROM, 54); assert.ok(LESSONS.slice(0, 54).every((l) => [l.skill].flat().every((id) => id[0] !== 'x')));
   const { L, c } = make(3), ops = {}; for (const b of [1, 2, 3, 4, 5]) L.data.facts[`${b}x2`] = { box: b % 2, due: 0, n: 1, miss: 0 }; L.shut = ahead(0); assert.equal(L.due().length, 0);
-  for (let i = 0; i < 42; i++) { L.begin(LESSONS[i], SUMS, before(i)); for (let n = 0; n < SUMS; n++) { const q = L.next(LESSONS[i].skill); ops[q.op] = (ops[q.op] ?? 0) + 1; L.solved(q, { tries: 1, ms: 3000 }); } c.t += DAY / 2; }
-  assert.equal(ops.x, undefined); assert.ok(ops['+'] > 110 && ops['-'] > 110, JSON.stringify(ops)); L.shut = ahead(84); assert.ok(L.due().some((k) => k.includes('x'))); console.log(`before the first table: ${ops['+']} plus and ${ops['-']} minus sums`);
+  for (let i = 0; i < 54; i++) { L.begin(LESSONS[i], SUMS, before(i)); for (let n = 0; n < SUMS; n++) { const q = L.next(LESSONS[i].skill); ops[q.op] = (ops[q.op] ?? 0) + 1; L.solved(q, { tries: 1, ms: 3000 }); } c.t += DAY / 2; }
+  assert.equal(ops.x, undefined); assert.ok(ops['+'] > 110 && ops['-'] > 110, JSON.stringify(ops)); L.shut = ahead(108); assert.ok(L.due().some((k) => k.includes('x'))); console.log(`before the first table: ${ops['+']} plus and ${ops['-']} minus sums`);
 }
-{ // Clock Island starts at stop 72, and clock facts wait until then.
-  assert.equal(CLOCKS_FROM, 72);
+{ // Clock Island starts at stop 96, and clock facts wait until then.
+  assert.equal(CLOCKS_FROM, 96);
   const { L } = make(6);
   L.data.facts['210t30'] = { box: 1, due: 0, n: 1, miss: 0 };
-  L.shut = ahead(71);
+  L.shut = ahead(95);
   assert.equal(L.due().length, 0);
-  L.shut = ahead(72);
+  L.shut = ahead(96);
   assert.deepEqual(L.due(), ['210t30']);
   // Asking past `sums` with no misses must never index past the end of `pool` in #step().
   L.begin(LESSONS[CLOCKS_FROM], SUMS, before(CLOCKS_FROM));
@@ -105,12 +105,12 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
   }
 }
 { // Money, lengths, weights and stories each have an island, and are not asked before it.
-  assert.deepEqual([FROM.money, FROM.length, FROM.weight, FROM.story], [36, 54, 66, 78]); assert.equal(LESSONS.length, 84);
-  assert.deepEqual(LESSONS.map((_, i) => i).filter((i) => i % 6 === 0 && hangs(i)), [36, 54, 66, 72]); for (let i = 0; i < 84; i++) if (hangs(i) || i >= 78) assert.equal(shoots(i), false);
-  const { L } = make(2); L.data.facts['12c0'] = { box: 1, due: 0, n: 1, miss: 0 }; L.data.facts[SKILLS.find((s) => s.id === 'tale1').facts[0].join('s')] = { box: 1, due: 0, n: 1, miss: 0 }; L.shut = ahead(35); assert.deepEqual(L.due(), []); L.shut = ahead(36); assert.deepEqual(L.due(), ['12c0']); L.shut = ahead(80); assert.equal(L.due().length, 2);
+  assert.deepEqual([FROM.parity, FROM.money, FROM.pattern, FROM.length, FROM.graph, FROM.weight, FROM.story], [36, 42, 60, 72, 78, 90, 102]); assert.equal(LESSONS.length, 108);
+  assert.deepEqual(LESSONS.map((_, i) => i).filter((i) => i % 6 === 0 && hangs(i)), [36, 42, 60, 72, 78, 90, 96]); for (let i = 0; i < 108; i++) if (hangs(i) || i >= 102) assert.equal(shoots(i), false);
+  const { L } = make(2); L.data.facts['12c0'] = { box: 1, due: 0, n: 1, miss: 0 }; L.data.facts[SKILLS.find((s) => s.id === 'tale1').facts[0].join('s')] = { box: 1, due: 0, n: 1, miss: 0 }; L.shut = ahead(41); assert.deepEqual(L.due(), []); L.shut = ahead(42); assert.deepEqual(L.due(), ['12c0']); L.shut = ahead(104); assert.equal(L.due().length, 2);
   for (let i = 0; i < 40; i++) { const q = L.next('tale1'); assert.equal(q.op, '+'); assert.ok(q.tale >= 0 && q.tale < TALES); assert.ok(q.key.includes('s')); L.solved(q, { tries: 1, ms: 3000 }); }
 }
 { // The boss dragon mixes the whole island, and the side quest only asks what the child knows when there is enough of it.
-  const { L } = make(7); for (let land = 0; land < 14; land++) { const own = LESSONS.slice(land * 6, land * 6 + 6), ids = new Set(own.flatMap((l) => l.skill)), qs = L.mix(own, 5); assert.equal(new Set(qs.map((q) => q.key)).size, 5); assert.ok(qs.every((q) => ids.has(q.skill) && q.form === 'answer' && !q.type)); assert.equal(L.mix(own, 8, true).length, 8); }
+  const { L } = make(7); for (let land = 0; land < 18; land++) { const own = LESSONS.slice(land * 6, land * 6 + 6), ids = new Set(own.flatMap((l) => l.skill)), qs = L.mix(own, 5); assert.equal(new Set(qs.map((q) => q.key)).size, 5); assert.ok(qs.every((q) => ids.has(q.skill) && q.form === 'answer' && !q.type)); assert.equal(L.mix(own, 8, true).length, 8); }
 }
 console.log('learning engine: all checks passed');

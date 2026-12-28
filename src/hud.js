@@ -4,7 +4,7 @@ import { formatTime } from './clock.js';
 import { LIMITS } from './energy.js';
 import { LANG, language, lessonName, sign, t } from './lang.js';
 import { NumberLine } from './line.js';
-import { MOST } from './measures.js';
+import { ASKS, MOST, pickText, unitOf } from './measures.js';
 import { CHOICE, button } from './pictures.js';
 import { PAPER, paper, paperSums } from './paper.js';
 import { mondayKey, weekHtml, weekReady } from './week.js';
@@ -148,8 +148,8 @@ export class Hud {
     const story = q.tale !== undefined; this.$('.why').textContent = q.boss ? t('bossSays', { boss: q.boss }) : q.why === 'reminder' ? t('remember') : q.why === 'again' ? t('once') : ''; this.$('.why').hidden = !q.boss && !['reminder', 'again'].includes(q.why);
     // The card never says what time the clock shows: reading it is part of the exercise.
     const isClock = q.op === 't', wait = (min) => (q.b >= 60 ? t(q.b === 60 ? 'clockHour' : 'clockHours', { n: q.b / 60 }) : t(min, { n: q.b })), clockAsk = isClock && (q.b ? t('clockAfter', { delta: wait('clockMinutes') }) : t('clockRead'));
-    const unit = q.pic && !q.which && !['c', 'p', 'g', 'u'].includes(q.op) ? (['k', 'b', 'e', 'z'].includes(q.op) ? ' kg' : ' cm') : ''; this.$('.sum b').innerHTML = story || q.pic ? `<i>?</i>${unit}` : isClock ? (q.b ? `${t('clockLater', { delta: wait('clockMin') })}: <i>?</i>` : `<i>?</i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
-    const label = (n) => (isClock ? formatTime(n) : q.which ? 'ABC'[n] : q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match' || isClock); this.$('.answers').classList.toggle('which', !!q.which); this.$('.answers').classList.remove('tray');
+    const unit = q.pic ? unitOf(q.op) : ''; this.$('.sum b').innerHTML = story || q.pic ? `<i>?</i>${unit}` : isClock ? (q.b ? `${t('clockLater', { delta: wait('clockMin') })}: <i>?</i>` : `<i>?</i>`) : q.form === 'missing' ? `${q.a} ${sign(q.op)} <i>?</i> = ${q.answer}` : q.form === 'match' ? `<i>?</i> = ${q.answer}` : `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`;
+    const label = (n) => (isClock ? formatTime(n) : q.which ? (ASKS[q.op].words ? t(ASKS[q.op].words)[n] : 'ABC'[n]) : q.form === 'match' ? `${q.sums[n][0]} ${sign(q.op)} ${q.sums[n][1]}` : n); this.$('.answers').classList.toggle('sums', q.form === 'match' || isClock); this.$('.answers').classList.toggle('which', !!q.which); this.$('.answers').classList.remove('tray');
     const text = q.pic ? this.#asking(q) : story ? t('tales')[{ '+': '+', '-': '-', x: 'x' }[q.op]][q.tale].replace(/\{(\w+)\}/g, (_, k) => q[k]) : ''; this.$('.tale').hidden = !story; this.$('.tale').textContent = story ? text : ''; box.classList.toggle('hanging', !!q.pic);
     if (q.pic) this.hang(q); if (isClock) { box.classList.add('clocking'); this.hang(q, q.help >= 2 && q.b > 0); }
     const tale = !isClock && !q.pic && !story && t('scenes')[q.stop]?.[q.op + q.form]?.replace(/\{(\w+)\}/g, (_, k) => q[k]);
@@ -171,7 +171,7 @@ export class Hud {
     type(); if (!q.pic) this.words(t('typeIt'));
   }
   /** What a picture asks. */
-  #asking(q) { const x = t('asks')[q.op === 'r' && q.b ? 'rb' : q.op]; return (Array.isArray(x) ? x[q.b] : x).replace(/\{(\w+)\}/g, (_, k) => q[k]); }
+  #asking(q) { const x = t('asks')[q.op === 'r' && q.b ? 'rb' : q.op]; return pickText(x, q.b).replace(/\{(\w+)\}/g, (_, k) => q[k]); }
   /** Writes down which sum is hidden in a story. */
   reveal(q) { if (q.tale !== undefined && !this.$('.sum b').textContent.includes('=')) this.$('.sum b').innerHTML = `${q.a} ${sign(q.op)} ${q.b} = <i>?</i>`; }
   /** The child puts an amount together from coins, planks or weights. Nothing is checked before the green button. */

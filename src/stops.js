@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { star } from './clothes.js';
 import { Floats, Giraffe, MoneyTree, PaperDragon, Pencils, Stall, Sunflower, Tape, Toll, Well, caterpillar, coin, pig } from './bazaar.js';
 import { Balloon, Bell, BigBook, Campfire, Castle, Crane, Seesaw, Theatre, barrel, boat, bookworm, hippo } from './fair.js';
+import { COVES } from './coves.js';
 import { Cake, Carousel, Drawbridge, Gingerbread, Gumballs, Jellies } from './candy.js';
 import { Kit, glow, paint } from './kit.js';
 import { Bubbles, Chest, Door, Feeding, Fireflies, Garden, Ladder, Lost, Raft, Sails, Scale, Shop, Slide, Sphinx, Stones, Treehouse, Vines, Zip } from './errands.js';
@@ -61,10 +62,14 @@ const MONSTERS = [
   { body: '#6e5050', low: '#3d2828', belly: '#ff9a3a', bellyLow: '#d9481f', foot: '#ff6a2b', footLow: '#a82e12', horn: '#ffd84a', hornLow: '#f0602a', feat: 'spikes' },
   { body: '#22a7c4', low: '#11607a', belly: '#fff4d8', bellyLow: '#d8c4a0', foot: '#f2385a', footLow: '#a5173a', horn: '#ffd15a', hornLow: '#e0922a', feat: 'sailor' },
   { body: '#ff7fb0', low: '#c9447a', belly: '#fff0f8', bellyLow: '#f2bcd6', foot: '#2ab0d8', footLow: '#147a9a', horn: '#ffe08a', hornLow: '#f0a03a', feat: 'sprinkles' },
+  { body: '#5f4f9a', low: '#352a5f', belly: '#c8f0f0', bellyLow: '#8fc8d8', foot: '#ff8fb8', footLow: '#c9447a', horn: '#a8f0ea', hornLow: '#4fa8c4', feat: 'crystal' },
   { body: '#2fb89a', low: '#13705c', belly: '#fff0b8', bellyLow: '#f0cc6a', foot: '#ff8fb8', footLow: '#c9447a', horn: '#ffd15a', hornLow: '#c98a1c', feat: 'coin' },
+  { body: '#7a6fd0', low: '#463f8a', belly: '#f4ecff', bellyLow: '#c8b8e8', foot: '#ffc62e', footLow: '#c9821c', horn: '#ffffff', hornLow: '#c8c0e8', feat: 'stars' },
   { body: '#7cc4ee', low: '#3a7cb8', belly: '#f7fbff', bellyLow: '#cfe3f4', foot: '#f2557a', footLow: '#b0284a', horn: '#ffffff', hornLow: '#bfe0f2', feat: 'beanie' },
+  { body: '#ff8f7a', low: '#c9504a', belly: '#fff4e0', bellyLow: '#f0c8a0', foot: '#2fb8c8', footLow: '#11708a', horn: '#ffe08a', hornLow: '#e0a83a', feat: 'spots' },
   { body: '#8a5fd0', low: '#52348a', belly: '#d8f0ff', bellyLow: '#a8d4f0', foot: '#2ab0d8', footLow: '#147a9a', horn: '#a8f0ea', hornLow: '#4fa8c4', feat: 'crystal' },
   { body: '#8fd04a', low: '#4a8a24', belly: '#fff4d8', bellyLow: '#e8cc8a', foot: '#f2385a', footLow: '#a5173a', horn: '#ffb02e', hornLow: '#c9721a', feat: 'spots' },
+  { body: '#7bbf35', low: '#3f7f1f', belly: '#fff8c8', bellyLow: '#e8d88a', foot: '#f2385a', footLow: '#a5173a', horn: '#ffd23a', hornLow: '#e0922a', feat: 'leaf' },
   { body: '#4a4a9a', low: '#26265e', belly: '#ffe98a', bellyLow: '#e0a83a', foot: '#c58ae0', footLow: '#7a48a8', horn: '#ffd84a', hornLow: '#e0922a', feat: 'stars' },
   { body: '#a99ad0', low: '#6f5fa0', belly: '#ffe8d0', bellyLow: '#e8bc90', foot: '#5b6f80', footLow: '#33414f', horn: '#f2385a', hornLow: '#a5173a', feat: 'spikes' },
   { body: '#d99a42', low: '#8a5a22', belly: '#fffaf0', bellyLow: '#e6d4b0', foot: '#1f93b2', footLow: '#11607a', horn: '#ffd15a', hornLow: '#c98a28', feat: 'clock' },
@@ -239,10 +244,14 @@ const PLACES = [
   [[Block, boulder], Geysers, Stack, Turtles, Cart, Lanterns],
   [Shop, Scale, Chest, Zip, Bubbles, Sails],
   [Jellies, Cake, Gumballs, Drawbridge, Gingerbread, Carousel],
+  COVES.caves.map((p) => (Array.isArray(p) && p[0] === null ? [Block, p[1]] : p)),
   [[Block, pig], Stall, Well, Coins, Toll, MoneyTree],
+  COVES.mystery.map((p) => (Array.isArray(p) && p[0] === null ? [Block, p[1]] : p)),
   [[Block, penguin], Snowman, Mammoth, Floes, Tree, Aurora],
+  COVES.reef.map((p) => (Array.isArray(p) && p[0] === null ? [Block, p[1]] : p)),
   [Slide, Sphinx, Feeding, [Bridge, ['#b8a5e8', '#6f5fb0', '#ffffff', '#a8f0ea', '#4fa8c4']], Door, Fireflies],
   [[Block, caterpillar], Sunflower, Pencils, Tape, Giraffe, PaperDragon],
+  COVES.garden.map((p) => (Array.isArray(p) && p[0] === null ? [Block, p[1]] : p)),
   [Mushrooms, Comets, Planets, Rainbow, Rocket, Dragonstars],
   [[Block, hippo], Seesaw, Crane, Barrels, Balloon, Bell],
   [[Block, boulder], Scale, Stack, [Bridge, ['#5a6f8f', '#2f405f', '#fff4d8', '#f0b84a', '#b87a20']], Door, Lanterns],

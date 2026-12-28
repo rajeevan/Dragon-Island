@@ -52,7 +52,7 @@ export class Learner {
   }
   /** Forgets the short-term queue, keeps everything learned. With a lesson, a stop of `sums` questions starts; `earlier` are the skills from before. */
   begin(lesson = null, sums = 8, earlier = []) {
-    this.asked = 0; this.recent = []; this.retry = []; this.streak = 0; this.misses = 0; this.slows = 0; this.form = 'answer'; this.earlier = earlier; this.sums = sums; this.course = null; if (!lesson) return;
+    this.asked = 0; this.recent = []; this.retry = []; this.streak = 0; this.misses = 0; this.slows = 0; this.form = 'answer'; this.force = false; this.earlier = earlier; this.sums = sums; this.course = null; if (!lesson) return;
     const { skill, from = 0, upto = 9 } = lesson; this.course = [skill].flat().flatMap((id) => { const x = byId.get(id); return x.facts.map(([a, b]) => ({ k: key(x.op, a, b), h: x.hard(a, b) })); }).filter(({ h }) => h >= from && h <= upto).sort((x, y) => x.h - y.h);
   }
   level(id) { return this.data.levels[id] ?? 0; }
@@ -142,7 +142,10 @@ export class Learner {
     const answer = answerOf(skill.op, a, b), q = { key: k, type, skill: skill.id, op: ask?.kind === 'story' ? ask.base : skill.op, a, b, answer, help, why, form: 'answer', want: answer };
     // The same sum the other way round: with a missing part, or by finding the sum that fits an answer.
     if (ask) { q.help = Math.min(help, why === 'again' ? 2 : 1); if (ask.kind === 'story') Object.assign(q, { help: 0, tale: Math.floor(this.random() * TALES) }); else Object.assign(q, { pic: true, build: ask.build, which: !!ask.which }); }
-    if (!special && this.form !== 'answer' && help === 0 && why === 'learn') {
+    // On Mystery Island every new or reminded sum has a missing part. A retry after a mistake comes back as a plain sum with help.
+    const forced = this.force && (why === 'learn' || why === 'reminder') && this.form === 'missing';
+    if (forced) q.help = 0;
+    if (!special && this.form !== 'answer' && (forced || help === 0 && why === 'learn')) {
       const others = this.form === 'match' ? this.#others(skill, a, b, answer) : [];
       if (this.form === 'missing') Object.assign(q, { form: 'missing', want: b, type: false });
       else if (others.length === 3) { const all = [[a, b], ...others].sort((x, y) => x[0] - y[0] || x[1] - y[1]); Object.assign(q, { form: 'match', sums: all, want: all.findIndex(([x, y]) => x === a && y === b), type: false }); }

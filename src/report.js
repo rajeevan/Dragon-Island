@@ -1,6 +1,6 @@
 // The parents' report. It only reads the diary and the learning engine; it changes nothing.
 import { addMinutes, formatTime } from './clock.js';
-import { ASKS, answerOf } from './measures.js';
+import { ASKS, answerOf, pickText } from './measures.js';
 import { RETURN_AFTER } from './learn.js';
 import { language, lessonName, sign, t } from './lang.js';
 import { LESSONS, PER_ISLAND } from './lessons.js';
@@ -11,7 +11,7 @@ export const day = (key) => { const [y, m, d] = key.split('-').map(Number); retu
 /** A sum on one line, with its answer: 12 + 5 = 17, 3:30 + 30 min = 4:00, or what a picture asked. */
 export function factText({ op, a, b }) {
   if (op === 't') { const delta = b >= 60 ? t(b === 60 ? 'clockHour' : 'clockHours', { n: b / 60 }) : t('clockMin', { n: b }); return b ? `${formatTime(a)} + ${delta} = ${formatTime(addMinutes(a, b))}` : formatTime(a); }
-  const answer = answerOf(op, a, b), x = t('facts')[op]; return x ? (Array.isArray(x) ? x[b] : x).replace(/\{(\w+)\}/g, (_, k) => ({ a, b, answer })[k]) : `${a} ${sign(op)} ${b} = ${answer}`;
+  const answer = answerOf(op, a, b), x = t('facts')[op]; return x ? pickText(x, b).replace(/\{(\w+)\}/g, (_, k) => ({ a, b, answer })[k]) : `${a} ${sign(op)} ${b} = ${answer}`;
 }
 /** Up to three tips, the most useful first. */
 export function tips(history, learner) {
@@ -53,7 +53,7 @@ export function reportHtml({ history, learner, done }) {
   const miss = history.mistakes(), why = history.patterns(), most = Math.max(1, ...why.map((w) => w.n)), memory = history.memory(RETURN_AFTER.slice(1));
   const rows = learner.report().filter((r) => r.solid + r.growing + r.slow + r.shaky), slow = history.slowest();
   const fact = factText;
-  const showGiven = (m) => (m.op === 't' ? m.given.map(formatTime) : ASKS[m.op]?.which ? m.given.map((n) => 'ABC'[n]) : m.given).join(', ');
+  const showGiven = (m) => (m.op === 't' ? m.given.map(formatTime) : ASKS[m.op]?.which ? m.given.map((n) => (ASKS[m.op].words ? t(ASKS[m.op].words)[n] : 'ABC'[n])) : m.given).join(', ');
   return `<p class="now">${t('now')}: <b>${t('lands', {}, Math.floor(at / PER_ISLAND))}, ${t('stops', {}, at)}</b> (${lessonName(LESSONS[at].skill)})</p>
     <div class="tiles">${tile(t('oDays'), o.days, t('oWeek', { n: o.week }))}${tile(t('oMinutes'), o.minutes)}${tile(t('oSolved'), o.solved)}${tile(t('oRight'), o.right === null ? '–' : pct(o.right), o.slow ? t('oSlow', { p: Math.max(1, Math.round(o.slow * 100)) }) : '')}</div>
     ${group(t('tTips'), `<ul class="tips">${tips(history, learner).map((x) => `<li>${x}</li>`).join('')}</ul>`)}
