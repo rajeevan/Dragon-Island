@@ -22,6 +22,10 @@ With internet, the installed game always loads the newest release; without it, t
 - A girl or boy who rides the dragon, hearts or stars, a wardrobe, and presents that are never paid twice.
 - For parents: a report with a weekly summary, mistakes and slow sums, a memory check and tips; a printable worksheet of the hardest sums; time per session; hiding the answers after a wrong pick; moving progress to another device.
 
+## Guidelines
+
+The decisions behind the game (text for a 7-year-old, translations, rewards, learning flow) are in [GUIDELINES.md](GUIDELINES.md). Follow them when you change anything.
+
 ## Build and test
 
     npm install && npm run build   # writes dist/: index.html, one file that also works on its own, and what makes it installable

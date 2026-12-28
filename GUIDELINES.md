@@ -1,0 +1,67 @@
+# Guidelines
+
+These are the decisions behind Dragon Island. Follow them when you change or add anything.
+
+## Text the child reads
+
+The player is about 7 years old. Every text the child sees must be easy to read alone.
+
+- Use short sentences with everyday words. One idea per sentence.
+- Write "Let's", not "Let us". Contractions are fine.
+- Avoid hard words. For example, say "big rocks", not "boulders", "bells", not "chimes", "golden", not "brass", "extra challenge", not "side quest", and "coin gate", not "toll gate".
+- Talk to the child directly and be friendly: "You solved the whole island!"
+- Questions ask one thing: "How many fish does each one get?"
+- Buttons are 1 to 4 words.
+- The parents' pages may use adult language, but they must still be correct and clear.
+- Check long texts on a small phone, upright and sideways. The talk bubble and buttons must fit.
+
+## Languages
+
+All text lives in `src/lang.js`. English, Dutch and German have exactly the same keys. A new text gets all three at once.
+
+- Translate the meaning so it sounds natural to a child in that language. Don't translate word for word.
+- Keep every placeholder (`{name}`, `{a}`, `{b}` ...). The story sums use `{a}` and `{b}` exactly once each (`npm test` checks this).
+- Use the right word for the thing. A windmill has "wieken" in Dutch and "Flügel" in German, not sails.
+- German: islands are feminine, so write "zur {land}", "von der {land}" and "auf der {land}". The times sign is `·`.
+- Dutch: "Op je plaats... Klaar... Af!" for a countdown, and "één" with accents when it means the number one.
+- Story sums use the right tense ("Yesterday you read ...").
+
+## Points and rewards
+
+- Hearts or stars come only from going forward. Nothing pays twice: replaying a finished stop pays nothing (`src/earn.js`).
+- Later islands pay more.
+- A sum with more than 2 wrong picks pays nothing.
+- The one exception: a small daily reward for review sums, at most 11 a day. Parents can switch it off.
+
+## Learning flow
+
+- A stop is short: 8 sums, with at most 2 extra after mistakes. No mastery gating and no grinding. The child must keep moving.
+- Coverage comes from asking unseen sums first, from reviews after days, and from more islands.
+- Lots of plus and minus come before multiplication. Tables start on Snow Island and are never asked before it, not even as review.
+- Taking long is a sign of struggle. A slow right answer is not counted as solid, comes back sooner and shows in the report. It never blocks the child or costs points.
+- Clock questions: reading the clock is the exercise. Never say the start time in text or aloud ("What time is it 30 minutes later?").
+
+## Helpers and hints
+
+- Plus and minus: the child chooses a helper (split it as at school, the number line, or try alone). The helper is a choice, never forced.
+- Tables: no splitting. The hint is the nearest 5× or 10×, then add or take off the rest.
+- The bow and arrow puzzle fills in one number. Both numbers are open only after clean play.
+
+## Islands and obstacles
+
+- Every island has its own obstacles. Don't repeat an obstacle from another island.
+- The friendly monster comes once per island, halfway. It asks 3 sums from the next island. With 2 right the first time, in time, the child skips to the next island.
+- During "feed the dragon", the boss and the extra challenge, the dragon faces the child and doesn't turn.
+
+## Look and feel
+
+- Colours and style follow the TourBus game.
+- There's no smoke or exhaust behind the flying dragon.
+- When the phone is sideways, nothing jumps around during a stop. The dragon, the child and the camera stay put, and the board is on the right.
+- Question pictures, such as the clock, hang beside the dragon and are big enough to read.
+
+## Saves and releases
+
+- Old saves must keep loading. The key is `dragon-island`, `version: 1`. Never insert islands without a new row in `MOVED` in `src/route.js`.
+- Only a version tag updates the public page. The owner makes the tags.
+- Never put personal details about the player or the family in the repository.
