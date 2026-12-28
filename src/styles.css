@@ -136,7 +136,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 
 /* A phone on its side: the question moves to the right, the picture stays on the left. */
 @media (orientation: landscape) and (max-height: 560px) {
-  .ask, .talk { left: auto; right: 14px; top: 0; bottom: 0; margin: auto 0; width: 41vw; height: max-content; max-height: calc(100% - 16px); overflow: auto; padding: 12px 14px 16px; } .pause { right: calc(41vw + 28px); }
+  .ask, .talk { left: auto; right: 14px; top: 0; bottom: 0; margin: auto 0; width: 41vw; height: max-content; max-height: calc(100% - 16px); overflow: auto; padding: 12px 14px 16px; } .pause { right: calc(41vw + 28px); } .cl-map { right: calc(41vw + 88px); }
   .sum { font-size: 38px; gap: 10px; } .clocking.long .sum { font-size: min(3.3vw, 30px); } .clocking .answers.sums { grid-template-columns: 1fr 1fr; } .clocking .answers.sums button { font-size: 26px; } .answers { grid-template-columns: 1fr 1fr; gap: 9px; margin: 6px 0 12px; } .answers button { min-height: 52px; font-size: 30px; } .answers.keys { grid-template-columns: repeat(4, 1fr); gap: 7px; } .answers.keys button { min-height: 44px; } .keys [data-k=back] { order: 1; } .keys .go { order: 2; } .talk p { font-size: 18px; } .split { margin: 0; } .split svg { max-height: 158px; } .ask.guided .sum { font-size: 23px; } .ask.guided.over .sum { font-size: 33px; } .guided .answers { grid-template-columns: repeat(4, 1fr); min-height: 52px; margin: 4px 0 8px; } .guided .answers.keys { grid-template-columns: repeat(6, 1fr); } .guided .answers button { font-size: 26px; }
   .title { padding-top: 6px; } .title .big { width: 300px; } .title header p { font-size: 18px; margin: 0; } .depart { width: 100%; max-width: 640px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } .depart .languages { margin-top: 10px; } .place { margin: 0; } .place[hidden] + .main { grid-column: 1 / -1; }
   .pair { margin: 0; } .place[hidden] + .main { grid-column: auto; } .pair[hidden] + .main { grid-column: 1 / -1; }
@@ -184,6 +184,22 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
   .shape-tools { left: 10px; right: auto; width: min(34vw, 330px); flex-wrap: wrap; justify-content: flex-start; gap: 8px; } .shape-tools .help { min-height: 42px; padding: 5px 12px 7px; font-size: 16px; }
 }
 @media (orientation: landscape) and (max-height: 560px) { .shape-card { top: calc(var(--t) + 52px); padding: 8px 12px 10px; } }
+/* Challenge Island: where you are at the top, Fly and To the square at the bottom right, and arrows round the dragon until the first drag. */
+.cl-card { position: absolute; top: calc(var(--t) + 64px); left: 10px; right: 10px; max-width: 560px; margin: 0 auto; padding: 9px 14px 11px; background: var(--cream); border-radius: 22px; box-shadow: 0 5px 0 #cda766; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; pointer-events: none; }
+.cl-card .why { display: inline-block; font-size: 14px; padding: 1px 11px 2px; border-radius: 11px; color: #fff; background: var(--teal); }
+.cl-card h2 { font-size: 23px; line-height: 1.05; margin-top: 4px; } .cl-card p { font-size: 15px; color: #7a4d26; margin-top: 2px; }
+.cl-tools { position: absolute; right: 14px; bottom: calc(var(--b) + 6px); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+.cl-tools button { min-width: 96px; min-height: 52px; padding: 6px 16px 8px; border-radius: 18px; background: var(--cream); font-size: 20px; box-shadow: 0 5px 0 #cda766; }
+.cl-tools button:active { transform: translateY(4px); box-shadow: none; } .cl-tools .cl-fly { background: var(--teal); color: #fff; box-shadow: 0 5px 0 var(--teal-deep); }
+.cl-card.on, .cl-tools.on { opacity: 1; visibility: visible; } .screen.on .cl-tools:not(.on) button { pointer-events: none; }
+.cl-hint { position: absolute; left: -110px; top: -110px; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.cl-hint.on { opacity: 1; } .cl-hint svg { display: block; filter: drop-shadow(0 3px 0 rgba(90, 52, 24, .35)); }
+.cl-hint .hand { animation: cl-wiggle 2.4s ease-in-out infinite; } @keyframes cl-wiggle { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(34px, -10px); } 50% { transform: translate(0, 0); } 75% { transform: translate(-34px, -10px); } }
+.cl-hint span { position: absolute; left: 10px; top: 214px; width: 200px; padding: 8px 12px; border-radius: 14px; background: var(--cream); box-shadow: 0 4px 0 #cda766; font-size: 15px; text-align: center; }
+.cl-map { position: absolute; top: var(--t); right: 74px; }
+.medals { display: flex; justify-content: center; } .medals svg { width: 96px; }
+@media (orientation: landscape) { .cl-card { right: auto; width: min(36vw, 340px); max-width: none; margin: 0; } .cl-card h2 { font-size: 20px; } .cl-card p { font-size: 14px; } }
+@media (orientation: landscape) and (max-height: 560px) { .cl-card { top: calc(var(--t) + 52px); padding: 7px 12px 9px; } .cl-hint { left: -75px; top: -75px; } .cl-hint svg { width: 150px; height: 150px; } .cl-hint span { left: 160px; top: 30px; width: 190px; } .cl-tools button { min-height: 44px; font-size: 17px; } }
 .isles .side span { background: #e9f6ff; box-shadow: 0 3px 0 #8fbcd6; }
 /* Two answers of equal weight, such as the friendly monster's question. */
 .talk.even { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .talk.even p { grid-column: 1 / -1; } .talk.even .main, .talk.even .quiet { min-height: 62px; font-size: 22px; padding: 10px; border-radius: 20px; } .talk.even .quiet { background: var(--teal); color: #fff; box-shadow: 0 6px 0 var(--teal-deep); }

@@ -40,7 +40,7 @@ export class Dragon {
     this.paint('ember');
   }
   paint(name) {
-    const c = (this.colors = COLORS[name] ?? COLORS.ember);
+    const c = (this.colors = typeof name === 'object' ? name : COLORS[name] ?? COLORS.ember); // a name from COLORS, or colours of its own
     this.body.clear();
     const b = new Kit();
     b.ball(1, c.main, { p: [0, 1.12, 0], s: [0.98, 1.05, 0.92], low: c.low, seg: 24, rows: 16 });
