@@ -1,4 +1,4 @@
-// The map of all islands: small ones in one sea, with the dragon flying from one to the next.
+// The map of all islands: small ones in one round sea, Challenge Island in the middle, with the dragon flying from one to the next.
 // It is a scene of its own, and borrows the dragon and the child from the game.
 import * as THREE from 'three';
 import { PLANTS, sea } from './island.js';
@@ -11,10 +11,14 @@ import { clamp, damp, makeRng, smooth } from './util.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TOP = 1.5, R = 7;
 /** Every island on the map: the islands of the journey, then the side quests: Shape Island and Challenge Island. */
 const ALL = [...LANDS, SHAPE_LAND, CHALLENGE_LAND];
-/** Where the islands lie, with room between them for a bridge. They wind in rows: of five on a wide screen, of three on a tall one. */
-const places = (w, h) => { const per = w > h ? 5 : 3, rows = Math.ceil(ALL.length / per); return ALL.map((_, i) => {
-  const row = Math.floor(i / per), n = i % per, k = row % 2 ? per - 1 - n : n, mid = (per - 1) / 2;
-  return w > h ? V((k - mid) * 26, 0, ((rows - 1) / 2 - row) * 25 + (k % 2 ? 2.5 : -2.5)) : V((k - mid) * 22, 0, ((rows - 1) / 2 - row) * 26 + (k === 1 ? -2.5 : 2.5));
+/** How much bigger an island is drawn: Challenge Island, in the middle, is the biggest. */
+const BIG = ALL.map((_, i) => (i === SHAPES + 1 ? 1.9 : 1));
+/** Where the islands lie: round. Challenge Island in the middle with Shape Island beside it (above it on a tall screen), and the journey in one ring round them,
+ * starting at the bottom and going round the clock. The ring is drawn out a little to fit the screen: wider on a wide screen, taller on a tall one. */
+const places = (w, h) => { const sx = w > h ? 1.45 : 1, sz = w > h ? 1 : 1.3, n = LANDS.length, r = 60; return ALL.map((_, i) => {
+  if (i === SHAPES + 1) return w > h ? V(-12, 0, 2) : V(0, 0, 8);
+  if (i === SHAPES) return w > h ? V(26, 0, -2) : V(0, 0, -27);
+  const a = Math.PI / 2 + (i / n) * Math.PI * 2; return V(-Math.cos(a) * r * sx, 0, Math.sin(a) * r * sz);
 }); };
 /** From this zoom on, the map shows every name and rope bridges; further out, stepping stones. */
 export const CLOSE = 1.45, MOST = 2.6;
@@ -64,7 +68,7 @@ export class World {
       const parts = [new THREE.Mesh(k.geometry(), paintTwoSided)], [a, b] = PLANTS[l.plants]();
       for (let n = 0; n < 7; n++) { const t = 0.35 + n * 0.72 + rng() * 0.25, m = new THREE.Mesh(n % 2 ? a : b, paintTwoSided); if (Math.sin(t) < -0.35) continue; m.position.set(Math.cos(t) * R * 0.66, TOP - 0.1, -Math.sin(t) * R * 0.62 - 0.4); m.rotation.y = rng() * 6; m.scale.setScalar(0.33 + rng() * 0.1); parts.push(m); }
       const clouds = [[-3.4, 3.4, 1.6], [3.3, 2.8, 2.4], [0, 5.4, 0]].map((p) => { const m = new THREE.Mesh(cloud, paint); m.position.set(...p); return m; });
-      parts.forEach((m) => { m.castShadow = m.receiveShadow = true; }); g.add(...parts, ...clouds); scene.add(g); return { g, parts, clouds };
+      parts.forEach((m) => { m.castShadow = m.receiveShadow = true; }); g.add(...parts, ...clouds); g.scale.setScalar(BIG[i]); scene.add(g); return { g, parts, clouds, s: BIG[i] };
     });
     this.joins = []; this.zoom = 1; this.pan = V(0, 0, 0); this.close = false; this.view = null;
     this.wave = new THREE.Mesh(new Kit().add(new THREE.TorusGeometry(R * 1.2, 0.1, 5, 40).rotateX(Math.PI / 2), '#ffffff', { low: '#ffffff' }).geometry(), glow); scene.add(this.wave); this.at = 0; this.trip = null; this.p = V(0, 0, 0); this.yaw = REST;
@@ -77,7 +81,7 @@ export class World {
     const wide = w > h; places(w, h).forEach((p, i) => this.isles[i].g.position.copy(p)); this.zoom = 1; this.pan.set(0, 0, 0); this.close = false; this.#bridges();
     const top = wide ? 60 : 92, bottom = wide ? 64 : 92, side = wide ? 26 : 10, dir = V(0, wide ? 1.15 : 2, 1).normalize(); camera.clearViewOffset(); const v = V(0, 0, 0), test = (D, shift) => {
       camera.position.copy(dir).multiplyScalar(D).add(V(0, 0, shift)); camera.lookAt(0, 0, shift); camera.updateMatrixWorld(); let x = 0, y0 = 1e9, y1 = -1e9;
-      for (const { g } of this.isles) for (const [a, b, c] of [[-R, 0, 0], [R, 0, 0], [0, 7, -2], [0, -1, R + 3.4]]) { v.set(a, b, c).add(g.position).project(camera); x = Math.max(x, Math.abs(v.x) * w / 2); y0 = Math.min(y0, (1 - v.y) * h / 2); y1 = Math.max(y1, (1 - v.y) * h / 2); } return [x, y0, y1];
+      for (const { g, s } of this.isles) for (const [a, b, c] of [[-R, 0, 0], [R, 0, 0], [0, 7, -2], [0, -1, R + 3.4]]) { v.set(a * s, b * s, c * s).add(g.position).project(camera); x = Math.max(x, Math.abs(v.x) * w / 2); y0 = Math.min(y0, (1 - v.y) * h / 2); y1 = Math.max(y1, (1 - v.y) * h / 2); } return [x, y0, y1];
     };
     let D = 40; for (; D < 400; D += 2) { const [x, a, b] = test(D, 0); if (x < w / 2 - side && b - a < h - top - bottom) break; }
     const [, a, b] = test(D, 0); this.view = { D, dir, w, h, off: (a + b) / 2 - (top + h - bottom) / 2 }; this.look(camera);
@@ -103,11 +107,11 @@ export class World {
   /** Where on the sea a point of the screen is. */
   seaAt(camera, x, y) { const v = V((x / this.view.w) * 2 - 1, 1 - (y / this.view.h) * 2, 0.5).unproject(camera).sub(camera.position).normalize(); return camera.position.clone().addScaledVector(v, -camera.position.y / v.y).setY(0); }
   /** Where an island is on the screen: the middle, how wide it is, and where its label goes. */
-  spots(camera, w, h) { return this.isles.map(({ g }) => { const p = (x, y, z) => { const v = V(x, y, z).add(g.position).project(camera); return [(v.x + 1) * w / 2, (1 - v.y) * h / 2]; }, [x, y] = p(0, 0.5, 0), [r] = p(R, 0, 0), [, base] = p(0, 0, R); return { x, y, r: r - x, base }; }); }
+  spots(camera, w, h) { return this.isles.map(({ g, s }) => { const p = (x, y, z) => { const v = V(x, y, z).add(g.position).project(camera); return [(v.x + 1) * w / 2, (1 - v.y) * h / 2]; }, [x, y] = p(0, 0.5 * s, 0), [r] = p(R * s, 0, 0), [, base] = p(0, 0, R * s); return { x, y, r: r - x, base }; }); }
   /** Resolves when the dragon has landed. */
   fly(to) { if (to === this.at) return Promise.resolve(); if (this.zoom > 1) this.follow = true; return new Promise((done) => { const d = this.isles[to].g.position.distanceTo(this.isles[this.at].g.position); this.trip = { from: this.at, to, t: 0, long: clamp(d / 13, 1.6, 3.6), done }; }); }
   update(dt, t, dragon, kid, riding) {
-    this.time.value = t; const spotOf = (i) => V(0, TOP, 2.9).add(this.isles[i].g.position), trip = this.trip; let up = 0;
+    this.time.value = t; const spotOf = (i) => V(0, TOP, 2.9).multiplyScalar(this.isles[i].s).add(this.isles[i].g.position), trip = this.trip; let up = 0;
     if (trip) {
       trip.t += dt / trip.long; const u = smooth(0, 1, trip.t), a = spotOf(trip.from), b = spotOf(trip.to); this.p.lerpVectors(a, b, u); up = Math.min(1, Math.sin(clamp(trip.t, 0, 1) * Math.PI) * 2.2); this.p.y += Math.sin(u * Math.PI) * 6.5;
       const want = trip.t > 0.88 ? REST : Math.atan2(-(b.x - a.x), -(b.z - a.z)); this.yaw += Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)) * (1 - Math.exp(-8 * dt));
@@ -116,7 +120,7 @@ export class World {
     } else { this.p.copy(spotOf(this.at)); this.yaw = damp(this.yaw, REST, 6, dt); }
     dragon.group.position.copy(this.p); dragon.group.rotation.set(up * -0.12, this.yaw, 0); dragon.flying = up; dragon.update(dt, t, { speed: 0, turn: 0 }); dragon.group.updateMatrixWorld(true);
     if (kid.group.visible) kid.update(dt, t, { ground: spot(this.p.clone().add(V(2.6, 0, 0.6)), Math.PI), seat: { p: dragon.seat.getWorldPosition(V(0, 0, 0)), q: dragon.seat.getWorldQuaternion(new THREE.Quaternion()) }, riding: riding || trip ? 'now' : false });
-    this.wave.position.copy(this.isles[this.trip?.to ?? this.at].g.position).setY(0.15); this.wave.scale.setScalar(1 + Math.sin(t * 2.5) * 0.03);
+    const on = this.isles[this.trip?.to ?? this.at]; this.wave.position.copy(on.g.position).setY(0.15); this.wave.scale.setScalar(on.s * (1 + Math.sin(t * 2.5) * 0.03));
     this.isles.forEach(({ clouds }, i) => clouds.forEach((m, n) => { m.position.x += Math.sin(t * 0.6 + i + n * 2) * dt * 0.25; }));
   }
 }
