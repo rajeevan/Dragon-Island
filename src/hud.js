@@ -121,8 +121,8 @@ export class Hud {
   hint(text) { const h = this.$('.hint'); if (text) h.textContent = text; h.classList.toggle('on', !!text); }
   cheer(text) { const c = this.$('.cheer'); c.classList.remove('on'); if (!text) return; c.textContent = text; void c.offsetWidth; c.classList.add('on'); }
   /** A line of story with one button, or a choice of two. Resolves to true for the first one. */
-  talk(text, button, other = '') {
-    const box = this.$('.talk'); box.classList.toggle('on', !!text); if (!text) { this.done = null; return null; }
+  talk(text, button, other = '', even = false) {
+    const box = this.$('.talk'); box.classList.toggle('on', !!text); box.classList.toggle('even', even); if (!text) { this.done = null; return null; }
     box.querySelector('p').textContent = text; box.querySelector('.main').textContent = button; const b = box.querySelector('.quiet'); b.textContent = other; b.hidden = !other;
     return new Promise((r) => { this.done = (yes) => { this.done = null; box.classList.remove('on'); r(yes); }; });
   }
@@ -183,6 +183,8 @@ export class Hud {
   }
   /** Holds the buttons for a moment. */
   lock(on) { this.locked = on; this.$('.answers').classList.toggle('locked', on); }
+  /** The time left for a sum of the friendly monster: a bar that runs empty. */
+  timeLeft(part, sec = 0) { const e = this.$('.race'); e.hidden = part === null; e.classList.toggle('clock', part !== null); if (part === null) return; e.querySelector('.mine').style.width = `${part * 100}%`; e.querySelector('.ghost').hidden = true; e.querySelector('b').textContent = Math.ceil(sec); }
   /** The side quest: how far the child is, and where the best time would be now. */
   race(part, sec = 0, best = 0) {
     const e = this.$('.race'); e.hidden = part === null; if (part === null) return; e.querySelector('.mine').style.width = `${Math.max(4, part * 100)}%`; e.querySelector('.ghost').style.left = `${Math.min(100, best ? (sec / best) * 100 : 0)}%`; e.querySelector('.ghost').hidden = !best; e.querySelector('b').textContent = `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; e.setAttribute('aria-label', best ? t('questTime', { time: best }) : '');

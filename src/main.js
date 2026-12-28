@@ -15,7 +15,7 @@ import { LANDS, SHAPES, SHAPE_LAND } from './lands.js';
 import { ShapeRun } from './shapes.js';
 import { levelFor } from './shapelogic.js';
 import { EXTRA, LESSONS, PER_ISLAND, SUMS, ahead, before, formsOf, hangs, shoots } from './lessons.js';
-import { Learner } from './learn.js';
+import { Learner, SKILLS } from './learn.js';
 import { BOSSES } from './bosses.js';
 import { start as offline } from './install.js';
 import { Save } from './save.js';
@@ -34,6 +34,8 @@ import { ITEM, ITEMS, find, outfit, owns, packAfter, purse, wear } from './wardr
 const BESIDE = { x: 5.4, w: 7, h: 5, kid: -2.6 };
 // The clock is as big as fits: over the dragon and the child on an upright screen, next to them on a wide one. [size, x, how deep the post stands, turn]
 const CLOCK = { tall: [2.6, -0.45, 0, 0], wide: [2.15, 6.3, -3.6, 0.28] };
+/** The friendly monster: on which stop of an island it comes (halfway), how many sums it asks, how many must be right at the first try, and the seconds for each. */
+const MONSTER = { at: 3, asks: 3, need: 2, sec: 12 };
 const SIZE = [0.8, 0.8, 0.95, 1, 1.05, 1.1, 1.15]; // by stops finished on the first island
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -173,10 +175,10 @@ class Game {
       if (shoots(all) && done === PIECES - 1 && n >= SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(1.4)); const wrong = await this.#shoot(go, lesson); this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress(1); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35))); break; }
       L.form = formsOf(all)[done < PIECES / 2 ? 0 : 1]; const easy = this.wins > 0, wrong = await this.#sum(go, easy ? L.easy() : L.next(lesson.skill)); this.#feel(easy, wrong); this.mode = 'story'; this.hud.cheer(this.#praise());
       if (done === PIECES - 1 && n < SUMS + Math.min(EXTRA, L.misses)) { await go(this.wait(0.8)); continue; }
-      this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress(done / PIECES); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35)));
+      this.#earn(payPiece(d, all, done, wrong)); this.#piece(i, done++); this.hud.progress((this.pieceNow = done / PIECES)); this.save.write(); await go(this.wait(Math.min(1.5, stop.speed + 0.35)));
       if (done === PIECES / 2 && !half) {
         half = true;
-        if (!this.dragon.inEgg && this.land < LANDS.length - 1 && d.done < (this.land + 1) * PER_ISLAND) {
+        if (i === MONSTER.at && !this.dragon.inEgg && this.land < LANDS.length - 1 && d.done < (this.land + 1) * PER_ISLAND && !d.monsters?.[this.land]) {
           if (await this.#monster(go)) return 'skip';
         } else {
           await this.#event(go, this.events = (this.events ?? Math.floor(Math.random() * 4) - 1) + 1);
@@ -223,38 +225,35 @@ class Game {
       await go(this.wait(2)); this.dragon.jump(); this.kid.jump(); this.sound.heart(3, true); await go(this.wait(2.2)); this.#leave();
     }
   }
-  /** Halfway through a stop, a friendly monster offers a sum from the next island. One right answer jumps straight there. */
+  /** Halfway through an island, once, a friendly monster offers three sums from the next island. Two right at the first try, each in time, and the dragon flies straight there. */
   async #monster(go) {
-    const d = this.save.data, nextLand = this.land + 1, next = nextLand * PER_ISLAND, land = t('lands', {}, nextLand);
+    const d = this.save.data, nextLand = this.land + 1, next = nextLand * PER_ISLAND, land = t('lands', {}, nextLand), n = MONSTER.asks;
     const m = (this.visitor = new THREE.Mesh(monster(this.land), paint)); m.castShadow = true; m.userData = { from: this.time, stay: true }; this.scene.add(m);
-    this.sound.shimmer(); this.board.hide(); this.mode = 'story';
-    const want = await go(this.hud.talk(t('monsterAsk', { land }), t('monsterTry'), t('monsterStay')));
+    this.sound.shimmer(); this.board.hide(); this.mode = 'story'; (d.monsters ??= {})[this.land] = true; this.save.write();
+    const want = await go(this.hud.talk(t('monsterAsk', { land, n, need: MONSTER.need }), t('monsterTry'), t('monsterStay'), true));
     if (!want) { this.#leave(); return false; }
-    const nextSkills = [...new Set(LESSONS.slice(next, next + PER_ISLAND).flatMap((l) => l.skill))];
-    const tmp = new Learner({ levels: Object.fromEntries(nextSkills.map((id) => [id, 0.72])) });
-    const q = tmp.next(nextSkills);
-    Object.assign(q, { help: 0, type: false, form: 'answer', want: q.answer, why: 'monster', stop: -1 });
-    this.mode = 'ask';
-    const right = await go(new Promise((done) => {
-      this.hud.ask(q, tmp.choices(q), {
-        answer: (n) => {
-          this.hud.onAnswer = this.hud.onHelp = null;
-          const ok = n === q.want;
-          if (ok) { this.sound.fanfare(); this.hud.confetti(); this.dragon.jump(); this.kid.jump(); }
-          else { this.sound.hmm(); this.dragon.wonder(); }
-          this.wait(1).then(() => { this.hud.ask(null); done(ok); });
-          return ok;
-        },
-        help: () => {},
-      });
-      this.hud.helpLabel(null);
-    }));
-    this.mode = 'story'; this.#leave();
-    if (!right) { this.hud.cheer(t('monsterMiss')); await go(this.wait(1.6)); return false; }
-    d.done = Math.max(d.done, next); this.#reach(); this.save.write();
-    this.hud.progress(null); this.hud.cheer(t('monsterWin', { land })); await go(this.wait(1.8));
+    const nextSkills = [...new Set(LESSONS.slice(next, next + PER_ISLAND).flatMap((l) => l.skill))], tmp = new Learner({ levels: Object.fromEntries(nextSkills.map((id) => [id, 0.72])) });
+    let right = 0; this.hud.progress(0, n);
+    for (let k = 0; k < n && right < MONSTER.need && right + n - k >= MONSTER.need; k++) {
+      const q = tmp.next(nextSkills); Object.assign(q, { help: 0, type: false, form: 'answer', want: q.answer, why: 'monster', stop: -1 }); this.mode = 'ask'; this.question = q;
+      const ok = await go(new Promise((done) => {
+        const limit = MONSTER.sec * (SKILLS.find((s) => s.id === q.skill)?.slow ?? 1), run = this.run; let over = false;
+        const end = (yes) => { if (over) return; over = true; this.question = null; this.countdown = null; this.hud.timeLeft(null); this.hud.onAnswer = this.hud.onHelp = null; if (!yes) this.hud.point(q.want); this.wait(yes ? 0.9 : 1.6).then(() => { this.hud.ask(null); done(yes); }); };
+        this.hud.ask(q, tmp.choices(q), { answer: (x) => { const yes = x === q.want; if (yes) { this.sound.heart(right + 1, true); this.dragon.jump(); this.kid.jump(); } else { this.sound.hmm(); this.dragon.wonder(); } end(yes); return yes; }, help: () => {} }); this.hud.helpLabel(null);
+        this.countdown = { from: this.time, limit, end: () => { if (run !== this.run) return; this.sound.hmm(); this.hud.words(t('monsterLate')); end(false); } };
+      }));
+      if (ok) right++; this.mode = 'story'; this.hud.progress((k + 1) / n, n); this.hud.cheer(ok ? this.#praise() : ''); await go(this.wait(0.6));
+    }
+    this.#leave(); this.hud.progress(null);
+    if (right < MONSTER.need) { this.hud.cheer(t('monsterMiss')); await go(this.wait(1.8)); this.hud.progress(this.pieceNow ?? 0); return false; }
+    // Off it goes. On the first island the dragon gets its big wings here.
+    d.done = Math.max(d.done, next); this.#reach(); this.save.write(); this.sound.fanfare(); this.hud.confetti(); this.hud.cheer(t('monsterWin', { land }));
+    if (this.dragon.wings < 1) { this.sparks.burst(this.#near(0, 2.2, 0), 30, [[1, 0.85, 0.3], [1, 1, 1]], 1.6); this.sound.shimmer(); } this.dragon.wings = 1; this.clothe(); this.dragon.jump(); await go(this.wait(1.6));
+    this.mode = 'fly'; this.flight = 0; await go(this.wait(4.2)); this.mode = 'story';
     return true;
   }
+  /** The monster's sums have a time; this runs it out. */
+  #tick() { const c = this.countdown; if (!c) return; const left = c.limit - (this.time - c.from); this.hud.timeLeft(Math.max(0, left / c.limit), left); if (left <= 0) c.end(); }
   #leave() { const m = this.visitor; if (!m) return; m.parent?.remove(m); m.geometry.dispose(); this.visitor = null; }
   // ---- The boss dragon and the side quest
   /** Puts everyone on an island that was finished, at the end or the beginning of the path. */
@@ -492,7 +491,7 @@ class Game {
     d.update(dt, T, { speed: this.speed * (1 - this.glide), turn: this.turn }); if (kid) this.#kid(dt, T, p, ask, stand, still);
     this.stops.forEach((s, i) => { s.group.visible = Math.abs(STOPS_AT[i] - this.s) < 130; if (s.group.visible) s.update(dt, T); });
     if (this.archery.on) this.archery.update(dt, T, this.archery.group.worldToLocal(this.kid.group.position.clone()).add(V(0, 2.6, 0.45)));
-    this.#clockSpot(); this.clock.update(dt, T); this.pic.update(dt, T); if (this.boss) this.#bossMoves(dt, T, p); if (this.race) this.hud.race(this.race.done / this.race.of, T - this.race.from, this.race.best); this.board.update(dt, T); this.#look(dt || 0.016); this.island.update(T, g.position, this.camera); this.sparks.update(dt, T, this.s, this.mode === 'walk');
+    this.#clockSpot(); this.clock.update(dt, T); this.pic.update(dt, T); this.#tick(); if (this.boss) this.#bossMoves(dt, T, p); if (this.race) this.hud.race(this.race.done / this.race.of, T - this.race.from, this.race.best); this.board.update(dt, T); this.#look(dt || 0.016); this.island.update(T, g.position, this.camera); this.sparks.update(dt, T, this.s, this.mode === 'walk');
   }
   /** The child stands or walks next to the dragon, and sits on its back when it flies. */
   #kid(dt, T, p, ask, stand, still) {

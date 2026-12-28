@@ -185,3 +185,6 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 }
 @media (orientation: landscape) and (max-height: 560px) { .shape-card { top: calc(var(--t) + 52px); padding: 8px 12px 10px; } }
 .isles .side span { background: #e9f6ff; box-shadow: 0 3px 0 #8fbcd6; }
+/* Two answers of equal weight, such as the friendly monster's question. */
+.talk.even { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .talk.even p { grid-column: 1 / -1; } .talk.even .main, .talk.even .quiet { min-height: 62px; font-size: 22px; padding: 10px; border-radius: 20px; } .talk.even .quiet { background: var(--teal); color: #fff; box-shadow: 0 6px 0 var(--teal-deep); }
+.race.clock .mine { background: var(--orange); transition: none; } .race.clock b { color: var(--orange-deep); }

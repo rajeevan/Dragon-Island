@@ -12,7 +12,7 @@ function step(d, route) {
   const done = Math.min(d.done ?? 0, count), all = Array.from({ length: done }, (_, i) => i);
   // From before there was a record: everything finished was paid for. See src/earn.js.
   const e = d.earned ?? (done ? { stops: Object.fromEntries(all.map((i) => [i, 99])), path: Object.fromEntries(all.map((i) => [i, -1])), review: null } : null);
-  return { ...d, route: route + 1, done: done ? at(done - 1) + 1 : 0, ...(d.rest ? { rest: { ...d.rest, at: at(d.rest.at) } } : {}), earned: e && { ...e, ...(e.extra ? { extra: Object.fromEntries(Object.entries(e.extra).map(([k, v]) => [k[0] + (moved[k.slice(1)] ?? k.slice(1)), v])) } : {}), stops: keys(e.stops), path: keys(e.path) }, ...(d.boss ? { boss: lands(d.boss) } : {}), ...(d.quests ? { quests: lands(d.quests) } : {}) };
+  return { ...d, route: route + 1, done: done ? at(done - 1) + 1 : 0, ...(d.rest ? { rest: { ...d.rest, at: at(d.rest.at) } } : {}), earned: e && { ...e, ...(e.extra ? { extra: Object.fromEntries(Object.entries(e.extra).map(([k, v]) => [k[0] + (moved[k.slice(1)] ?? k.slice(1)), v])) } : {}), stops: keys(e.stops), path: keys(e.path) }, ...(d.boss ? { boss: lands(d.boss) } : {}), ...(d.quests ? { quests: lands(d.quests) } : {}), ...(d.monsters ? { monsters: lands(d.monsters) } : {}) };
 }
 /** Returns the same save in today's numbering. Islands that are new to this player count as open, and still pay. */
 export function upgrade(d) {
