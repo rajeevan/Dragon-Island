@@ -150,7 +150,7 @@ Playing together is a trip that friends take on one island. Each kid still does 
 4. The friend picks an answer, or taps **I don't know**. Then the next friend is asked, and if nobody knows, the stuck kid gets the usual helper (splitting or the number line).
 5. The friend's pick shows on the stuck kid's screen: "Rex says 15". The stuck kid still taps the answer themselves.
 
-Rules, as a proposal:
+Rules (decided by Rajeevan, 2026-12-29):
 
 - Only friends who have reached the island the sum comes from can be asked, so a kid below Snow Island never gets a times table. If no friend fits, the button doesn't show.
 - At most 2 asks per stop, so it stays a help and not a shortcut.
@@ -517,7 +517,7 @@ Rajeevan wants both: keys made by hand now, and automatic keys by email as a lat
 | Rewards in a trip | Small: the together reward in 4.5 |
 | Which island | Only islands every kid has reached (4.2) |
 | Waiting | Everyone waits at each stop |
-| Helping a stuck friend | An **Ask a friend** button. One other friend gets a prompt to answer (4.3) |
+| Helping a stuck friend | An **Ask a friend** button. One other friend gets a prompt to answer. The button shows after the first wrong pick, at most 2 asks per stop, a helped sum pays nothing and comes back sooner, and a friend who answers right gets a small reward (4.3) |
 | Friendly monster and boss | No skipping. Everyone waits for the boss, which asks 3 questions per kid in turns, at each kid's level, shown to all (4.4) |
 | Names | Only the dragon's name is shown |
 | Group size | At most 4 kids |
@@ -530,4 +530,4 @@ Rajeevan wants both: keys made by hand now, and automatic keys by email as a lat
 
 **Still open**
 
-1. **Ask a friend:** the details proposed in 4.3. The button shows after the first wrong pick, at most 2 asks per stop, a helped sum pays nothing and comes back sooner, and a friend who answers right gets a small reward. Is that right?
+Nothing at the moment. The plan is ready to build from, in the order of section 8.
