@@ -1,9 +1,10 @@
 //! Dragon Island's small server. See docs/server-plan.md for the design.
 //!
-//! This part is step 1 of the plan: encrypted progress sync, devices, invite keys, and the limits
-//! around them. The server never sees anything it can read: the game encrypts on the device.
+//! Step 1 of the plan: encrypted progress sync, devices, invite keys, and the limits around them.
+//! Step 3: rooms for playing together (`rooms.rs`). The server never sees anything it can read: the game encrypts on the device.
 pub mod db;
 pub mod guard;
+pub mod rooms;
 pub mod util;
 
 use axum::{
@@ -62,6 +63,7 @@ pub struct App {
     pub limits: Limits,
     pub work: Work,
     pub counters: Counters,
+    pub rooms: rooms::Rooms,
 }
 
 pub type Shared = Arc<App>;
@@ -69,7 +71,7 @@ pub type Shared = Arc<App>;
 impl App {
     pub fn new(db: Connection, cfg: Config) -> Shared {
         let work = Work::new(cfg.pow_bits);
-        Arc::new(App { db: Mutex::new(db), cfg, limits: Limits::default(), work, counters: Counters::default() })
+        Arc::new(App { db: Mutex::new(db), cfg, limits: Limits::default(), work, counters: Counters::default(), rooms: rooms::Rooms::default() })
     }
 
     fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
@@ -410,6 +412,7 @@ pub fn router(app: Shared) -> Router {
         .route("/v1/sync/{rid}/devices/{n}", delete(remove_device))
         .route("/v1/work", get(work))
         .route("/v1/invite/redeem", post(redeem))
+        .route("/v1/room/{room}", get(rooms::upgrade))
         .route("/v1/health", get(health))
         .layer(DefaultBodyLimit::max(MAX_BLOB))
         .layer(middleware::from_fn_with_state(app.clone(), origin_check))

@@ -85,6 +85,14 @@ fn serve() -> Res {
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
     runtime.block_on(async move {
         tokio::spawn(chores(app.clone()));
+        let sweeper = app.clone();
+        tokio::spawn(async move {
+            let mut every = tokio::time::interval(Duration::from_secs(10));
+            loop {
+                every.tick().await;
+                sweeper.rooms.sweep();
+            }
+        });
         let addr = SocketAddr::from(([0, 0, 0, 0], port()));
         let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| format!("can't listen on {addr}: {e}"))?;
         tracing::info!("listening on {addr}");
@@ -104,7 +112,11 @@ async fn chores(app: Shared) {
     loop {
         minute.tick().await;
         let conn = app.db.lock().unwrap_or_else(|e| e.into_inner());
-        if let Err(e) = db::write_stats(&conn, &app.counters.snapshot()) {
+        let (rooms, connections) = app.rooms.count();
+        let mut values = app.counters.snapshot();
+        values.push(("now: rooms", rooms as i64));
+        values.push(("now: players connected", connections as i64));
+        if let Err(e) = db::write_stats(&conn, &values) {
             tracing::warn!("stats: {e}");
         }
         let day = util::today();

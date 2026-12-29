@@ -3,7 +3,8 @@
 The small server for Dragon Island. The design is in [docs/server-plan.md](../docs/server-plan.md).
 
 **Built so far:** step 1, the server's sync part (encrypted progress, devices, PIN lock, PIN change, invite keys, proof of work, the Origin check, limits per address, admin commands, the nightly clean-up and backup), and step 2, the game's side (`src/vault.js`, `src/cloud.js`, and "Keep progress safe online" in the parents' area).
-**Not yet:** rooms for playing together (steps 3 and 4).
+Step 3, the room relay for playing together (`src/rooms.rs`), is built too.
+**Not yet:** step 4, playing together in the game.
 
 `test/e2e/cloud.mjs` runs the game's sync code against a running server; how to start it is at the top of that file.
 
@@ -78,6 +79,24 @@ All requests need `Origin: https://rajeevan.github.io`. Keys and tokens are 32 b
 | `GET /v1/health` | | `ok` |
 
 Refusals are JSON: `401 {reason: "wrong"}` (counted), `401 {reason: "rekeyed"}` (PIN changed, not counted), `403 {reason: "device"}` (add this device first), `429 {retryAfter}` (locked or too many requests), `413` (blob over 256 KB).
+
+## For the game: rooms
+
+`GET /v1/room/{roomId}` opens a WebSocket (`wss://dragons.rajeevan.dev/v1/room/…`); `roomId` is 16 bytes in base64url. Rooms live only in memory and the server can't read what passes through: the games lock every message with the room key. Frames are binary; the first byte says what it is.
+
+| From | Frame | Meaning |
+| --- | --- | --- |
+| game | `01` seat token (32) | join a room that exists. The same seat token gets the same seat back within 2 minutes |
+| game | `01` seat token ‖ SHA-256 of host token (32) ‖ pass (32) ‖ work | make the room, as its host |
+| game | `02` message (at most 2 KB) | to everyone else in the room |
+| game | `03` host token ‖ slot | remove a player |
+| game | `04` host token / `05` host token | lock (nobody new) / open |
+| server | `81` slot ‖ here (bits) ‖ asleep (bits) ‖ locked | welcome |
+| server | `82` slot ‖ message | from that player |
+| server | `83` / `84` / `86` / `87` slot | joined / left / asleep / awake again |
+| server | `85` reason | the end: 1 full, 2 locked, 3 removed, 4 ended, 5 no such room, 6 refused, 7 too fast, 8 busy |
+
+Limits: 4 players a room, JOIN within 10 seconds, 20 frames a second, 4 connections per address, 2,000 rooms and connections, 20 joins of missing rooms an hour per address. A room ends 30 minutes after everyone left, or after a day.
 
 ## Develop
 

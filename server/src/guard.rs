@@ -17,6 +17,8 @@ pub enum Limit {
     Create,
     /// Invite keys tried: 10 an hour.
     Invite,
+    /// Joins of rooms that don't exist: 20 an hour.
+    Join,
 }
 
 impl Limit {
@@ -25,6 +27,7 @@ impl Limit {
             Limit::Sync => (30, 60),
             Limit::Create => (10, 3600),
             Limit::Invite => (10, 3600),
+            Limit::Join => (20, 3600),
         }
     }
 }
@@ -157,6 +160,7 @@ pub struct Counters {
     pub refused_invite: AtomicI64,
     pub records_made: AtomicI64,
     pub invites_redeemed: AtomicI64,
+    pub rooms_made: AtomicI64,
 }
 
 impl Counters {
@@ -176,6 +180,7 @@ impl Counters {
             ("since start: refused, invite key", g(&self.refused_invite)),
             ("since start: records made", g(&self.records_made)),
             ("since start: invite keys redeemed", g(&self.invites_redeemed)),
+            ("since start: rooms made", g(&self.rooms_made)),
         ]
     }
 }
