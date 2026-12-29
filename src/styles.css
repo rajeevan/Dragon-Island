@@ -204,3 +204,9 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 /* Two answers of equal weight, such as the friendly monster's question. */
 .talk.even { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .talk.even p { grid-column: 1 / -1; } .talk.even .main, .talk.even .quiet { min-height: 62px; font-size: 22px; padding: 10px; border-radius: 20px; } .talk.even .quiet { background: var(--teal); color: #fff; box-shadow: 0 6px 0 var(--teal-deep); }
 .race.clock .mine { background: var(--orange); transition: none; } .race.clock b { color: var(--orange-deep); }
+
+/* Progress kept online: the Sync ID, its QR code and the devices. */
+.sid { margin: 10px 0 4px; font: 400 clamp(20px, 6vw, 28px) "Lilita One", "Nunito", sans-serif; letter-spacing: 1px; color: var(--teal-deep); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.qr svg { display: block; width: min(220px, 70%); height: auto; margin: 10px auto; padding: 6px; border-radius: 14px; background: #fff; }
+.devs { margin: 8px 0 0; padding: 0; list-style: none; } .devs li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 2px solid #f3d391; } .devs .quiet { width: auto; min-height: 44px; }
+.privacy { margin-top: 22px; text-align: left; } .privacy summary { cursor: pointer; font-weight: 800; color: var(--teal-deep); min-height: 44px; display: flex; align-items: center; }

@@ -21,6 +21,9 @@ import { CHALLENGE, LANDS, SHAPES } from './lands.js';
 import { DYES, HAIRS, SKINS } from './clothes.js';
 import { closeStudio, thumb } from './thumbs.js';
 import { pack, unpack } from './move.js';
+import qrcode from 'qrcode-generator';
+import { cloud, serverStore } from './stores.js';
+import { groups, pinOk, readCode } from './vault.js';
 import { ITEM, ITEMS, SLOTS, buy, outfit, owns, purse, wear } from './wardrobe.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -42,6 +45,9 @@ const big = (text, id, w, h, size, tint) => `<svg class="big" viewBox="0 0 ${w} 
 /** Names are typed by the player, so they are made safe before they join any HTML. */
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const LONGEST = 12;
+const pinField = (id, label) => `<label for="${id}">${label}</label><input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" enterkeyhint="done">`;
+const codeField = (id, label, value = '') => `<label for="${id}">${label}</label><input id="${id}" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" value="${esc(value)}">`;
+const qrSvg = (text) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
 const field = (id, label, value) => `<label for="${id}">${label}</label><input id="${id}" type="text" maxlength="${LONGEST}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" value="${esc(value ?? '')}">`;
 const egg = (c) => `<svg viewBox="0 0 80 100" aria-hidden="true"><path d="M40 4C62 4 75 38 75 60a35 35 0 0 1-70 0C5 38 18 4 40 4Z" fill="#fff0cf" stroke="#cda766" stroke-width="4"/><g fill="${c.main}"><circle cx="27" cy="34" r="8"/><circle cx="58" cy="50" r="10"/><circle cx="30" cy="76" r="9"/></g><g fill="${c.wing}"><circle cx="47" cy="22" r="5"/><circle cx="17" cy="56" r="6"/><circle cx="54" cy="80" r="6"/></g></svg>`;
 
@@ -75,7 +81,9 @@ export class Hud {
       ok: () => this.done?.(true), more: () => this.done?.(false), enough: () => game.mini?.finish(), limit: (b) => { game.save.data.limit = +b.dataset.v; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, way: (b) => this.onWay?.(b.dataset.v), jump: (b) => this.onJump?.(+b.dataset.n), shapes: () => { this.shut(); game.playShapes(); }, challenge: () => { this.shut(); game.playChallenge(); }, install: async () => { if (apple()) { this.sheet(`<h2>${t('install')}</h2><p class="how">${t('installApple')}</p><button class="main" data-do="shut">${t('ok')}</button>`); return; } await install(); }, answer: (b) => { if (!this.locked) this.onAnswer?.(+b.dataset.n, b); }, boss: (b) => { this.shut(); game.playBoss(+b.dataset.n); }, quest: (b) => { this.shut(); game.playQuest(+b.dataset.n); }, week: (b) => { this.card.querySelector('.week').innerHTML = weekHtml(game, +b.dataset.v); }, print: () => this.#print(), paper: () => this.#savePaper(), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
       resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
-      unlock: () => { game.save.data.openAll = true; game.save.write(); this.report(); }, move: () => this.move(), saveFile: () => this.#saveFile(), copyText: () => this.#copyText(), pickFile: () => this.card.querySelector('#file').click(), readText: () => this.#check(this.card.querySelector('#code').value), undo: () => this.#compare(game.save.before, 'undoAsk'), swap: () => { const p = this.incoming; this.shut(); game.replace(p); this.sheet(`<h2>${t('moved')}</h2><p class="loaded">${this.#who(p)}</p><button class="main" data-do="shut">${t('ok')}</button>`); },
+      cloud: () => this.cloud(), cloudBack: () => this.cloud(), cloudRemove: () => this.cloud('', true), cloudLink: (b) => this.#copyLink(b.dataset.v), cloudDevices: () => this.#devices(), cloudDrop: (b) => this.#cloudTry(async () => { await cloud.removeDevice(+b.dataset.n); await this.#devices(); }),
+      cloudForget: () => this.#cloudTry(async () => { await cloud.forget(); this.#unsync(); this.cloud(t('cForgot')); }), cloudRemoveYes: () => this.#cloudTry(async () => { await cloud.remove(); this.#unsync(); this.cloud(t('cRemoved')); }), cloudCancel: () => this.#cloudTry(async () => { await cloud.forget(); this.cloud(t('cJoinNo')); }),
+      unlock: () => { game.save.data.openAll = true; game.save.write(); this.report(); }, move: () => this.move(), saveFile: () => this.#saveFile(), copyText: () => this.#copyText(), pickFile: () => this.card.querySelector('#file').click(), readText: () => this.#check(this.card.querySelector('#code').value), undo: () => this.#compare(game.save.before, 'undoAsk'), swap: () => { const p = this.incoming; this.shut(); game.replace(p); if (cloud.on && !game.save.ready.includes(serverStore)) game.save.ready.push(serverStore); this.sheet(`<h2>${t('moved')}</h2><p class="loaded">${this.#who(p)}</p><button class="main" data-do="shut">${t('ok')}</button>`); },
       switch: (b) => { const d = game.save.data, k = b.dataset.v; d[k] = d[k] === false; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, ask: () => this.report(true), keep: () => this.report(), key: (b) => this.onKey?.(b.dataset.k), erase: () => { this.shut(); game.erase(); },
     };
     const press = (e) => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) { game.sound.start(); if (b.dataset.do !== 'answer') game.sound.tap(); acts[b.dataset.do](b); } };
@@ -394,7 +402,7 @@ export class Hud {
   parents(again) {
     const a = 13 + Math.floor(Math.random() * 6), b = 6 + Math.floor(Math.random() * 4);
     this.sheet(`<h2>${t('gate')}</h2><p>${t(again ? 'gateNo' : 'gateSub')}</p><form><label for="gate">${a} ${sign('x')} ${b} =</label><input id="gate" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"><button class="main">${t('ok')}</button></form><button class="quiet" data-do="shut">${t('close')}</button>`);
-    this.#form(() => (+document.getElementById('gate').value === a * b ? this.report() : this.parents(true)));
+    this.#form(() => (+document.getElementById('gate').value === a * b ? this.#pastGate() : this.parents(true)));
   }
   report(sure) {
     const g = this.game, d = g.save.data;
@@ -404,6 +412,7 @@ export class Hud {
       <section><h3>${t('tLimit')}</h3><p>${t('limitHow')}</p><div class="limits" role="group" aria-label="${t('tLimit')}">${LIMITS.map((n) => `<button data-do="limit" data-v="${n}" aria-pressed="${(d.limit ?? 0) === n}">${n ? t('minutes', { n }) : t('noLimit')}</button>`).join('')}</div></section>
       <section><h3>${t('tHide')}</h3><p>${t('hideHow')}</p><button class="switch" role="switch" data-do="switch" data-v="hideAnswers" aria-checked="${d.hideAnswers === true}"><span>${t('hideOn')}</span><i></i></button></section>
       <section><h3>${t('wayLine')}</h3><p>${t('lineHow')}</p><button class="switch" role="switch" data-do="switch" data-v="lineNumbers" aria-checked="${d.lineNumbers !== false}"><span>${t('lineShow')}</span><i></i></button></section>
+      ${window.claude?.use ? '' : `<section><h3>${t('tCloud')}</h3><p>${t(cloud.on ? 'cloudOnSub' : 'cloudSub')}</p><button class="stop full" data-do="cloud">${t('cloudGo')}</button></section>`}
       <section><h3>${t('tMove')}</h3><p>${t('moveSub')}</p><button class="stop full" data-do="move">${t('moveGo')}</button></section>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);
     this.card.classList.add('wide'); if (d.color) { d.week = mondayKey(g.history.now()); g.save.write(); } if (sure) this.card.scrollTop = this.card.scrollHeight;
@@ -439,6 +448,67 @@ export class Hud {
     this.card.classList.add('wide');
     this.card.querySelector('#file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; let s = ''; try { if (f.size < 5e6) s = await f.text(); } catch { /* shown as unreadable below */ } this.#check(s); });
   }
+  // ---- Progress kept online (src/cloud.js, docs/server-plan.md section 3)
+  /** After the grown-up sum: the screen that was asked for, or the report. */
+  #pastGate() { const next = this.afterGate; this.afterGate = null; if (next === 'cloud') this.cloud(); else this.report(); }
+  /** A link with #sync=... was opened: it is read, taken out of the address bar and history, and the parents' sum comes first. */
+  openLink() {
+    const m = /^#sync=([0-9A-Za-z-]{20,30})$/.exec(location.hash); if (!m) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not allowed here */ }
+    const code = readCode(m[1]); if (!code || window.claude?.use) return; this.pendingSync = groups(code); this.afterGate = 'cloud'; this.parents();
+  }
+  async cloud(message = '', sure = false) {
+    await cloud.load();
+    const say = `<p class="said" role="status">${esc(message)}</p>`, privacy = `<details class="privacy"><summary>${t('cPrivacy')}</summary><p class="note">${t('cPrivacyText')}</p></details>`;
+    if (!cloud.on) {
+      this.sheet(`<h2>${t('tCloud')}</h2>${say}<p>${t('cAbout')}</p>
+        <section><h3>${t('cStart')}</h3>${cloud.hasPass ? `<p>${t('cPinHow')}</p><form data-f="start">${pinField('pin1', t('cPin'))}${pinField('pin2', t('cPin2'))}<button class="stop full go">${t('cTurnOn')}</button></form>` : `<p>${t('cInviteHow')}</p><form data-f="invite">${codeField('invite', t('cInvite'))}<button class="stop full">${t('cUseKey')}</button></form>`}</section>
+        <section><h3>${t('cJoin')}</h3><p>${t('cJoinHow')}</p><form data-f="join">${codeField('sid', t('cSyncId'), this.pendingSync ?? '')}${pinField('jpin', t('cPin'))}<button class="stop full">${t('cLoad')}</button></form></section>
+        ${privacy}<button class="main" data-do="shut">${t('close')}</button>`);
+    } else {
+      this.sheet(`<h2>${t('tCloud')}</h2>${say}<p>${t('cOn')}</p>
+        ${cloud.problem === 'rekeyed' ? `<section><h3>${t('cNewPin')}</h3><p>${t('cNewPinHow')}</p><form data-f="newpin">${pinField('npin', t('cNewPin'))}<button class="stop full go">${t('ok')}</button></form></section>` : ''}
+        <section><h3>${t('cIdTitle')}</h3><p>${t('cShowHow')}</p><form data-f="show">${pinField('spin', t('cPin'))}<button class="stop full">${t('cShow')}</button></form></section>
+        <section><h3>${t('cDevices')}</h3><p>${t('cDevicesHow')}</p><ul class="devs"></ul><button class="stop full" data-do="cloudDevices">${t('cDevicesShow')}</button></section>
+        <section><h3>${t('cChange')}</h3><p>${t('cChangeHow')}</p><form data-f="change">${pinField('opin', t('cOldPin'))}${pinField('pin1', t('cNewPin'))}${pinField('pin2', t('cPin2'))}<button class="stop full">${t('cChangeGo')}</button></form></section>
+        <section><h3>${t('cStop')}</h3><p>${t('cForgetSub')}</p>${sure ? `<p><b>${t('cRemoveSure')}</b></p><div class="two"><button class="stop" data-do="cloudRemoveYes">${t('cRemoveYes')}</button><button class="stop go" data-do="cloudBack">${t('swapNo')}</button></div>` : `<div class="two"><button class="stop" data-do="cloudForget">${t('cForget')}</button><button class="stop" data-do="cloudRemove">${t('cRemove')}</button></div>`}</section>
+        ${privacy}<button class="main" data-do="shut">${t('close')}</button>`);
+    }
+    this.card.classList.add('wide'); if (sure) this.card.scrollTop = this.card.scrollHeight;
+    for (const f of this.card.querySelectorAll('form[data-f]')) f.addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); this.game.sound.start(); this.game.sound.tap(); this.#cloudForm(f.dataset.f, f); });
+  }
+  #cloudSaid(text) { const p = this.card.querySelector('.said'); if (p) { p.textContent = text; this.card.scrollTop = 0; } }
+  #cloudError(e) { const why = e?.why ?? 'server'; return why === 'locked' ? t('cErr', { n: Math.max(1, Math.ceil((e.wait ?? 60) / 60)) }, 'locked') : t('cErr', {}, why) ?? t('cErr', {}, 'server'); }
+  /** Runs a step against the server with the buttons off, and says what went wrong, if anything. */
+  async #cloudTry(step, form) {
+    const buttons = [...this.card.querySelectorAll('button')]; buttons.forEach((b) => { b.disabled = true; }); this.#cloudSaid(t('cWorking'));
+    try { await step(); } catch (e) { if (!e?.why) console.warn(e); this.#cloudSaid(this.#cloudError(e)); form?.querySelector('input[type=password]')?.focus(); } finally { buttons.forEach((b) => { b.disabled = false; }); }
+  }
+  #cloudForm(kind, form) {
+    const v = (id) => form.querySelector(`#${id}`)?.value.trim() ?? '', d = this.game.save, newPin = () => { if (v('pin1') !== v('pin2')) throw Object.assign(new Error(), { why: 'differ' }); if (!pinOk(v('pin1'))) throw Object.assign(new Error(), { why: 'shortPin' }); return v('pin1'); };
+    const steps = {
+      invite: async () => { await cloud.redeem(v('invite')); this.cloud(); },
+      start: async () => { const id = await cloud.start(newPin(), d.data); if (!d.ready.includes(serverStore)) d.ready.push(serverStore); this.#showId(id); },
+      join: async () => { const player = await cloud.join(v('sid'), v('jpin')); this.pendingSync = null; if (player?.version === 1) this.#compare(player, 'swapAsk', 'cloudCancel'); else { await cloud.forget(); throw Object.assign(new Error(), { why: 'broken' }); } },
+      show: async () => { const id = await cloud.syncId(v('spin')); if (!id) throw Object.assign(new Error(), { why: 'pin' }); this.#showId(id); },
+      change: async () => { const pin = newPin(); await cloud.changePin(v('opin'), pin, d.data); this.cloud(t('cChanged')); },
+      newpin: async () => { const far = await cloud.newPin(v('npin')); cloud.problem = null; if (!d.ready.includes(serverStore)) d.ready.push(serverStore); if ((far?.updated ?? 0) > (d.data.updated ?? 0)) this.#compare(far, 'swapAsk', 'cloudBack'); else { d.write(); this.cloud(); } },
+    };
+    this.#cloudTry(steps[kind], form);
+  }
+  /** The Sync ID, with its QR code and link. The code is after # in the link, so it never reaches a server. */
+  #showId(id) {
+    const link = cloud.link(id);
+    this.sheet(`<h2>${t('cIdTitle')}</h2><p class="said" role="status"></p><p class="sid">${esc(id)}</p><div class="qr">${qrSvg(link)}</div><p>${t('cIdSub')}</p><button class="stop full" data-do="cloudLink" data-v="${esc(link)}">${t('cCopyLink')}</button><button class="main" data-do="cloudBack">${t('cWrote')}</button>`);
+  }
+  async #copyLink(link) { let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* not allowed here */ } this.#cloudSaid(ok ? t('cLinkCopied') : link); }
+  async #devices() {
+    await this.#cloudTry(async () => {
+      const list = await cloud.devices(), day = (n) => new Date(n * 864e5).toLocaleDateString({ en: 'en-GB', nl: 'nl-NL', de: 'de-DE' }[language()], { day: 'numeric', month: 'long', year: 'numeric' });
+      this.card.querySelector('.devs').innerHTML = list.map((x) => `<li><span>${t('cDevice', { n: +x.n, day: day(+x.addedDay) })}</span><button class="quiet" data-do="cloudDrop" data-n="${+x.n}">${t('cRemoveDev')}</button></li>`).join(''); this.#cloudSaid('');
+    });
+  }
+  #unsync() { const r = this.game.save.ready, i = r.indexOf(serverStore); if (i >= 0) r.splice(i, 1); }
   #tell(text) { const p = this.card.querySelector('.said'); if (!p) return; p.textContent = text; this.card.scrollTop = 0; }
   async #saveFile() {
     const date = new Date(), day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-'), file = `dragon-island-${day}.txt`;
@@ -452,9 +522,9 @@ export class Hud {
   #check(input) { const { player, error } = unpack(input); if (error) this.#tell(t(error === 'newer' ? 'moveNewer' : 'moveBad')); else this.#compare(player, 'swapAsk'); }
   #who(d) { const at = d.updated ? new Date(d.updated).toLocaleString({ en: 'en-GB', nl: 'nl-NL', de: 'de-DE' }[language()], { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : ''; return `<b>${esc([d.player, d.name].filter(Boolean).join(' + ') || t('noName'))}</b><br>${t('whoStops', { n: d.done, all: LESSONS.length })}, ${purse({ spent: 0, ...d })} ${CHARMS[d.wears?.charm] ?? HEART}${at ? `<br><small>${t('lastPlay', { at })}</small>` : ''}`; }
   /** Shows both players next to each other. Only the button here replaces anything. */
-  #compare(player, ask) {
+  #compare(player, ask, cancel = 'move') {
     const d = this.game.save.data; this.incoming = player;
-    this.sheet(`<h2>${t(ask)}</h2><div class="both"><div><h3>${t('nowHere')}</h3><p>${d.color ? this.#who(d) : t('nobody')}</p></div><div class="in"><h3>${t('comesIn')}</h3><p>${this.#who(player)}</p></div></div>${d.color ? `<p class="note">${t('swapSub')}</p>` : ''}<button class="main" data-do="swap">${t(d.color ? 'swapYes' : 'swapIn')}</button><button class="quiet" data-do="move">${t('swapNo')}</button>`, false);
+    this.sheet(`<h2>${t(ask)}</h2><div class="both"><div><h3>${t('nowHere')}</h3><p>${d.color ? this.#who(d) : t('nobody')}</p></div><div class="in"><h3>${t('comesIn')}</h3><p>${this.#who(player)}</p></div></div>${d.color ? `<p class="note">${t('swapSub')}</p>` : ''}<button class="main" data-do="swap">${t(d.color ? 'swapYes' : 'swapIn')}</button><button class="quiet" data-do="${cancel}">${t('swapNo')}</button>`, false);
   }
   confetti() { const c = ['#f2385a', '#f0602a', '#ffd54a', '#1f93b2', '#63b52f', '#fff4d8']; this.$('.confetti').innerHTML = Array.from({ length: 70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${c[i % 6]};animation-duration:${2.2 + Math.random() * 2}s;animation-delay:${Math.random() * 0.9}s"></i>`).join(''); }
 }

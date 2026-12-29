@@ -48,7 +48,7 @@ class Game {
     this.save = save; this.#read(); this.sound = new Sound(save.data.muted); this.sound.setTheme('island');
     this.dragon = new Dragon(); this.kid = new Kid(); this.kidAt = V(2.3, 0, 1.5); this.kidSide = 1; this.glide = 0; this.shift = 0; this.board = new Board(); this.archery = new Archery(); this.clock = new HangingClock(); this.pic = new HangingPicture(); this.#build(this.#landOf(save.data.done));
     this.time = 0; this.timers = []; this.keys = new Set(); this.run = 0; this.eye = V(0, 5, 10); this.aim = V(0, 0, 0); this.off = [0, 0];
-    this.hud = new Hud(this); this.#input(); addEventListener('resize', () => this.resize()); this.resize(); this.home();
+    this.hud = new Hud(this); this.#input(); addEventListener('resize', () => this.resize()); this.resize(); this.home(); this.hud.openLink();
     save.connect((far) => { if (this.mode !== 'title' || this.hud.over.classList.contains('on')) return false; save.data = far; this.#arrive(); return true; });
   }
   /** Starts over from the first screen with the player that is now in the save. */

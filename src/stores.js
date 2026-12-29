@@ -5,6 +5,8 @@
 //   save(data)  stores the whole player; `data.id` names the player and `data.updated` is the time in milliseconds
 //
 // The first store in STORES is the device itself. The others are copies elsewhere, and the newest copy wins.
+import { Cloud } from './cloud.js';
+
 const KEY = 'dragon-island';
 
 /** This browser, on this device. It answers at once, so the game can start without waiting. */
@@ -28,5 +30,14 @@ export const claudeStore = {
   async load() { const s = await this.doc.get(); if (s.exists) return JSON.parse(s.data().json); if (s.metadata?.fromCache) throw new Error('offline'); return null; },
   async save(data) { await this.doc.set({ json: JSON.stringify(data) }); },
 };
-/** Add a central server here. README.md shows an example. */
-export const COPIES = [claudeStore];
+/** Dragon Island's own server, only when a parent turned it on here (src/cloud.js). Without that, no request is ever made.
+ *  Not on claude.ai, where the page can't reach other servers. */
+export const cloud = new Cloud();
+/** Remembers the last problem, such as a PIN changed on another device, for the parents' screen. */
+const note = (p) => p.then((x) => { cloud.problem = null; return x; }, (e) => { cloud.problem = e?.why ?? 'server'; throw e; });
+export const serverStore = {
+  async open() { if (globalThis.window?.claude?.use) return false; await cloud.load(); return cloud.on; },
+  load: () => note(cloud.fetch()),
+  save: (data) => note(cloud.save(data)),
+};
+export const COPIES = [claudeStore, serverStore];

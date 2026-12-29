@@ -2,8 +2,10 @@
 
 The small server for Dragon Island. The design is in [docs/server-plan.md](../docs/server-plan.md).
 
-**Built so far (step 1 of the plan):** encrypted progress sync, devices, PIN lock, PIN change, invite keys, proof of work, the Origin check, limits per address, admin commands, the nightly clean-up and backup.
-**Not yet:** rooms for playing together (step 3), and the game's side (step 2 and 4). Until the game uses it, the server does nothing for players.
+**Built so far:** step 1, the server's sync part (encrypted progress, devices, PIN lock, PIN change, invite keys, proof of work, the Origin check, limits per address, admin commands, the nightly clean-up and backup), and step 2, the game's side (`src/vault.js`, `src/cloud.js`, and "Keep progress safe online" in the parents' area).
+**Not yet:** rooms for playing together (steps 3 and 4).
+
+`test/e2e/cloud.mjs` runs the game's sync code against a running server; how to start it is at the top of that file.
 
 It is about 4 MB as a Docker image and uses a few MB of memory. It never sees anything it can read: the game encrypts on the device.
 
