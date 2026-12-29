@@ -24,6 +24,8 @@ import { pack, unpack } from './move.js';
 import qrcode from 'qrcode-generator';
 import { cloud, serverStore } from './stores.js';
 import { groups, pinOk, readCode } from './vault.js';
+import { STICKERS, setTogether, togetherOn } from './together.js';
+import { readRoomCode } from './room.js';
 import { ITEM, ITEMS, SLOTS, buy, outfit, owns, purse, wear } from './wardrobe.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -47,6 +49,9 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const LONGEST = 12;
 const pinField = (id, label) => `<label for="${id}">${label}</label><input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off" enterkeyhint="done">`;
 const codeField = (id, label, value = '') => `<label for="${id}">${label}</label><input id="${id}" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" value="${esc(value)}">`;
+/** Why a room closed or couldn't be joined, in words for a child. */
+const bye = (why) => (why && t('roomBye', {}, why)) || t('roomBye', {}, 'offline');
+const roomLink = (code) => { const u = new URL(location.href); u.hash = `room=${code}`; return u.href; };
 const qrSvg = (text) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
 const field = (id, label, value) => `<label for="${id}">${label}</label><input id="${id}" type="text" maxlength="${LONGEST}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" value="${esc(value ?? '')}">`;
 const egg = (c) => `<svg viewBox="0 0 80 100" aria-hidden="true"><path d="M40 4C62 4 75 38 75 60a35 35 0 0 1-70 0C5 38 18 4 40 4Z" fill="#fff0cf" stroke="#cda766" stroke-width="4"/><g fill="${c.main}"><circle cx="27" cy="34" r="8"/><circle cx="58" cy="50" r="10"/><circle cx="30" cy="76" r="9"/></g><g fill="${c.wing}"><circle cx="47" cy="22" r="5"/><circle cx="17" cy="56" r="6"/><circle cx="54" cy="80" r="6"/></g></svg>`;
@@ -65,12 +70,15 @@ export class Hud {
         <div class="cheer" aria-live="polite"></div><div class="hint"></div>
         <div class="talk"><p></p><button class="main" data-do="ok"></button><button class="quiet" data-do="more" hidden></button></div>
         <div class="ask"><div class="race" hidden><i class="ghost"></i><i class="mine"></i><b></b></div><p class="why"></p><p class="tale" hidden></p><div class="sum"><b aria-live="polite"></b><button class="round say" data-do="say">${I.sound}</button></div><div class="split" hidden></div><p class="words" aria-live="polite"></p><div class="ways" hidden></div><div class="answers"></div><button class="help" data-do="help"></button></div>
+        <div class="stickers waiting" role="group" hidden></div>
       </section>
       <section class="screen dress" data-screen="dress">
         <div class="top"><div class="count"><span class="charm"></span><div class="num"></div></div></div><button class="round pause" data-do="leave">${I.close}</button>
         <div class="closet"><div class="tabs" role="group"></div><div class="slots" role="group"></div><div class="items"></div><p class="tell" aria-live="polite"></p><button class="main" data-do="closet"></button></div>
       </section>
       <section class="screen world" data-screen="world"><header><h2></h2><p aria-live="polite"></p></header><div class="isles"></div><div class="zoom"><button class="round" data-do="zoomIn"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="round" data-do="zoomOut"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div><button class="main" data-do="home"></button></section>
+      <section class="screen camp" data-screen="camp"><header><h2></h2><p aria-live="polite"></p></header><div class="depart"><ul class="crew"></ul><div class="stickers" role="group"></div><button class="main" data-do="tripPick"></button><button class="quiet pale" data-do="campOpen"></button><button class="quiet pale" data-do="campLeave"></button></div></section>
+      <div class="tags" aria-hidden="true"></div>
       <div class="mini" hidden><canvas></canvas><header><p aria-live="polite"></p><button class="stop" data-do="enough"></button></header></div>
       <section class="screen sheet" data-screen="sheet"><div class="card"></div></section>
       <div class="bubbles"></div>
@@ -79,7 +87,11 @@ export class Hud {
     const acts = {
       start: () => game.start(), map: () => game.openWorld(), isle: (b) => { if (!this.dragged) game.visit(+b.dataset.n); }, zoomIn: () => game.zoomMap(game.world.zoom * 1.6), zoomOut: () => game.zoomMap(game.world.zoom / 1.6), wardrobe: () => game.wardrobe(), tab: (b) => this.#tab(b.dataset.v), slot: (b) => this.#slot(b.dataset.v), item: (b) => this.#item(b.dataset.v), closet: () => this.#closet(), leave: () => this.leave(), names: () => this.names(), parents: () => this.parents(), speak: (b) => game.speak(b.dataset.lang), pause: () => game.pause(),
       ok: () => this.done?.(true), more: () => this.done?.(false), enough: () => game.mini?.finish(), limit: (b) => { game.save.data.limit = +b.dataset.v; game.save.write(); const at = this.card.scrollTop; this.report(); this.card.scrollTop = at; }, way: (b) => this.onWay?.(b.dataset.v), jump: (b) => this.onJump?.(+b.dataset.n), shapes: () => { this.shut(); game.playShapes(); }, challenge: () => { this.shut(); game.playChallenge(); }, install: async () => { if (apple()) { this.sheet(`<h2>${t('install')}</h2><p class="how">${t('installApple')}</p><button class="main" data-do="shut">${t('ok')}</button>`); return; } await install(); }, answer: (b) => { if (!this.locked) this.onAnswer?.(+b.dataset.n, b); }, boss: (b) => { this.shut(); game.playBoss(+b.dataset.n); }, quest: (b) => { this.shut(); game.playQuest(+b.dataset.n); }, week: (b) => { this.card.querySelector('.week').innerHTML = weekHtml(game, +b.dataset.v); }, print: () => this.#print(), paper: () => this.#savePaper(), help: () => this.onHelp?.(), say: () => this.sayNow?.(),
-      resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); game.home(); }, mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
+      resume: () => { this.shut(); game.resume(); }, home: () => { this.shut(); if (game.picking) { game.picking = false; game.playTogether(); } else game.home(); },
+      tripPick: () => game.pickTrip(), campOpen: () => game.together.open(true), campLeave: () => game.home(), sticker: (b) => game.together.cheer(b.dataset.v),
+      together: () => this.together(), togOn: () => { setTogether(true); this.together(); }, togOff: () => { setTogether(false); if (game.together.on) game.home(); this.together(); }, togHost: () => this.#roomTry(async () => { await game.together.host(); this.together(); }),
+      togPays: () => { const d = game.save.data; d.togetherPays = d.togetherPays === false; game.save.write(); this.together(); },
+      togCopy: (b) => this.#copyRoom(b.dataset.v), togCamp: () => { this.shut(); game.playTogether(); }, togLeave: () => { game.home(); this.together(); }, togRemove: (b) => this.#roomTry(async () => { await game.together.remove(+b.dataset.n); this.together(); }), mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
       cloud: () => this.cloud(), cloudBack: () => this.cloud(), cloudRemove: () => this.cloud('', true), cloudLink: (b) => this.#copyLink(b.dataset.v), cloudDevices: () => this.#devices(), cloudDrop: (b) => this.#cloudTry(async () => { await cloud.removeDevice(+b.dataset.n); await this.#devices(); }),
       cloudForget: () => this.#cloudTry(async () => { await cloud.forget(); this.#unsync(); this.cloud(t('cForgot')); }), cloudRemoveYes: () => this.#cloudTry(async () => { await cloud.remove(); this.#unsync(); this.cloud(t('cRemoved')); }), cloudCancel: () => this.#cloudTry(async () => { await cloud.forget(); this.cloud(t('cJoinNo')); }),
@@ -108,6 +120,7 @@ export class Hud {
     this.root.querySelectorAll('.screen:not(.sheet)').forEach((s) => s.classList.toggle('on', s.dataset.screen === name));
     this.ask(null); this.talk(null); this.hint(''); this.cheer('');
     if (name === 'world') { this.$('.world h2').textContent = t('world'); this.$('.world p').textContent = t('worldSub'); this.$('.world .main').textContent = t('back'); this.$('.world').classList.remove('away'); }
+    if (name === 'camp') { for (const box of this.root.querySelectorAll('.stickers')) if (!box.children.length) box.innerHTML = Object.entries(STICKERS).map(([k, e]) => `<button data-do="sticker" data-v="${k}" aria-label="${t('stickers')}">${e}</button>`).join(''); this.crew(); }
     if (name === 'title') {
       this.#installButton(); this.$('[data-do=parents]').innerHTML = `${t('parents')}${weekReady(this.game) ? `<small class="fresh">${t('weekFresh')}</small>` : ''}`;
       const land = t('lands', {}, this.game.land); this.$('h1').innerHTML = big(land, 'gt', Math.max(400, land.length * 36), 84, 66, '#ffc2cf');
@@ -413,6 +426,7 @@ export class Hud {
       <section><h3>${t('tHide')}</h3><p>${t('hideHow')}</p><button class="switch" role="switch" data-do="switch" data-v="hideAnswers" aria-checked="${d.hideAnswers === true}"><span>${t('hideOn')}</span><i></i></button></section>
       <section><h3>${t('wayLine')}</h3><p>${t('lineHow')}</p><button class="switch" role="switch" data-do="switch" data-v="lineNumbers" aria-checked="${d.lineNumbers !== false}"><span>${t('lineShow')}</span><i></i></button></section>
       ${window.claude?.use ? '' : `<section><h3>${t('tCloud')}</h3><p>${t(cloud.on ? 'cloudOnSub' : 'cloudSub')}</p><button class="stop full" data-do="cloud">${t('cloudGo')}</button></section>`}
+      ${window.claude?.use ? '' : `<section><h3>${t('tTogether')}</h3><p>${t(togetherOn() ? 'togOffSub' : 'togAbout')}</p><button class="stop full" data-do="together">${t('tTogether')}</button></section>`}
       <section><h3>${t('tMove')}</h3><p>${t('moveSub')}</p><button class="stop full" data-do="move">${t('moveGo')}</button></section>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);
     this.card.classList.add('wide'); if (d.color) { d.week = mondayKey(g.history.now()); g.save.write(); } if (sure) this.card.scrollTop = this.card.scrollHeight;
@@ -450,9 +464,77 @@ export class Hud {
   }
   // ---- Progress kept online (src/cloud.js, docs/server-plan.md section 3)
   /** After the grown-up sum: the screen that was asked for, or the report. */
-  #pastGate() { const next = this.afterGate; this.afterGate = null; if (next === 'cloud') this.cloud(); else this.report(); }
+  #pastGate() { const next = this.afterGate; this.afterGate = null; if (next === 'cloud') this.cloud(); else if (next === 'together') this.together(); else this.report(); }
+  // ---- Playing together (src/together.js)
+  /** A link with #room=... was opened. It is taken out of the address bar; then the child goes to the camp, if a parent turned playing together on. */
+  #roomLink(text) {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not allowed here */ }
+    const code = readRoomCode(text); if (!code || window.claude?.use) return; this.pendingRoom = code;
+    if (!togetherOn()) { this.afterGate = 'together'; this.sheet(`<h2>${t('tTogether')}</h2><p>${t('togAsk')}</p><button class="main" data-do="parents">${t('parents')}</button><button class="quiet" data-do="shut">${t('close')}</button>`); return; }
+    this.game.together.join(code).then(() => { this.pendingRoom = null; this.game.playTogether(); }, (e) => this.roomClosed(e?.why ?? 'offline'));
+  }
+  /** The parents' page for playing together: turn it on, make or join a room, see who is in it. */
+  async together(message = '') {
+    await cloud.load(); const g = this.game, T = g.together, d = g.save.data, say = `<p class="said" role="status">${esc(message)}</p>`; let body;
+    if (!togetherOn()) body = `<p>${t('togAbout')}</p><button class="stop full go" data-do="togOn">${t('togTurnOn')}</button>`;
+    else if (T.on) {
+      const link = roomLink(T.code);
+      body = `<section><h3>${t('togRoom')}</h3><p class="sid">${esc(groups(T.code))}</p><div class="qr">${qrSvg(link)}</div><p>${t('togShare')}</p><button class="stop full" data-do="togCopy" data-v="${esc(link)}">${t('togCopy')}</button></section>
+        <section><h3>${t('togPlayers')}</h3><ul class="devs">${T.people.map((p) => `<li><span>${esc(p.name || '…')}${p.me ? ` (${t('campYou')})` : ''}</span>${T.isHost && !p.me ? `<button class="quiet" data-do="togRemove" data-n="${+p.slot}">${t('togRemove')}</button>` : ''}</li>`).join('')}</ul></section>
+        <button class="stop full go" data-do="togCamp">${t('togCamp')}</button><button class="stop full" data-do="togLeave">${t('togLeave')}</button>`;
+    } else {
+      body = `<p>${t('togOffSub')}</p>
+        <section><h3>${t('togHost')}</h3>${cloud.hasPass ? `<button class="stop full go" data-do="togHost">${t('togHost')}</button>` : `<p>${t('togHostHow')}</p><form data-f="invite">${codeField('invite', t('cInvite'))}<button class="stop full">${t('cUseKey')}</button></form>`}</section>
+        <section><h3>${t('togJoin')}</h3><p>${t('togJoinHow')}</p><form data-f="join">${codeField('room', t('togCode'), this.pendingRoom ? groups(this.pendingRoom) : '')}<button class="stop full">${t('togJoinGo')}</button></form></section>
+        <section><h3>${t('tPay')}</h3><p>${t('togPayHow')}</p><button class="switch" role="switch" data-do="togPays" aria-checked="${d.togetherPays !== false}"><span>${t('togPay')}</span><i></i></button></section>
+        <button class="stop full" data-do="togOff">${t('togOff')}</button>`;
+    }
+    this.sheet(`<h2>${t('tTogether')}</h2>${say}${body}<button class="main" data-do="shut">${t('close')}</button>`); this.card.classList.add('wide');
+    for (const f of this.card.querySelectorAll('form[data-f]')) f.addEventListener('submit', (e) => {
+      e.preventDefault(); document.activeElement?.blur(); g.sound.start(); g.sound.tap(); const v = (id) => f.querySelector(`#${id}`)?.value.trim() ?? '';
+      if (f.dataset.f === 'invite') this.#roomTry(async () => { await cloud.redeem(v('invite')); this.together(); });
+      else this.#roomTry(async () => { await T.join(v('room')); this.pendingRoom = null; this.shut(); g.playTogether(); });
+    });
+  }
+  async #roomTry(step) {
+    const buttons = [...this.card.querySelectorAll('button')]; buttons.forEach((b) => { b.disabled = true; }); this.#cloudSaid(t('cWorking'));
+    try { await step(); } catch (e) { if (!e?.why) console.warn(e); this.#cloudSaid(e?.why && !t('roomBye', {}, e.why) && t('cErr', {}, e.why) ? t('cErr', {}, e.why) : bye(e?.why)); } finally { buttons.forEach((b) => { b.disabled = false; }); }
+  }
+  async #copyRoom(link) { let ok = false; try { await navigator.clipboard.writeText(link); ok = true; } catch { /* not allowed here */ } this.#cloudSaid(ok ? t('togCopied') : link); }
+  /** Who is in the camp, what the camp waits for, and the buttons for the leader and the host. */
+  crew() {
+    const g = this.game, T = g.together; if (!T.on) return; const people = T.people, friends = people.length - 1, plan = T.plan, mine = Math.floor(g.save.data.done / PER_ISLAND);
+    if (this.$('.camp').classList.contains('on')) {
+      const leader = people.find((p) => p.slot === T.room.leader); this.$('.camp h2').textContent = t('camp');
+      this.$('.camp header p').textContent = plan.phase === 'trip' && plan.land > mine ? t('campLate') : !friends ? t('campWait') : T.leading ? t('campPick') : t('campPicks', { name: leader?.name ?? '' });
+      this.$('.crew').innerHTML = people.map((p) => `<li class="${p.asleep ? 'asleep' : ''}">${esc(p.name || '…')}${p.me ? ` <small>(${t('campYou')})</small>` : ''}${p.old ? ` <small>${t('roomBye', {}, 'old')}</small>` : ''}</li>`).join('');
+      const pick = this.$('[data-do=tripPick]'); pick.textContent = t('campPickBtn'); pick.hidden = !T.leading || !friends || plan.phase === 'trip';
+      const open = this.$('[data-do=campOpen]'); open.textContent = t('campOpen'); open.hidden = !(T.isHost && T.locked); this.$('[data-do=campLeave]').textContent = t('campLeave');
+    }
+    const w = this.$('.stickers.waiting'); if (!w.children.length) w.innerHTML = this.$('.camp .stickers').innerHTML; w.hidden = !(g.trip && T.me.doing === 'wait');
+  }
+  campGap() { const a = this.$('.camp header').getBoundingClientRect().bottom + 4, b = this.$('.camp .depart').getBoundingClientRect().top - 6; return [a, Math.max(a + 80, b)]; }
+  /** Name tags over the dragons, with dots for how far along the stop each one is (plan 4.3). */
+  tags(list) {
+    const box = this.$('.tags'), T = this.game.together, seen = new Set(), people = list.length ? T.people : [], trip = !!this.game.trip;
+    for (const { slot, x, y } of list) {
+      seen.add(String(slot)); let el = box.querySelector(`[data-slot="${slot}"]`);
+      if (!el) { el = document.createElement('div'); el.className = 'tag'; el.dataset.slot = slot; el.innerHTML = '<b></b><i></i><span class="pop"></span>'; box.append(el); }
+      const p = people.find((q) => q.slot === slot), dots = trip && (p?.doing === 'stop' || p?.waiting) ? (p.waiting ? '✓' : '●'.repeat(clamp(p.sums, 0, 8)) + '○'.repeat(8 - clamp(p.sums, 0, 8))) : '', key = `${p?.name}|${dots}|${p?.asleep}`;
+      if (el.dataset.k !== key) { el.dataset.k = key; el.querySelector('b').textContent = `${p?.asleep ? '💤 ' : ''}${p?.name ?? ''}`; el.querySelector('i').textContent = dots; el.classList.toggle('mine', !!p?.me); }
+      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -100%)`;
+    }
+    for (const el of [...box.children]) if (!seen.has(el.dataset.slot)) el.remove();
+  }
+  /** A friend's sticker pops up over their dragon. */
+  sticker(slot, emoji) { const pop = this.$(`.tags [data-slot="${slot}"] .pop`); if (!pop) return; pop.textContent = emoji; pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on'); }
+  /** The map, for the leader to pick the island of the trip. */
+  picking() { this.$('.world h2').textContent = t('pickTitle'); this.$('.world p').textContent = t('pickSub'); this.$('.world .main').textContent = t('back'); }
+  roomClosed(why) { if (why === 'left') return; this.sheet(`<h2>${t('camp')}</h2><p>${bye(why)}</p><button class="main" data-do="shut">${t('ok')}</button>`); }
+
   /** A link with #sync=... was opened: it is read, taken out of the address bar and history, and the parents' sum comes first. */
   openLink() {
+    const room = /^#room=([0-9A-Za-z-]{12,20})$/.exec(location.hash); if (room) return this.#roomLink(room[1]);
     const m = /^#sync=([0-9A-Za-z-]{20,30})$/.exec(location.hash); if (!m) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not allowed here */ }
     const code = readCode(m[1]); if (!code || window.claude?.use) return; this.pendingSync = groups(code); this.afterGate = 'cloud'; this.parents();

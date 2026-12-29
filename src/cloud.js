@@ -35,6 +35,8 @@ export class Cloud {
   }
   async #work() { const { challenge, bits } = await (await this.#call('GET', '/v1/work', { auth: false, device: null })).json(); return solve(challenge, bits); }
 
+  /** A proof of work for something new on the server, such as a room. */
+  work() { return this.#work(); }
   /** Uses an invite key on this device. Throws CloudError('invite') for a wrong, used or old key. */
   async redeem(invite) {
     const body = JSON.stringify({ invite: String(invite).trim(), work: await this.#work() });

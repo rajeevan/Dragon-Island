@@ -35,3 +35,10 @@ export function payReview(d, day, bonus = false, wrong = 0) {
 /** A small present for coming back on another day, after the child let the dragon sleep. Once for every such break, so at most once a day. */
 export const present = (d, day) => !!d.rest?.gift && d.rest.day < day;
 export function payBack(d, day) { if (!present(d, day)) return 0; d.rest.gift = false; return BACK; }
+/** Playing together: a small reward for each stop finished with friends, at most 11 a day, and nothing when a parent switched it off (plan 4.5). */
+export const TOGETHER = 2, TOGETHER_A_DAY = 11;
+export function payTogether(d, day) {
+  if (d.togetherPays === false) return 0;
+  const e = ledger(d); if (e.together?.day !== day) e.together = { day, n: 0 }; const n = Math.min(TOGETHER, TOGETHER_A_DAY - e.together.n);
+  if (n <= 0) return 0; e.together.n += n; return n;
+}

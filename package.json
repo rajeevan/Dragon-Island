@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/learn.test.mjs && node test/history.test.mjs && node test/save.test.mjs && node test/wardrobe.test.mjs && node test/earn.test.mjs && node test/move.test.mjs && node test/split.test.mjs && node test/puzzle.test.mjs && node test/line.test.mjs && node test/speech.test.mjs && node test/energy.test.mjs && node test/clock.test.mjs && node test/measures.test.mjs && node test/shapes.test.mjs && node test/challenge.test.mjs && node test/vault.test.mjs"
+    "test": "node test/learn.test.mjs && node test/history.test.mjs && node test/save.test.mjs && node test/wardrobe.test.mjs && node test/earn.test.mjs && node test/move.test.mjs && node test/split.test.mjs && node test/puzzle.test.mjs && node test/line.test.mjs && node test/speech.test.mjs && node test/energy.test.mjs && node test/clock.test.mjs && node test/measures.test.mjs && node test/shapes.test.mjs && node test/challenge.test.mjs && node test/vault.test.mjs && node test/room.test.mjs"
   },
   "devDependencies": {
     "@fontsource/lilita-one": "*",
