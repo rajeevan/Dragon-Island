@@ -142,7 +142,20 @@ Playing together is a trip that friends take on one island. Each kid still does 
 - While waiting, a kid can cheer and send stickers, and gets the bow and arrow puzzle if it is their turn for one.
 - A sleeping dragon (4.1) is not waited for. It catches up when it wakes.
 
-**Later: helping a friend who is stuck.** Rajeevan wants to grow this. A first idea, to be designed later: when a kid has 2 wrong picks on one sum, their friends see "Sparky could use help". A friend can then send a help: show the splitting or the number line on the stuck kid's screen, or a "you can do it" cheer. A friend never sends the answer itself. Helping could earn a small reward too, within the daily cap.
+**Ask a friend.** Rajeevan's idea (2026-12-29): a kid who is stuck can ask a friend to answer.
+
+1. Next to the sum there is an **Ask a friend** button. It shows after the first wrong pick, so a kid tries alone first.
+2. The game picks **one** friend to ask: first a friend who is waiting (already done with the stop), otherwise the friend with the most sums done. A sleeping friend is never asked.
+3. That friend gets a prompt over their own game: "Sparky asks you: 7 + 8 = ?", with the same choices. Their own sums pause until they answer.
+4. The friend picks an answer, or taps **I don't know**. Then the next friend is asked, and if nobody knows, the stuck kid gets the usual helper (splitting or the number line).
+5. The friend's pick shows on the stuck kid's screen: "Rex says 15". The stuck kid still taps the answer themselves.
+
+Rules, as a proposal:
+
+- Only friends who have reached the island the sum comes from can be asked, so a kid below Snow Island never gets a times table. If no friend fits, the button doesn't show.
+- At most 2 asks per stop, so it stays a help and not a shortcut.
+- A sum solved with a friend's help counts as **not yet known**: it comes back sooner, shows in the report as "asked a friend", and pays nothing, like a sum with too many wrong picks.
+- A friend who answers right gets a small together reward, within the same daily cap. A wrong pick from the friend is only shown as their suggestion, with no "wrong" sign in front of the others.
 
 ### 4.4 Boss, friendly monster and extra challenges
 
@@ -174,6 +187,7 @@ Rewards in a trip are **small**, and nothing pays twice:
 | The dragon's colour, the girl or boy rider, and the clothes worn | Hearts or stars, and what is in the wardrobe but not worn |
 | Where the dragon is, and the dots for how far along it is | Sums and mistakes at stops, and the report |
 | The boss question during that kid's turn, and the right answer | Wrong picks, even in a boss turn |
+| A sum someone asks **you** about, and your suggestion to them | Sums asked of other friends |
 | Cheers, waves and stickers | Which islands each kid has reached. The map only greys out islands, without names. |
 
 Everyone sees the game in their own language, and stickers need no words. Kids can wave, cheer and send a few fixed stickers (a heart, a thumbs up, a dragon, fire, a star, "well done"). There is no typing.
@@ -204,6 +218,8 @@ Messages inside the encryption (JSON, every one with sender id and counter, see 
 | `done` | everyone | "my stop is done" | when it happens |
 | `ask` | the kid whose boss turn it is | the question at their own level, and the choices | once per turn |
 | `solved` | the kid whose boss turn it is | the right answer is found (wrong picks are not sent) | once per turn |
+| `askfriend` | the stuck kid | the sum and choices, and which friend is asked | at most 2 per stop |
+| `reply` | the asked friend | their pick, or "I don't know" | once per ask |
 | `plan` | leader | island, current stop, go or wait, whose boss turn, boss power | when it changes, and every 10 seconds |
 | `bye` | everyone | leaving on purpose (time is up, closed) | once |
 
@@ -476,7 +492,8 @@ Rajeevan wants both: keys made by hand now, and automatic keys by email as a lat
 | --- | --- |
 | Rewards in a trip | Small: the together reward in 4.5 |
 | Which island | Only islands every kid has reached (4.2) |
-| Waiting | Everyone waits at each stop. Helping a stuck friend comes later (4.3). |
+| Waiting | Everyone waits at each stop |
+| Helping a stuck friend | An **Ask a friend** button. One other friend gets a prompt to answer (4.3) |
 | Friendly monster and boss | No skipping. Everyone waits for the boss, which asks 3 questions per kid in turns, at each kid's level, shown to all (4.4) |
 | Names | Only the dragon's name is shown |
 | Group size | At most 4 kids |
@@ -489,5 +506,5 @@ Rajeevan wants both: keys made by hand now, and automatic keys by email as a lat
 
 **Still open**
 
-1. **Helping a friend:** how it works exactly, and whether helping earns a reward (first idea in 4.3).
+1. **Ask a friend:** the details proposed in 4.3. The button shows after the first wrong pick, at most 2 asks per stop, a helped sum pays nothing and comes back sooner, and a friend who answers right gets a small reward. Is that right?
 2. **Which computer at home** runs the server, for example a Raspberry Pi. It only needs to be always on.
