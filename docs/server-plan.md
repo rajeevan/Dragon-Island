@@ -4,7 +4,7 @@ Status: design only, nothing is built yet. Written 2026-12-28.
 
 ## In short
 
-- One small Rust program, about 10 to 20 MB of memory, with one SQLite file. It runs on a computer at home and is reached from outside through a Cloudflare tunnel, which gives it HTTPS without opening any port. It does two things: it keeps encrypted progress for parents who ask for it, and it passes messages between kids who play together.
+- One small Rust program, about 10 to 20 MB of memory, with one SQLite file. It runs in a Docker container at home and is reached from outside through a Cloudflare tunnel, which gives it HTTPS without opening any port. It does two things: it keeps encrypted progress for parents who ask for it, and it passes messages between kids who play together.
 - The server never sees anything it can read. Progress is encrypted in the browser before it leaves the device, and so is every message between players. The server stores and forwards ciphertext only.
 - There are no accounts, emails or names on the server. A family has a **Sync ID** (a random code the game makes) and a **PIN** (chosen by the parent). Both are needed to load the progress on another device.
 - Kids play together in a **room**. A parent shares the room link or code. The room key is inside that code, so only the kids in the room can read what is sent. Only the dragon's name, its look and where it is on the island are shared, never the child's name. At most 4 kids play together.
@@ -16,7 +16,7 @@ Status: design only, nothing is built yet. Written 2026-12-28.
 1. **No personal data on the server.** No accounts, emails, birthdays or names in readable form. Nothing on the server can tell who a family is.
 2. **Encryption happens on the device.** The server only gets ciphertext and random-looking ids. A stolen database must be useless.
 3. **Sync is optional and opt-in.** A parent turns it on in the parents' area. The game keeps working offline and without a server.
-4. **Ultra light.** One binary, one SQLite file, no other services. It runs on a small computer at home, such as a Raspberry Pi.
+4. **Ultra light.** One binary, one SQLite file, no other services. It runs in a Docker container on a computer at home.
 5. **Safe for children.** Private rooms only, no free text chat, no searching for other players.
 
 ## 2. How it fits the game today
@@ -362,18 +362,42 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- schema versio
 
 ### 6.3 Hosting: at home, behind a Cloudflare tunnel
 
-The server runs on a computer at home that is always on, such as a Raspberry Pi. `cloudflared` makes an outgoing tunnel to Cloudflare, and Cloudflare gives the server a public HTTPS address.
+The server runs in a **Docker container** on a computer at home that is always on (Rajeevan's choice, 2026-12-29). A second container runs `cloudflared`, which makes an outgoing tunnel to Cloudflare, and Cloudflare gives the server a public HTTPS address.
 
 ```
-kid's phone ──HTTPS/WSS──▶ Cloudflare ──tunnel (outgoing from home)──▶ cloudflared ──▶ 127.0.0.1:8787 dragon-server
+kid's phone ──HTTPS/WSS──▶ Cloudflare ──tunnel (outgoing from home)──▶ [cloudflared] ──private Docker network──▶ [dragon-server :8787]
+```
+
+`docker-compose.yml`, roughly:
+
+```yaml
+services:
+  dragon-server:
+    image: ghcr.io/rajeevan/dragon-server:1     # static binary on an empty (scratch) image, about 10 MB
+    restart: unless-stopped
+    user: "10001:10001"                           # not root
+    read_only: true                               # only /data can be written
+    volumes: ["dragon-data:/data"]                # the SQLite file lives here
+    environment: { ORIGIN: "https://rajeevan.github.io" }
+    healthcheck: { test: ["CMD", "/dragon-server", "health"], interval: 30s }
+    networks: [inside]                            # no ports published to the home network
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel run
+    environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN}" }   # from a .env file that is never committed
+    networks: [inside]
+networks: { inside: {} }
+volumes: { dragon-data: {} }
 ```
 
 - **No open ports.** The router stays closed, and the home IP address stays hidden. `cloudflared` only makes outgoing connections.
 - **HTTPS and WSS for free.** Cloudflare holds the certificate for **`dragons.rajeevan.dev`**. The DNS of `rajeevan.dev` must be on Cloudflare. WebSockets pass through the tunnel.
-- **Local only.** `dragon-server` listens on `127.0.0.1` only, so nothing else on the home network can reach it, and it can trust the `CF-Connecting-IP` header for the per-IP limits.
-- **Setup:** `cloudflared tunnel create dragons`, a route from `dragons.rajeevan.dev` to `http://127.0.0.1:8787`, and both programs as `systemd` services that start at boot. Run `dragon-server` as its own user, which can write only its data folder.
-- **Build:** a static `musl` binary for the Pi's ARM processor from GitHub Actions, copied over by hand or with a small script.
-- **Backups:** `sqlite3 data.db ".backup backup.db"` every night to another disk or a cloud folder. A backup is ciphertext too.
+- **Not reachable at home.** No port is published, so only the `cloudflared` container can reach `dragon-server` on the private Docker network. That is why the server can trust the `CF-Connecting-IP` header for the per-IP limits.
+- **Setup:** make a tunnel in the Cloudflare dashboard, give it the public hostname `dragons.rajeevan.dev` pointing to `http://dragon-server:8787`, put its token in `.env`, and run `docker compose up -d`. Docker starts both containers again after a reboot.
+- **Admin commands** run inside the container, for example `docker compose exec dragon-server /dragon-server invite new`.
+- **Build:** GitHub Actions builds a static `musl` binary and a small image for both Intel/AMD and ARM, and pushes it to GitHub's container registry. Updating is `docker compose pull && docker compose up -d`.
+- **Backups:** `docker compose exec dragon-server /dragon-server backup /data/backup.db` (SQLite's online backup, safe while running) every night, then copy it to another disk or a cloud folder. A backup is ciphertext too.
 - **Logs:** method, route, status and time only. No IP addresses, `rid`, `roomId` or bodies.
 - **When home is offline** (power cut, router restart, internet down): the game keeps working on each device. Sync waits and catches up later. A trip in progress ends, and each kid carries on alone.
 - **Bandwidth:** a busy room is about 10 KB a second, which any home upload can handle many times over.
@@ -384,7 +408,7 @@ What Cloudflare can see: HTTPS ends at Cloudflare, so Cloudflare sees the reques
 
 | | |
 | --- | --- |
-| Binary | 5 to 10 MB |
+| Binary and Docker image | 5 to 10 MB each; the image holds only the binary |
 | Memory, idle | 10 to 20 MB |
 | Memory per active room | a few KB |
 | Database | about 20 to 50 KB per family, so 1 000 families is under 50 MB |
@@ -462,7 +486,7 @@ Rajeevan wants both: keys made by hand now, and automatic keys by email as a lat
 3. **Server, rooms:** the WebSocket relay in 5.2.
 4. **Game, together:** the camp, drawing other dragons, the messages in 4.8 with the leader, stickers, and waiting for each other at a stop.
 5. **Co-op extras:** fighting a boss together, and a shared reward at the end of an island.
-6. Put the server online, then test on real phones over Wi-Fi and mobile data.
+6. Build the Docker image, run it at home with the tunnel, then test on real phones over Wi-Fi and mobile data.
 
 ## 9. Risks
 
@@ -479,7 +503,7 @@ Rajeevan wants both: keys made by hand now, and automatic keys by email as a lat
 | Server costs or attacks | Invite keys, limits per IP and per room, size caps, proof of work, the Cloudflare tunnel, and hard caps on rooms and database size (section 7). Sync and play stop gracefully when the server is down. |
 | An invite key or family pass leaks | Keys run out after their uses or days. A pass can be revoked with one command, which stops new records and rooms for it. |
 | Someone copies the game page to use the server | The Origin check stops other websites in browsers. Scripts still need an invite key. |
-| Home is offline or the Pi breaks | Sync and trips pause, the game keeps working alone. Nightly backups of the SQLite file to another place. |
+| Home is offline or the computer breaks | Sync and trips pause, the game keeps working alone. Nightly backups of the SQLite file to another place. |
 | Cloudflare sees requests in plain HTTP behind its HTTPS | Contents stay encrypted on the device. Later, sign requests instead of sending the `authKey`. |
 | A kid feels slow or left out in a group | Nobody sees wrong picks or the report, there is no timer, and everyone waits for each other (4.3, 4.4). |
 | Two devices save at once | `rev` check, then "newest wins" with the player asked, as today. A merge per sum later. |
@@ -501,10 +525,9 @@ Rajeevan wants both: keys made by hand now, and automatic keys by email as a lat
 | Sync ID | 20 characters, with QR code and link |
 | Invite keys | One family, at most 4 devices, valid 1 month, never reused (7.2) |
 | Emails | Both: hand-made keys now, email keys later (7.6) |
-| Address | `dragons.rajeevan.dev`, at home behind a Cloudflare tunnel |
+| Address and hosting | `dragons.rajeevan.dev`, in a Docker container at home behind a Cloudflare tunnel (6.3) |
 | The claude.ai test page | Sync and playing together only need to work on the public GitHub Pages version |
 
 **Still open**
 
 1. **Ask a friend:** the details proposed in 4.3. The button shows after the first wrong pick, at most 2 asks per stop, a helped sum pays nothing and comes back sooner, and a friend who answers right gets a small reward. Is that right?
-2. **Which computer at home** runs the server, for example a Raspberry Pi. It only needs to be always on.
