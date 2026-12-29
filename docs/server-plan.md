@@ -296,17 +296,19 @@ CORS: the server answers the browser's `OPTIONS` check for its own origin only, 
 
 ### 5.1 Sync (HTTP)
 
+Built in step 1. The exact headers and answers are in [server/README.md](../server/README.md). Blobs travel as raw bytes, and the revision as the `X-DI-Rev` header.
+
 Headers: `Authorization: DI <authKey in base64url>`, `X-DI-Device: <device token>` (3.8), and `If-Match: <rev>` when saving. Creating a record also needs `X-DI-Pass: <family pass>` and `X-DI-Work: <proof of work>` (section 7).
 
 | Request | Answer |
 | --- | --- |
 | `PUT /v1/sync/{rid}` with no `If-Match` and a blob | `201 {rev: 1}` makes a new record. `409` if it exists already. |
-| `GET /v1/sync/{rid}` | `200 {rev, blob}`, `401` wrong PIN (counted), `401 {reason: "rekeyed"}` old PIN (not counted), `404` none, `429 {retryAfter}` locked |
+| `GET /v1/sync/{rid}` | `200` with the blob and `X-DI-Rev`, `401` wrong PIN (counted), `401 {reason: "rekeyed"}` old PIN (not counted), `404` none, `429 {retryAfter}` locked |
 | `POST /v1/sync/{rid}/devices` with a new device token | `201` adds this device (right `authKey` needed; counted as a PIN try when wrong) |
 | `GET /v1/sync/{rid}/devices` | `200 [{n, addedDay}]` |
 | `DELETE /v1/sync/{rid}/devices/{n}` | `204` removes a device |
 | `PUT /v1/sync/{rid}` with `If-Match: rev` and a blob | `200 {rev}`, or `412 {rev}` when the server has a newer one |
-| `POST /v1/sync/{rid}/rekey` with `{auth, blob}` | `200 {rev}` after a PIN change; all other device tokens are removed |
+| `POST /v1/sync/{rid}/rekey` with `X-DI-New-Auth` (SHA-256 of the new `authKey`) and the new blob | `200 {rev}` after a PIN change; all other device tokens are removed |
 | `DELETE /v1/sync/{rid}` | `204`, the record is gone |
 | `GET /v1/work` | `200 {challenge, bits}`, a fresh puzzle for the proof of work, valid for 2 minutes and usable once |
 | `POST /v1/invite/redeem` with `{invite, work}` | `200 {pass}`, a family pass for this device. `403` for an unknown, used-up or expired key |
