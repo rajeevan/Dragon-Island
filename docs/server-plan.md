@@ -7,7 +7,7 @@ Status: design only, nothing is built yet. Written 2026-12-28.
 - One small Rust program, about 10 to 20 MB of memory, with one SQLite file. It runs on a computer at home and is reached from outside through a Cloudflare tunnel, which gives it HTTPS without opening any port. It does two things: it keeps encrypted progress for parents who ask for it, and it passes messages between kids who play together.
 - The server never sees anything it can read. Progress is encrypted in the browser before it leaves the device, and so is every message between players. The server stores and forwards ciphertext only.
 - There are no accounts, emails or names on the server. A family has a **Sync ID** (a random code the game makes) and a **PIN** (chosen by the parent). Both are needed to load the progress on another device.
-- Kids play together in a **room**. A parent shares the room link or code. The room key is inside that code, so only the kids in the room can read what is sent. Only the player's name, the dragon's name, its look and where it is on the island are shared.
+- Kids play together in a **room**. A parent shares the room link or code. The room key is inside that code, so only the kids in the room can read what is sent. Only the dragon's name, its look and where it is on the island are shared, never the child's name. At most 4 kids play together.
 - Only families with an **invite key** can use the server. The admin makes keys on demand and gives them to parents they know. Together with size caps, rate limits and a small proof of work, this makes the server useless as a free store or relay for anyone else.
 - The game itself stays a static page on GitHub Pages. The server is optional: without it, everything works as it does today.
 
@@ -38,7 +38,7 @@ New files in the game (later, not now):
 
 ### 3.1 What the parent sees
 
-1. In the parents' area: **Keep progress safe online**. The first time on a device, the parent types the **invite key** they got from the admin (see 7.2). Then the parent picks a PIN of 6 digits or more.
+1. In the parents' area: **Keep progress safe online**. The first time on a device, the parent types the **invite key** they got from the admin (see 7.2). Then the parent picks a PIN of **at least 6 digits**. The game refuses a shorter one.
 2. The game shows the **Sync ID**, for example `K7QM-X2PA-9FDE-HT4W-R6NB`, with a QR code and a "copy link" button. The parent writes it down or saves it.
 3. On another device: **Load progress** → type or scan the Sync ID → type the PIN → the game asks "Replace the progress on this device?" as it does today.
 4. After that, both devices keep syncing in the background. The PIN is not asked again on that device.
@@ -50,6 +50,7 @@ Each device already has its own random player id (`data.id`). That id stays on t
 
 - **Sync ID:** 20 random characters in Crockford base32 (no I, L, O or U, so it is easy to read), which is 100 bits. The game makes it with `crypto.getRandomValues`.
 - The server never sees the Sync ID itself. It sees only a **record id**: `rid = SHA-256("dragon-island/rid/v1" ‖ SyncID)`, cut to 16 bytes.
+- The game always offers the Sync ID three ways: as text, as a **QR code** to scan with the other device, and as a **link** to copy or send. Typing it is the last resort.
 - The link form puts the code after `#`, for example `https://rajeevan.github.io/Dragon-Island/#sync=K7QM...`. A browser never sends the part after `#` to any server.
 
 Why a long code and not a short id: a short id plus a short PIN can be guessed by anyone who steals the database, however slow the key making is. With 100 random bits in the Sync ID, the database is useless without the code. The PIN then protects against someone who sees the code, for example on a note on the fridge.
@@ -82,7 +83,7 @@ Three layers:
    - The count is per record, so changing IP addresses does not help.
 3. **Per IP address:** an in-memory limit of 30 requests a minute on the sync routes, and 10 new records an hour. IP addresses are never written to disk.
 
-One thing the plan accepts: someone who has the stolen database **and** the Sync ID can try PINs offline. That needs two separate leaks, and a longer PIN helps. The parents' area can suggest 8 digits.
+One thing the plan accepts: someone who has the stolen database **and** the Sync ID can try PINs offline. That needs two separate leaks, and a longer PIN helps. The PIN is at least 6 digits, and the parents' area suggests 8.
 
 ### 3.5 What is stored
 
@@ -115,9 +116,9 @@ Playing together is a trip that friends take on one island. Each kid still does 
 
 1. A parent taps **Play together** in the parents' area. Making a room needs a family pass (7.2). Joining one does not, so a friend's family only needs the link.
 2. The game makes a room and shows a **room code** like `TQ4M-9XKD-2P`, a QR code and a "share link" button. The parent sends the link to the other parents.
-3. The host's screen becomes a **camp** on the world map. Each friend who joins flies in and lands next to the host's dragon, with their name above it.
-4. When everyone is there, the host taps **Let's go!** and picks the island (4.2). All dragons fly there together.
-5. Someone who joins later lands at the group's current stop and starts on the next stop with everyone.
+3. The host's screen becomes a **camp** on the world map. Each friend who joins flies in and lands next to the host's dragon, with the dragon's name above it.
+4. When everyone is there, the host picks an island that every kid has reached (4.2) and taps **Let's go!** All dragons fly there together.
+5. Someone who joins later lands at the group's current stop and starts on the next stop with everyone, if they have reached that island. Otherwise the game tells them to join the next trip.
 
 **Leaving and coming back:**
 
@@ -128,45 +129,54 @@ Playing together is a trip that friends take on one island. Each kid still does 
 
 ### 4.2 Which island
 
-- The host picks from the islands **the host** has already reached. The others come along as visitors.
-- Each kid's sums always come from **their own** learning, never from the island. A kid who isn't at Snow Island yet never gets times tables, even on Star Island. The island is the place, not the sums.
-- Proposal: when everyone is at the same island and stop, the game offers that first, so the trip is real progress for everyone (4.5).
+- The group can only go to islands that **every** kid in the room has reached. The host picks one of those on the map. Islands that someone hasn't reached yet are greyed out, without saying who.
+- Each kid's sums always come from **their own** learning, never from the island. A kid who isn't at Snow Island yet never gets times tables. The island is the place, not the sums.
+- The map suggests the newest island everyone has reached, so the trip is close to where the kids are.
 
 ### 4.3 A stop together
 
 - At a stop, every kid gets their own 8 sums (at most 2 extra after mistakes), as when playing alone. The helpers (splitting, number line, try alone) work as usual.
 - Friends' dragons stand still at fixed places around the stop, so nothing jumps around, also sideways.
-- Each kid sees how far the others are as dots, for example "Mia ●●●●●○○○". They never see the others' sums, answers or mistakes. Nobody looks slow or wrong in front of friends.
-- A kid who is done first waits at the stop. While waiting, they can cheer or send stickers, and they get the bow and arrow puzzle if it is their turn for one.
-- When everyone is done, all dragons walk or fly to the next stop together.
-- There is no timer and nobody is hurried. If a kid takes a long time, the host can tap **Go on**. The others then walk on, and that kid catches up after their last sum.
+- Each kid sees how far the others are as dots under their dragon's name, for example "Sparky ●●●●●○○○". They don't see the others' sums or mistakes at a stop.
+- **Everyone waits.** A kid who is done first waits at the stop until all friends are done. Then all dragons walk or fly to the next stop together. There is no timer, and nobody is hurried or left behind.
+- While waiting, a kid can cheer and send stickers, and gets the bow and arrow puzzle if it is their turn for one.
+- A sleeping dragon (4.1) is not waited for. It catches up when it wakes.
+
+**Later: helping a friend who is stuck.** Rajeevan wants to grow this. A first idea, to be designed later: when a kid has 2 wrong picks on one sum, their friends see "Sparky could use help". A friend can then send a help: show the splitting or the number line on the stuck kid's screen, or a "you can do it" cheer. A friend never sends the answer itself. Helping could earn a small reward too, within the daily cap.
 
 ### 4.4 Boss, friendly monster and extra challenges
 
-- **Boss together:** the boss has one power bar for the whole group. Every right answer takes away a piece of it. The piece is bigger in a bigger group, so each kid helps the same amount, whatever their level. When the bar is empty, everyone wins together.
-- **Friendly monster:** the skip to the next island is off during a trip, because the group stays together. The monster still comes halfway and asks its 3 sums, as practice.
+- **No skipping.** The friendly monster still comes halfway and asks its 3 sums, as practice, but the skip to the next island is off during a trip.
+- **Everyone waits for the boss.** The boss fight starts when every kid has reached it.
+- **The boss asks in turns.** The boss dragon asks the kids one at a time, round and round, 3 questions for each kid. With 3 kids, that is 9 questions: kid 1, kid 2, kid 3, kid 1, and so on.
+  - Each question is at **that kid's own level**, from their own learning.
+  - **Every screen shows the question**, with whose turn it is: "Sparky's turn!" with that dragon lit up and the others dimmed.
+  - Only the kid whose turn it is can answer. The others watch and can cheer.
+  - The others see "Sparky is thinking…" and then the right answer with a celebration. Wrong picks are seen only by the kid who made them, so nobody looks wrong in front of friends.
+  - There is no timer. If the kid whose turn it is falls asleep (4.1), their turn is skipped and comes back when they wake.
+- **One power bar.** Every right answer takes a piece off the boss's power. The pieces are sized so that the last right answer empties the bar, and everyone wins together.
 - **Extra challenges** (side quests, Shape Island) and the wardrobe are only for playing alone, at least at first.
 
 ### 4.5 Rewards and progress
 
-The rule stays that nothing pays twice. The proposal:
+Rewards in a trip are **small**, and nothing pays twice:
 
-- **Same island and stop for everyone:** the trip counts as normal progress. Each kid finishes the stops as if playing alone and earns the normal hearts or stars.
-- **Visiting someone else's island:** the sums count for the kid's learning (memory check and report), but don't unlock stops or islands. Each finished stop gives a small **together reward**, at most 11 a day, like the review reward. Parents can switch it off.
-- Beating the boss together gives each kid a sticker for their collection, only once per boss.
-
-This needs Rajeevan's yes (question 1 in section 10).
+- Each finished stop gives a small **together reward**, at most 11 a day, like the review reward. Parents can switch it off.
+- If a kid is at exactly this island and stop in their own game, finishing it also counts as their normal progress, with the normal reward instead of the together reward.
+- The sums always count for the kid's learning (memory check and report), but a trip never unlocks stops or islands by itself.
+- Beating a boss together gives each kid a small sticker, only once per boss.
 
 ### 4.6 What the kids see of each other
 
 | Shown | Not shown |
 | --- | --- |
-| The name, or only the dragon's name (parents choose) | Hearts or stars, and what is in the wardrobe but not worn |
-| The dragon's colour, the girl or boy rider, and the clothes worn | Sums, answers, mistakes, the report |
-| Where the dragon is, and the dots for how far along it is | Which island each kid has reached when playing alone |
-| Cheers, waves and stickers | The language each kid plays in. Everyone sees their own language, and stickers need no words. |
+| The **dragon's name** only | The child's own name. It never leaves the device. |
+| The dragon's colour, the girl or boy rider, and the clothes worn | Hearts or stars, and what is in the wardrobe but not worn |
+| Where the dragon is, and the dots for how far along it is | Sums and mistakes at stops, and the report |
+| The boss question during that kid's turn, and the right answer | Wrong picks, even in a boss turn |
+| Cheers, waves and stickers | Which islands each kid has reached. The map only greys out islands, without names. |
 
-Kids can wave, cheer and send a few fixed stickers (a heart, a thumbs up, a dragon, fire, a star, "well done"). There is no typing.
+Everyone sees the game in their own language, and stickers need no words. Kids can wave, cheer and send a few fixed stickers (a heart, a thumbs up, a dragon, fire, a star, "well done"). There is no typing.
 
 ### 4.7 Movement on screen
 
@@ -179,20 +189,22 @@ Kids can wave, cheer and send a few fixed stickers (a heart, a thumbs up, a drag
 
 The server only passes messages on and can't read them, so one game in the room keeps the shared state: the **leader**. That is the host, or the next player in line when the host is away.
 
-- The leader decides the island, when the group moves to the next stop, and the boss's power bar.
-- The others send what they did ("stop done", "boss hit"). The leader sends the result to everyone.
+- The leader keeps the island the host picked, moves the group on when everyone is done, and keeps the boss's turn order and power bar.
+- The others send what they did ("stop done", "solved"). The leader sends the result to everyone.
 - If the leader drops out, the player with the next slot number becomes leader and sends the current state again. All games know the slot order from the server, so they agree without talking.
 
 Messages inside the encryption (JSON, every one with sender id and counter, see 4.11):
 
 | Type | Who sends it | What is in it | How often |
 | --- | --- | --- | --- |
-| `hello` | everyone | game version, name, dragon name, look | on joining, and when someone new joins |
+| `hello` | everyone | game version, dragon name, look, the newest island reached | on joining, and when someone new joins |
 | `state` | everyone | island, stop, sums done (0 to 10), walking, waiting or sleeping | when it changes |
 | `pose` | everyone | how far along the path, lane, walking or flying | 5 a second while moving |
 | `cheer` | everyone | a sticker or wave from a fixed list | at most 1 a second |
-| `done` | everyone | "my stop is done" or "boss hit" | when it happens |
-| `plan` | leader | island, current stop, go or wait, boss power | when it changes, and every 10 seconds |
+| `done` | everyone | "my stop is done" | when it happens |
+| `ask` | the kid whose boss turn it is | the question at their own level, and the choices | once per turn |
+| `solved` | the kid whose boss turn it is | the right answer is found (wrong picks are not sent) | once per turn |
+| `plan` | leader | island, current stop, go or wait, whose boss turn, boss power | when it changes, and every 10 seconds |
 | `bye` | everyone | leaving on purpose (time is up, closed) | once |
 
 A game with another major version shows "Ask a grown-up to update the game" instead of joining, so old and new games don't get mixed up.
@@ -210,7 +222,7 @@ A game with another major version shows "Ask a grown-up to update the game" inst
 
 Every game checks every message it receives and drops anything else, so a broken or changed game can't crash the others or show odd things:
 
-- names up to 12 letters, and only letters, digits and spaces
+- dragon names up to 12 letters, and only letters, digits and spaces
 - look, stickers and islands only from ids the game knows
 - numbers in range, and at most the rates in 4.8
 
@@ -230,7 +242,7 @@ message = AES-GCM(roomKey, nonce = 12 random bytes,
 - Rooms are private. There is no list of rooms and no way to find strangers.
 - Playing together is off until a parent turns it on in the parents' area.
 - The kid who made the room is the host. The host gets a random **host token** and the server keeps only its hash. With it, the host can remove a player or lock the room, and the server enforces that.
-- At most 4 players per room (6 later, if it works well).
+- At most 4 players per room.
 - No free text, no voice, no pictures.
 
 ## 5. Protocol
@@ -254,7 +266,7 @@ Headers: `Authorization: DI <authKey in base64url>`, and `If-Match: <rev>` when 
 
 ### 5.2 Rooms (WebSocket)
 
-`wss://<server>/v1/room/{roomId}`. Each frame is binary:
+`wss://dragons.rajeevan.dev/v1/room/{roomId}`. Each frame is binary:
 
 ```
 client → server:  0x01 JOIN      seat-token-hash; plus host-token-hash, family pass, proof of work when the host creates the room
@@ -319,8 +331,8 @@ CREATE TABLE passes (
 
 CREATE TABLE invites (
   hash         BLOB    PRIMARY KEY,      -- SHA-256 of the invite key; the key itself is never stored
-  uses_left    INTEGER NOT NULL,         -- devices that can still redeem it (default 4)
-  expires_day  INTEGER NOT NULL,
+  uses_left    INTEGER NOT NULL,         -- devices that can still redeem it (4 at most)
+  expires_day  INTEGER NOT NULL,         -- 1 month after it was made; a spent key's row stays so it is never accepted again
   pass_id      INTEGER REFERENCES passes(id)  -- the family pass it gives, after the first use
 );
 
@@ -341,9 +353,9 @@ kid's phone ──HTTPS/WSS──▶ Cloudflare ──tunnel (outgoing from home
 ```
 
 - **No open ports.** The router stays closed, and the home IP address stays hidden. `cloudflared` only makes outgoing connections.
-- **HTTPS and WSS for free.** Cloudflare holds the certificate for a name like `dragons.<your domain>`. The domain's DNS must be on Cloudflare. WebSockets pass through the tunnel.
+- **HTTPS and WSS for free.** Cloudflare holds the certificate for **`dragons.rajeevan.dev`**. The DNS of `rajeevan.dev` must be on Cloudflare. WebSockets pass through the tunnel.
 - **Local only.** `dragon-server` listens on `127.0.0.1` only, so nothing else on the home network can reach it, and it can trust the `CF-Connecting-IP` header for the per-IP limits.
-- **Setup:** `cloudflared tunnel create dragons`, a route from `dragons.<your domain>` to `http://127.0.0.1:8787`, and both programs as `systemd` services that start at boot. Run `dragon-server` as its own user, which can write only its data folder.
+- **Setup:** `cloudflared tunnel create dragons`, a route from `dragons.rajeevan.dev` to `http://127.0.0.1:8787`, and both programs as `systemd` services that start at boot. Run `dragon-server` as its own user, which can write only its data folder.
 - **Build:** a static `musl` binary for the Pi's ARM processor from GitHub Actions, copied over by hand or with a small script.
 - **Backups:** `sqlite3 data.db ".backup backup.db"` every night to another disk or a cloud folder. A backup is ciphertext too.
 - **Logs:** method, route, status and time only. No IP addresses, `rid`, `roomId` or bodies.
@@ -380,8 +392,8 @@ Only families with an invite key can make a sync record or a room. Joining a fri
 **How the admin makes keys.** On the server, one command makes a key on demand:
 
 ```
-dragon-server invite new                 # one key, 4 devices, valid 30 days
-dragon-server invite new --uses 2 --days 7
+dragon-server invite new                 # one key: up to 4 devices of one family, valid 1 month
+dragon-server invite new --uses 2        # fewer devices, never more than 4
 dragon-server invite list                # counts only: uses left and expiry
 dragon-server pass revoke <pass id>      # stop a family's pass
 ```
@@ -390,7 +402,9 @@ The key looks like `INV-7KQM-X2PA-9FDE` (60 random bits). The server stores only
 
 **How the parent uses it.** In the parents' area, the first time on a device, the parent types or pastes the invite key. The game sends it to `POST /v1/invite/redeem` and gets back a **family pass**: 32 random bytes, kept on the device next to the sync keys. The server stores only the pass's hash.
 
-- One key can be redeemed on up to 4 devices (its `uses`), and all of them get the same family pass. A key that is used up or expired is refused.
+- A key is for **one family**. It can be redeemed on at most 4 devices within **1 month** of being made, and all of them get the same family pass.
+- After that it is spent for good: a key that is used up or older than a month is refused, and a spent key can never be used again by anyone. The server keeps the hash of a spent key, so it stays refused.
+- A family that needs a fifth device, or comes back later, asks the admin for a new key.
 - The pass is sent when a sync record or a room is made. Everyday saving and loading use the `authKey` as before, so a revoked pass stops new records and rooms but does not lock a family out of progress they already have.
 - The admin can revoke a pass. Records made with a revoked pass can then be deleted with one command, if it was abused.
 - Wrong invite keys count toward the per-IP limit (10 tries an hour).
@@ -415,7 +429,7 @@ The key looks like `INV-7KQM-X2PA-9FDE` (60 random bits). The server stores only
 
 ### 7.6 Later: invite keys by email
 
-Later, a parent could type an email address and get an invite key automatically. An email address is personal data, so this needs care:
+Rajeevan wants both: keys made by hand now, and automatic keys by email as a later step. With email, a parent types an email address and gets an invite key automatically. An email address is personal data, so this needs care:
 
 - **Keep it apart.** The email is used only to send the key. It is never linked to the key's hash, the family pass, a sync record or a room. After sending, the server forgets the address.
 - **Store as little as possible.** To stop the same address asking again and again, keep only `HMAC(server secret, lowercase email)` and the day, and delete it after 30 days.
@@ -440,7 +454,7 @@ Later, a parent could type an email address and get an invite key automatically.
 | --- | --- |
 | A parent loses the Sync ID or PIN | Nothing can be recovered, by design. The game shows the code clearly, offers QR and copy, and the file export stays as a backup. |
 | Database stolen | Useless without the Sync ID. Only ciphertext and hashes are inside. |
-| Database **and** a Sync ID leak | The PIN can then be guessed offline. Suggest 8 digits. |
+| Database **and** a Sync ID leak | The PIN can then be guessed offline. PINs are at least 6 digits, and 8 are suggested. |
 | The server itself is taken over | It still can't read progress or rooms. The game is served by GitHub Pages, not by this server, so a taken-over server cannot change the game's code to steal keys. Keep it that way. |
 | Someone in a room pretends to be another kid | Acceptable for friends. Signing per player can be added later. |
 | A modified client sends rude or broken data | No free text, and every field is checked against known values. |
@@ -451,28 +465,29 @@ Later, a parent could type an email address and get an invite key automatically.
 | Someone copies the game page to use the server | The Origin check stops other websites in browsers. Scripts still need an invite key. |
 | Home is offline or the Pi breaks | Sync and trips pause, the game keeps working alone. Nightly backups of the SQLite file to another place. |
 | Cloudflare sees requests in plain HTTP behind its HTTPS | Contents stay encrypted on the device. Later, sign requests instead of sending the `authKey`. |
-| A kid feels slow or left out in a group | Nobody sees others' sums or mistakes, there is no timer, and the host can go on while a kid catches up (4.3). |
+| A kid feels slow or left out in a group | Nobody sees wrong picks or the report, there is no timer, and everyone waits for each other (4.3, 4.4). |
 | Two devices save at once | `rev` check, then "newest wins" with the player asked, as today. A merge per sum later. |
 
-## 10. Open questions for Rajeevan
+## 10. Decisions and open questions
 
-**Playing together**
+**Decided by Rajeevan (2026-12-29)**
 
-1. **Rewards:** is the proposal in 4.5 right? Real progress when everyone is at the same stop, and otherwise practice with a small together reward of at most 11 a day.
-2. **Which island:** the host picks from the islands the host has reached, and everyone does their own sums. Or should the group only go where everyone has been?
-3. **Waiting:** everyone waits at each stop, and the host can tap "Go on" for a slow kid. Is that right, or should the fast kids walk on and wait at the next stop?
-4. **Friendly monster:** no skipping to the next island during a trip. Fine?
-5. **Names:** show the child's name to friends, or only the dragon's name by default?
-6. **Group size:** start with at most 4 kids?
+| Question | Decision |
+| --- | --- |
+| Rewards in a trip | Small: the together reward in 4.5 |
+| Which island | Only islands every kid has reached (4.2) |
+| Waiting | Everyone waits at each stop. Helping a stuck friend comes later (4.3). |
+| Friendly monster and boss | No skipping. Everyone waits for the boss, which asks 3 questions per kid in turns, at each kid's level, shown to all (4.4) |
+| Names | Only the dragon's name is shown |
+| Group size | At most 4 kids |
+| PIN | At least 6 digits |
+| Sync ID | 20 characters, with QR code and link |
+| Invite keys | One family, at most 4 devices, valid 1 month, never reused (7.2) |
+| Emails | Both: hand-made keys now, email keys later (7.6) |
+| Address | `dragons.rajeevan.dev`, at home behind a Cloudflare tunnel |
+| The claude.ai test page | Sync and playing together only need to work on the public GitHub Pages version |
 
-**Sync and safety**
+**Still open**
 
-7. **The PIN:** at least 6 digits, or allow 4? With 4, online guessing stays slow, but an offline attack after two leaks is quicker.
-8. **Sync ID length:** 20 characters is safe but long to type. With QR codes and links, typing should be rare. Is that okay?
-9. **Invite keys:** how many devices per key (the plan says 4), and how long a key stays valid before it is used (the plan says 30 days)?
-10. **Emails later:** worth it, or is handing out keys by hand enough for the families you know?
-
-**Hosting**
-
-11. **Which computer and name:** which computer at home runs it (a Raspberry Pi?), and which domain on Cloudflare, for example `dragons.rajeevan.dev`? The domain's DNS has to be on Cloudflare for the tunnel.
-12. **The claude.ai test page:** it may not be allowed to connect to an outside server. The public GitHub Pages version can. Is it fine if sync and playing together only work there?
+1. **Helping a friend:** how it works exactly, and whether helping earns a reward (first idea in 4.3).
+2. **Which computer at home** runs the server, for example a Raspberry Pi. It only needs to be always on.
