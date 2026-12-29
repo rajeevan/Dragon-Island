@@ -406,7 +406,7 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- schema versio
 
 - Times are kept as days on purpose, so the database doesn't show when a child plays.
 - A daily job deletes records not touched for 400 days, old auth hashes after 30 days, and spent invite rows after a year (long after they could be used). The parents' area says so.
-- **Remove online copy** deletes the record and its devices at once. With `secure_delete` and a checkpoint of the WAL file, nothing is left in the live database. Backups age out within 14 days (6.3).
+- **Remove online copy** deletes the record and its devices at once. With `secure_delete` and a checkpoint of the WAL file, nothing is left in the live database. Backups in the volume age out within 14 days, and Proxmox backups when their retention ends (6.3).
 - Rooms are not in SQLite.
 - No table holds a name, email or note. If the admin wants to remember which family got which key, they keep that list themselves, off the server.
 
@@ -454,7 +454,8 @@ volumes: { dragon-data: {} }
 - **Setup:** make a tunnel in the Cloudflare dashboard, give it the public hostname `dragons.rajeevan.dev` pointing to `http://dragon-server:8787`, put its token in `.env`, and run `docker compose up -d`. Docker starts both containers again after a reboot.
 - **Admin commands** run inside the container, for example `docker compose exec dragon-server /dragon-server invite new`.
 - **Build:** GitHub Actions builds a static `musl` binary and a small image for both Intel/AMD and ARM, and pushes it to GitHub's container registry. Updating is `docker compose pull && docker compose up -d`.
-- **Backups:** `docker compose exec dragon-server /dragon-server backup /data/backup.db` (SQLite's online backup, safe while running) every night, then copy it to another disk or a cloud folder. Keep 14 days and delete older ones, so removed families are really gone. A backup holds only ciphertext and hashes, but treat it like the live database.
+- **Backups** (Rajeevan's choice, 2026-12-29): every night the server itself writes a copy with SQLite's online backup (safe while running) to `/data/backups/` inside its volume, and keeps the last 14. Proxmox then backs up the whole machine nightly, so the copies leave the computer that way. `dragon-server backup` makes one by hand.
+- Set the Proxmox backup retention to a few weeks at most. A removed family is only really gone once the last backup holding it has expired. A backup holds only ciphertext and hashes, but treat it like the live database.
 - **Cloudflare settings:** TLS 1.2 or newer, "Always use HTTPS", HSTS, and no caching on `/v1/*`.
 - **Logs:** method, route, status and time only. No IP addresses, `rid`, `roomId` or bodies.
 - **When home is offline** (power cut, router restart, internet down): the game keeps working on each device. Sync waits and catches up later. A trip in progress ends, and each kid carries on alone.
@@ -548,11 +549,11 @@ Before the server goes online, the game needs a short privacy note in the parent
 - what the server keeps: encrypted progress, hashes, device dates, and nothing that names a child or family
 - what friends' games get in a trip: the dragon's name and look, the newest island reached, and the sums shown in boss turns and "Ask a friend"
 - who handles the data: the home server run by the admin, and Cloudflare, which sees IP addresses
-- how long: 400 days unused, backups 14 days, rooms at most 24 hours
+- how long: 400 days unused, backups 14 days plus the Proxmox retention, rooms at most 24 hours
 - how to remove it: **Remove online copy**, or ask the admin
-- who to contact: the admin's name and contact address
+- who to contact: **Rajeevan, dragonisland@rajeevan.nl**
 
-The admin is the data controller under GDPR. This is not legal advice.
+Rajeevan, as the admin, is the data controller under GDPR. This is not legal advice.
 
 ## 8. Order of work
 
@@ -586,7 +587,7 @@ The admin is the data controller under GDPR. This is not legal advice.
 | Server costs or attacks | Invite keys, limits per IP and per room, size caps, proof of work, the Cloudflare tunnel, and hard caps on rooms and database size (section 7). Sync and play stop gracefully when the server is down. |
 | An invite key or a device pass leaks | Keys run out after their uses or 1 month. A family can be revoked with one command, which stops new records and rooms for it. |
 | Someone copies the game page to use the server | The Origin check stops other websites in browsers. Scripts still need an invite key. |
-| Home is offline or the computer breaks | Sync and trips pause, the game keeps working alone. Nightly backups of the SQLite file to another place. |
+| Home is offline or the computer breaks | Sync and trips pause, the game keeps working alone. Nightly backups in the volume, and Proxmox backs up the machine. |
 | Cloudflare sees requests in plain HTTP behind its HTTPS | Contents stay encrypted on the device. Later, sign requests instead of sending the `authKey`. |
 | A kid feels slow or left out in a group | Nobody sees wrong picks or the report, there is no timer, and everyone waits for each other (4.3, 4.4). |
 | Two devices save at once | `rev` check, then "newest wins" with the player asked, as today. A merge per sum later. |
@@ -610,11 +611,10 @@ The admin is the data controller under GDPR. This is not legal advice.
 | Emails | Both: hand-made keys now, email keys later (7.6) |
 | Address and hosting | `dragons.rajeevan.dev`, in a Docker container at home behind a Cloudflare tunnel (6.3) |
 | The claude.ai test page | Sync and playing together only need to work on the public GitHub Pages version |
+| Letting friends in | The room is private, so the automatic lock at "Let's go!" is enough. No approval per friend. |
+| Privacy note contact | Rajeevan, dragonisland@rajeevan.nl (7.7) |
+| Backups | Nightly into `/data/backups/` in the Docker volume, 14 kept; Proxmox backs up the machine nightly (6.3) |
 
 **Still open**
 
-From the security and privacy check (2026-12-29):
-
-1. **Letting friends in:** the room now locks itself at "Let's go!". Should the host also have to approve each friend who joins the camp ("Rex wants to join. OK?"), or is a private link enough?
-2. **Privacy note:** whose name and contact address goes in it (7.7)?
-3. **Backups:** keep 14 days of nightly backups, and where to copy them?
+Nothing at the moment. The plan is ready to build from, in the order of section 8.
