@@ -236,3 +236,5 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .watch p { font: 400 22px "Lilita One", sans-serif; color: var(--teal-deep); } .watch b { display: block; font: 400 40px "Lilita One", sans-serif; min-height: 8px; }
 .watch .answers button { min-height: 52px; font-size: 28px; opacity: .55; } .watch .answers .right { opacity: 1; }
 .answers.friendly { margin-top: 14px; }
+/* Playing together: friends help each other, so the helper buttons stay away (Ask a friend stays). */
+#ui.together .ask .help:not(.friend) { display: none !important; }

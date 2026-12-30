@@ -139,7 +139,7 @@ class Game {
   wardrobe() { this.mode = 'dress'; this.look = null; this.hud.wardrobe(); }
 
   // ---- The story, written as a script. It is dropped when the child goes home.
-  #stopStory() { this.run++; this.trip = null; this.facing = false; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; if (this.shapes) { this.shapes.stop(); this.shapes = null; } this.cl?.stop(); this.frame = null; }
+  #stopStory() { this.run++; this.trip = null; this.hud?.root?.classList.remove('together'); this.facing = false; this.trick = this.fire = null; this.stage = false; this.wins = 0; this.nap = false; this.dragon.wantSleep = 0; this.race = null; this.hud?.race(null); this.#closeMini(); this.#leave(); this.#bossGone(); this.archery.clear(); this.hud.bubbles(0); this.timers = []; this.leg = null; if (this.shapes) { this.shapes.stop(); this.shapes = null; } this.cl?.stop(); this.frame = null; }
   #story(script) {
     this.#stopStory(); const my = this.run, never = new Promise(() => {});
     // Every step passes through `go`, so an abandoned story never continues.
@@ -209,7 +209,7 @@ class Game {
     if (!this.nap || this.dragon.inEgg) return; this.nap = false; const d = this.save.data, name = d.name ?? '', E = this.energy, D = this.dragon, sec = E.data.sec;
     this.board.hide(); this.mode = 'ask'; D.wantSleep = 0.55; await go(this.wait(0.7)); D.yawn(); this.sound.lullaby(); await go(this.wait(1.6));
     const bed = await go(this.hud.talk(t('sleepy', { name }), t('oneGame'), t('playOn'))); this.history.rest(sec, this.why ?? [], bed); E.fresh(true); if (!bed) { D.wantSleep = 0; D.jump(); this.mode = 'story'; this.save.write(); return; }
-    d.rest = { day: dayKey(Date.now()), at: all, pieces: all === d.done ? pieces : 0, gift: true }; this.save.write(); if (this.together.on) { this.together.leave(); this.trip = null; } // the dragon waves and flies home; the friends carry on
+    d.rest = { day: dayKey(Date.now()), at: all, pieces: all === d.done ? pieces : 0, gift: true }; this.save.write(); if (this.together.on) { this.together.leave(); this.trip = null; this.hud?.root?.classList.remove('together'); } // the dragon waves and flies home; the friends carry on
     await this.#play(go, MINIS[(this.history.data.rests.filter((r) => r.took).length - 1) % MINIS.length]);
     D.yawn(); this.sound.lullaby(); await go(this.wait(1)); D.wantSleep = 1; this.hud.cheer(t('goodNight', { name })); await go(this.wait(4)); this.home(true); return new Promise(() => {}); // the story ends here
   }
@@ -284,7 +284,7 @@ class Game {
   /** One island with friends: everyone does their own sums at each stop, waits for the others, and walks on together (plan 4.3). */
   async #trip(go) {
     const T = this.together, d = this.save.data, { gen, land } = T.plan; let i = T.plan.stop, late = i > 0 || [...T.friends.values()].some((f) => f.state?.gen === gen && f.state.doing !== 'camp');
-    this.trip = { gen, land }; await this.#travel(go, land);
+    this.trip = { gen, land }; this.hud.root.classList.add('together'); await this.#travel(go, land);
     this.#dress(d.done); this.#place(STOPS_AT[i]); this.stops.forEach((s, k) => s.reset(k < i)); this.sparks.refill(() => true); this.sparks.setPacks([]); this.dragon.setEgg(false); this.cut = true;
     this.hud.show('play'); this.hud.hearts(purse(d)); this.mode = 'story'; this.hud.cheer(t('tGo')); this.sound.fanfare();
     const on = () => T.on && T.plan.gen === gen && T.plan.phase === 'trip';
@@ -300,7 +300,7 @@ class Game {
       while (on() && i < T.plan.stop && i < PER_ISLAND - 1) { T.state({ doing: 'walk', land, stop: i, sums: 0 }); await this.#walk(go, i); i++; }
     }
     if (T.on && T.plan.gen === gen && T.plan.phase === 'boss') { T.state({ doing: 'stop', land, stop: PER_ISLAND - 1, sums: 0 }); await this.#bossTogether(go, land); await go(T.until((p) => p.gen !== gen || p.phase !== 'boss')); }
-    this.trip = null; if (!T.on) return;
+    this.trip = null; this.hud?.root?.classList.remove('together'); if (!T.on) return;
     this.sound.fanfare(); this.hud.confetti(); this.dragon.jump(); this.kid.jump(); this.hud.cheer(t('tDone')); await go(this.wait(3));
   }
   /** The leader picks the island on the map: only islands every player reached are open (plan 4.2). */
@@ -311,7 +311,7 @@ class Game {
   /** Something changed in the room: who is there, what they do, or the plan. */
   togetherChanged() { this.hud.crew(); }
   /** The room closed for this player: removed, full, ended, or the server can't be reached. */
-  togetherClosed(why) { this.trip = null; this.home(); this.hud.roomClosed(why); }
+  togetherClosed(why) { this.trip = null; this.hud?.root?.classList.remove('together'); this.home(); this.hud.roomClosed(why); }
 
   // ---- The boss dragon and the side quest
   /** Puts everyone on an island that was finished, at the end or the beginning of the path. */
@@ -446,7 +446,7 @@ class Game {
   /** One sum, with as much help as it takes. Resolves to the number of wrong picks. When parents hide the answers, a wrong pick never leads to the right one being shown. */
   #sum(go, q) {
     q.split = q.form === 'answer' && !q.pic ? split(q.op, q.a, q.b) : null; this.mode = 'ask'; this.hud.cheer(''); const hung = q.op === 't' || !!q.pic; if (q.help && !hung) this.board.set(q); else this.board.hide(); this.#boardSpot();
-    q.stop = q.why === 'learn' && this.learner.course ? this.land * PER_ISLAND + this.at : -1; this.question = q; let tries = 0, wrong = 0, helped = false, asks = 0, hasty = 0, seen = this.time, counting = 0; const known = this.learner.record(q.key)?.box >= 2, secret = this.save.data.hideAnswers === true, from = this.time, given = [], waited = this.learner.waited(q);
+    q.stop = q.why === 'learn' && this.learner.course ? this.land * PER_ISLAND + this.at : -1; this.question = q; let tries = 0, wrong = 0, helped = false, asks = 0, hasty = 0, seen = this.time, counting = 0; const alone = !this.trip, known = this.learner.record(q.key)?.box >= 2, secret = this.save.data.hideAnswers === true, from = this.time, given = [], waited = this.learner.waited(q);
     const showAll = () => { q.help = 2; if (hung) { this.hud.hang(q, !(secret && wrong)); this.hud.helpLabel(secret && wrong ? null : q.pic ? 'more' : 2); return; } this.hud.reveal(q); this.board.set(q); this.#boardSpot(); this.hud.helpLabel(secret && wrong ? null : 2); };
     const count = async () => {
       if (q.pic) { this.hud.hang(q, true); if (!secret) this.hud.point(q.want); return; } if (hung) { this.hud.hang(q, !secret); return; }
@@ -469,7 +469,7 @@ class Game {
         if (n !== q.want) {
           wrong++; if ((this.time - seen) * 1000 < HASTY) hasty++; seen = this.time; this.wait(0.3).then(() => { if (this.question === q) this.#offerFriend(q); });
           if (q.form === 'answer') given.push(n);
-          this.sound.hmm(); this.dragon.wonder(); if (this.hud.guiding === 'line') { this.hud.words(t('lineEnd')); return false; } if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return false; } if (hung) { if (q.pic) q.help = 2; this.hud.hang(q, !secret); this.hud.helpLabel(secret ? null : q.pic ? 'more' : 2); this.hud.words(q.build ? t('makes', { n, goal: q.a }) : t('retry')); if (q.pic && tries > 1 && !secret) this.hud.point(q.want); return false; } if (q.help < 2) showAll(); else if (tries === 1) { this.hud.reveal(q); this.board.set(q); } this.#boardSpot(); if (secret) { counting++; this.hud.helpLabel(null); this.hud.words(t('retry')); return false; }
+          this.sound.hmm(); this.dragon.wonder(); if (this.hud.guiding === 'line') { this.hud.words(t('lineEnd')); return false; } if (q.split && alone) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return false; } if (hung) { if (q.pic) q.help = 2; this.hud.hang(q, !secret); this.hud.helpLabel(secret ? null : q.pic ? 'more' : 2); this.hud.words(q.build ? t('makes', { n, goal: q.a }) : t('retry')); if (q.pic && tries > 1 && !secret) this.hud.point(q.want); return false; } if (q.help < 2) showAll(); else if (tries === 1) { this.hud.reveal(q); this.board.set(q); } this.#boardSpot(); if (secret) { counting++; this.hud.helpLabel(null); this.hud.words(t('retry')); return false; }
           this.hud.words(t(tries > 1 ? 'together' : 'retry')); if (tries > 1) count(); return false;
         }
         if (q.friend) { helped = true; this.together.thank(q.friend.slot, q.friend.id, q.friend.pick === q.want); } this.hud.friendButton(false);
@@ -477,8 +477,8 @@ class Game {
         this.sound.heart(this.learner.streak, quick); this.dragon.jump(); this.kid.jump(); this.sparks.burst(this.dragon.inEgg ? this.#near(0, 2.5, 1) : this.dragon.mouth, 12);
         this.wait(q.guided ? 1.5 : 0.75).then(() => { this.hud.ask(null); this.board.hide(); done(q.friend ? Math.max(wrong, WRONGS + 1) : wrong); }); return true;
       },
-      help: () => { helped = true; asks++; if (q.split) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return; } if (q.help < 2 && !(q.op === 'o' && q.a > 5)) showAll(); else count(); }, // two things on the scales leave nothing to explain
-    }); if (teach) { on.help(); asks = 0; } }));
+      help: () => { helped = true; asks++; if (q.split && alone) { taught.add(q.skill); (q.op === 'x' ? guide : choose)(); return; } if (q.help < 2 && !(q.op === 'o' && q.a > 5)) showAll(); else count(); }, // two things on the scales leave nothing to explain
+    }); if (teach && alone) { on.help(); asks = 0; } }));
   }
   // ---- Ask a friend (plan 4.3): after a first wrong pick on a trip, a friend who reached the island the sum comes from can be asked.
   #offerFriend(q) {
