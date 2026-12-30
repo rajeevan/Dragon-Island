@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { LONGEST_MESSAGE, newRoomCode, pad, readRoomCode, roomKeys, seal, unpad, unseal } from '../src/room.js';
 import { check, cleanLook, cleanName } from '../src/together.js';
-import { TOGETHER_A_DAY, payTogether } from '../src/earn.js';
+import { BOSS_TOGETHER, TOGETHER_A_DAY, payBossTogether, payTogether } from '../src/earn.js';
 
 const code = newRoomCode();
 assert.match(code, /^[0-9A-HJKMNP-TV-Z]{12}$/);
@@ -39,10 +39,20 @@ assert.equal(check({ t: 'plan', gen: 1, phase: 'boss', land: 0, stop: 0 }), null
 assert.equal(check({ t: 'state', gen: 1, land: 0, stop: 6, sums: 3, doing: 'stop' }), null, 'a stop that is not there');
 assert.equal(check({ t: 'move', code: 'nope' }), null);
 assert.equal(check({ t: 'chat', text: 'hi' }), null, 'no free text');
+const boss = { t: 'plan', rev: 3, gen: 1, phase: 'boss', land: 0, stop: 5, order: [0, 2], k: 1, of: 6, turn: 2 };
+assert.deepEqual(check(boss), boss);
+assert.equal(check({ ...boss, of: 9 }), null, '3 questions for each player'); assert.equal(check({ ...boss, turn: 1 }), null, 'a turn for someone not in the fight');
+assert.equal(check({ ...boss, order: [0, 0] }), null);
+assert.ok(check({ t: 'ask', k: 0, sum: '12 − ? = 5', choices: [5, 6, 7, 8] }));
+assert.equal(check({ t: 'ask', k: 0, sum: 'hello there', choices: [] }), null, 'no words in a question');
+assert.ok(check({ t: 'askfriend', id: 7, to: 1, sum: '7 + 8 = ?', choices: [14, 15] }));
+assert.equal(check({ t: 'askfriend', id: 7, to: 1, sum: '', choices: [14] }), null, 'pictures are never sent');
+assert.ok(check({ t: 'reply', id: 7, pick: null })); assert.equal(check({ t: 'reply', id: 7, pick: 'fifteen' }), null);
 
 // The reward for playing together is small, capped each day, and can be switched off (plan 4.5).
 const d = { done: 0 }; let got = 0; for (let i = 0; i < 10; i++) got += payTogether(d, 100);
 assert.equal(got, TOGETHER_A_DAY); assert.equal(payTogether(d, 101), 2, 'a new day');
 assert.equal(payTogether({ done: 0, togetherPays: false }, 100), 0);
+assert.equal(payBossTogether(d, 2), BOSS_TOGETHER); assert.equal(payBossTogether(d, 2), 0, 'once for each boss');
 
 console.log('rooms for playing together: all checks passed');

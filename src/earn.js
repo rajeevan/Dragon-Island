@@ -42,3 +42,6 @@ export function payTogether(d, day) {
   const e = ledger(d); if (e.together?.day !== day) e.together = { day, n: 0 }; const n = Math.min(TOGETHER, TOGETHER_A_DAY - e.together.n);
   if (n <= 0) return 0; e.together.n += n; return n;
 }
+/** Beating a boss together: a small present, once for each boss (plan 4.5). */
+export const BOSS_TOGETHER = 3;
+export function payBossTogether(d, land) { const x = (ledger(d).extra ??= {}); if (x[`t${land}`]) return 0; x[`t${land}`] = 1; return BOSS_TOGETHER; }

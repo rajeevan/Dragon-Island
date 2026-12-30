@@ -55,7 +55,7 @@ export function reportHtml({ history, learner, done }) {
   const fact = factText;
   const showGiven = (m) => (m.op === 't' ? m.given.map(formatTime) : ASKS[m.op]?.which ? m.given.map((n) => (ASKS[m.op].words ? t(ASKS[m.op].words)[n] : 'ABC'[n])) : m.given).join(', ');
   return `<p class="now">${t('now')}: <b>${t('lands', {}, Math.floor(at / PER_ISLAND))}, ${t('stops', {}, at)}</b> (${lessonName(LESSONS[at].skill)})</p>
-    <div class="tiles">${tile(t('oDays'), o.days, t('oWeek', { n: o.week }))}${tile(t('oMinutes'), o.minutes)}${tile(t('oSolved'), o.solved)}${tile(t('oRight'), o.right === null ? '–' : pct(o.right), o.slow ? t('oSlow', { p: Math.max(1, Math.round(o.slow * 100)) }) : '')}</div>
+    <div class="tiles">${tile(t('oDays'), o.days, t('oWeek', { n: o.week }))}${tile(t('oMinutes'), o.minutes)}${tile(t('oSolved'), o.solved)}${tile(t('oRight'), o.right === null ? '–' : pct(o.right), o.slow ? t('oSlow', { p: Math.max(1, Math.round(o.slow * 100)) }) : '')}</div>${history.data.friends ? `<p class="note">${t('pFriends', { n: history.data.friends })}</p>` : ''}
     ${group(t('tTips'), `<ul class="tips">${tips(history, learner).map((x) => `<li>${x}</li>`).join('')}</ul>`)}
     ${o.solved ? group(t('tTrend'), `<select id="skill" aria-label="${t('tSkills')}"><option value="">${t('all')}</option>${history.skills().map((s) => `<option value="${s}">${lessonName(s)}</option>`).join('')}</select><div class="trend">${trendHtml(history, '')}</div>`) : ''}
     ${group(t('tMiss'), miss.length ? `<ul class="misses">${miss.map((m) => `<li><b>${fact(m)}</b><span>${t('missed', { n: m.n })}, ${t('answered', { list: showGiven(m) })}</span></li>`).join('')}</ul>

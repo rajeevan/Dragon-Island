@@ -4,7 +4,7 @@ The small server for Dragon Island. The design is in [docs/server-plan.md](../do
 
 **Built so far:** step 1, the server's sync part (encrypted progress, devices, PIN lock, PIN change, invite keys, proof of work, the Origin check, limits per address, admin commands, the nightly clean-up and backup), and step 2, the game's side (`src/vault.js`, `src/cloud.js`, and "Keep progress safe online" in the parents' area).
 Step 3, the room relay for playing together (`src/rooms.rs`), and step 4, playing together in the game (`src/room.js`, `src/together.js`, "Play together" in the parents' area), are built too.
-**Not yet:** step 5, the boss together and Ask a friend.
+Step 5, the boss together and Ask a friend, is in the game too.
 
 `test/e2e/cloud.mjs` and `test/e2e/together.mjs` run the game's sync and room code against a running server; how to start it is at the top of those files.
 

@@ -567,7 +567,7 @@ Rajeevan, as the admin, is the data controller under GDPR. This is not legal adv
 6. Build the Docker image, run it at home with the tunnel, then test on real phones over Wi-Fi and mobile data.
 7. Write the privacy note (7.7) before the first family uses it.
 
-**Status (2026-12-29):** steps 1 to 4 are built. In a trip the friendly monster doesn't come yet, and the boss and Ask a friend wait for step 5.
+**Status (2026-12-30):** steps 1 to 5 are built: the boss together, Ask a friend, and the friendly monster's practice sums during a trip (only for a child who reached the next island, so no sums come from ahead of the child). The shared reward at the end of an island is the boss's small present. Steps 6 and 7 are for the owner.
 
 **Tests that must exist** before it goes online: wrong PIN counting and the lock; a locked record still syncs on known devices; a PIN change shuts out old devices without locking; rollback and swapped blobs are refused by the game; invite keys can't be reused or redeemed past 4 devices or 1 month; room limits, kick and room move; the Origin check; and malformed or oversized frames.
 

@@ -127,12 +127,17 @@ export class Room {
   #fresh(slot, m) { const last = this.seen.get(slot); if (last && last.s === m.s && m.n <= last.n) return false; this.seen.set(slot, { s: m.s, n: m.n }); return true; }
 
   /** Sends a message to everyone else in the room. Moves (`pose`) are dropped when the game sends too much. */
-  async send(message) {
-    if (this.ended) return false; const now = Date.now(); this.sent = this.sent.filter((t) => now - t < 1000);
-    if (this.sent.length >= BUDGET || !this.ws || this.ws.readyState !== 1) { if (message.t !== 'pose') this.#later(message); return false; }
-    this.sent.push(now); const m = { ...message, s: this.sender, n: ++this.count }, frame = await seal(this.keys, m);
-    if (!this.ws || this.ws.readyState !== 1) { this.#later(message); return false; }
-    this.ws.send(new Uint8Array([2, ...frame])); return true;
+  send(message) {
+    if (this.ended) return Promise.resolve(false); const now = Date.now(); this.sent = this.sent.filter((t) => now - t < 1000);
+    if (this.sent.length >= BUDGET || !this.ws || this.ws.readyState !== 1) { if (message.t !== 'pose') this.#later(message); return Promise.resolve(false); }
+    this.sent.push(now);
+    // Locking takes a moment, so messages go out one after the other: otherwise a later one could overtake and the friends would drop the earlier one as old.
+    this.line = (this.line ?? Promise.resolve()).then(async () => {
+      const m = { ...message, s: this.sender, n: ++this.count }, frame = await seal(this.keys, m);
+      if (!this.ws || this.ws.readyState !== 1) { this.#later(message); return false; }
+      this.ws.send(new Uint8Array([2, ...frame])); return true;
+    }).catch(() => false);
+    return this.line;
   }
   #later(message) { this.waiting = [...this.waiting.filter((x) => !(x.t === message.t && x.t !== 'done' && x.t !== 'cheer')), message].slice(-16); clearTimeout(this.flushing); this.flushing = setTimeout(() => this.#flush(), 300); }
   #flush() { const w = this.waiting; this.waiting = []; for (const m of w) this.send(m); }
