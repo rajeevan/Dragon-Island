@@ -1,0 +1,46 @@
+# Dragon Island's server as a systemd service. How to install it: README.md in the release, "Run it as a service".
+[Unit]
+Description=Dragon Island server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=dragon
+Group=dragon
+ExecStart=/usr/local/bin/dragon-server serve
+Restart=on-failure
+RestartSec=5
+# Only cloudflared on this machine reaches it. Settings go in /etc/dragon-server.env (see README.md).
+Environment=HOST=127.0.0.1 PORT=8787 DATA_DIR=/var/lib/dragon-server ORIGINS=https://rajeevan.github.io
+EnvironmentFile=-/etc/dragon-server.env
+StateDirectory=dragon-server
+StateDirectoryMode=0700
+UMask=0077
+
+# The server needs nothing but its own folder and the network.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

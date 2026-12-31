@@ -1,5 +1,6 @@
-# Tests the server on every change to server/. A tag such as server-v0.1.0 also builds its Docker
-# image for Intel/AMD and ARM and puts it on GitHub's container registry as dragon-server:0.1.0 and :0.
+# Tests the server on every change to server/. A tag such as server-v0.1.0 also builds it ready to run,
+# for Intel/AMD and ARM: the Docker image on GitHub's container registry (dragon-server:0.1.0 and :0),
+# and a GitHub release "Server 0.1.0" with the binary, the systemd service file and the README.
 name: Server
 
 on:
@@ -28,16 +29,16 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
 
-  image:
+  release:
     if: startsWith(github.ref, 'refs/tags/server-v')
     needs: test
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      packages: write
+      contents: write   # the GitHub release with the binaries
+      packages: write   # the Docker image
     steps:
       - uses: actions/checkout@v7
-      - name: Build and push
+      - name: Docker image
         env:
           TOKEN: ${{ github.token }}
           ACTOR: ${{ github.actor }}
@@ -51,3 +52,33 @@ jobs:
           docker buildx create --use
           docker buildx build server --platform linux/amd64,linux/arm64 \
             --tag "$image:$version" --tag "$image:${version%%.*}" --push
+      - name: Binaries
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#server-v}"
+          # The same build as the image (from its cache): one static binary per machine type.
+          docker buildx build server --platform linux/amd64,linux/arm64 --target bin --output type=local,dest=out
+          mkdir release
+          for pair in amd64:x86_64 arm64:aarch64; do
+            dir="dragon-server-$version-linux-${pair#*:}"
+            mkdir "$dir"
+            cp "out/linux_${pair%%:*}/dragon-server" server/deploy/dragon-server.service server/README.md server/docker-compose.yml "$dir/"
+            chmod 755 "$dir/dragon-server"
+            tar -czf "release/$dir.tar.gz" --owner=0 --group=0 "$dir"
+          done
+          (cd release && sha256sum *.tar.gz > SHA256SUMS)
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="${TAG#server-v}"
+          notes="Dragon Island's server $version.
+
+          - Docker: \`ghcr.io/${OWNER,,}/dragon-server:$version\` (also \`:${version%%.*}\`), for Intel/AMD and ARM.
+          - Binary: pick \`x86_64\` for most PCs and servers, \`aarch64\` for a Raspberry Pi or other ARM machine. One static file, no other libraries needed.
+
+          How to run either one: \`README.md\` in the archive, or server/README.md in the repository."
+          gh release create "$TAG" release/* --title "Server $version" --notes "$notes" --verify-tag --latest=false
