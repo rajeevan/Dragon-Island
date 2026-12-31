@@ -55,6 +55,7 @@ All text lives in `src/lang.js`. English, Dutch and German have exactly the same
 - Every island has its own obstacles. Don't repeat an obstacle from another island.
 - The friendly monster comes once per island, halfway. It asks 3 sums from the next island. With 2 right the first time, in time, the child skips to the next island.
 - During "feed the dragon", the boss and the extra challenge, the dragon faces the child and doesn't turn.
+- The map is round. Challenge Island is in the middle with Shape Island beside it, and the islands of the journey lie in a ring around them, joined by bridges. All islands fit in one view, and zooming in shows the names and rope bridges.
 
 ## Challenge Island
 
