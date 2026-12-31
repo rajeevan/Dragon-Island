@@ -10,28 +10,61 @@ Step 5, the boss together and Ask a friend, is in the game too.
 
 It is about 4 MB as a Docker image and uses a few MB of memory. It never sees anything it can read: the game encrypts on the device.
 
-## Run it at home
+## Get it
 
-Needs Docker with Compose, and a Cloudflare account that holds the DNS for `rajeevan.dev`.
+A tag such as `server-v0.1.0` (only the owner makes tags) builds the server ready to run, for Intel/AMD (`x86_64`) and ARM (`aarch64`, such as a Raspberry Pi):
+
+- the Docker image `ghcr.io/rajeevan/dragon-server:0.1.0`, also as `:0` for the newest 0.x;
+- a GitHub release "Server 0.1.0" with `dragon-server-0.1.0-linux-x86_64.tar.gz` and `…-aarch64.tar.gz`: the binary (one static file, about 3 MB, nothing else needed), `dragon-server.service`, `docker-compose.yml`, this README, and `SHA256SUMS`.
+
+If `docker compose pull` asks for a login, the image is still private: on GitHub, open the repository's package `dragon-server`, then Package settings, and change its visibility to public (once).
+
+Either way the server is reached from outside only through a Cloudflare tunnel. Needs a Cloudflare account that holds the DNS for `rajeevan.dev`.
 
 1. In the Cloudflare dashboard, make a tunnel of type `cloudflared` (it is under Zero Trust, in the Networks part). Copy its token.
-2. Give the tunnel a public hostname: `dragons.rajeevan.dev` → service `http://dragon-server:8787`.
-3. Next to `docker-compose.yml`, make a file `.env` with one line, and keep it private (`chmod 600 .env`):
+2. Give the tunnel a public hostname `dragons.rajeevan.dev`. Its service is `http://dragon-server:8787` with Docker, or `http://localhost:8787` with the service.
+3. In Cloudflare, also turn on "Always use HTTPS", a minimum TLS version of 1.2, and HSTS for `rajeevan.dev`.
+
+## Run it with Docker Compose
+
+Needs Docker with Compose.
+
+1. Put `docker-compose.yml` in a folder of its own (from the repository or the release).
+2. Next to it, make a file `.env` with one line, and keep it private (`chmod 600 .env`):
    ```
    TUNNEL_TOKEN=<the token>
    ```
-4. Start it: `docker compose up -d --build`
-5. Check it: `curl https://dragons.rajeevan.dev/v1/health` answers `ok`.
+3. Start it: `docker compose up -d`
+4. Check it: `docker compose ps` shows `healthy`, and `curl https://dragons.rajeevan.dev/v1/health` answers `ok`.
 
 Nothing is published on the home network. Only the `cloudflared` container can reach the server, and the server itself has no internet access.
 
-In Cloudflare, also turn on "Always use HTTPS", a minimum TLS version of 1.2, and HSTS for `rajeevan.dev`.
+**Update:** `docker compose pull && docker compose up -d`. To build from the source instead, swap the `image:` line for `build: .` in `docker-compose.yml`, and use `git pull && docker compose up -d --build`.
 
-**Update:** `git pull && docker compose up -d --build`. Or use the image from GitHub (see `docker-compose.yml`); a tag such as `server-v0.1.0` builds it.
+## Run it as a service (systemd)
+
+For a Linux machine or container without Docker (Debian, Ubuntu and the like). Run as root, with the archive that fits the machine (`uname -m` says `x86_64` or `aarch64`):
+
+```sh
+sha256sum -c SHA256SUMS --ignore-missing      # with SHA256SUMS downloaded next to the archive
+tar -xzf dragon-server-0.1.0-linux-x86_64.tar.gz && cd dragon-server-0.1.0-linux-x86_64
+install -m 755 dragon-server /usr/local/bin/
+useradd --system --home-dir /var/lib/dragon-server --shell /usr/sbin/nologin dragon
+install -m 644 dragon-server.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now dragon-server
+/usr/local/bin/dragon-server health && echo ok
+```
+
+The service listens only on `127.0.0.1:8787`, runs as the user `dragon` with almost no rights, and keeps its data in `/var/lib/dragon-server`. Other settings (the table below) go in `/etc/dragon-server.env`, one `NAME=value` per line, then `systemctl restart dragon-server`.
+
+Then run the tunnel on the same machine, as Cloudflare's own service: install `cloudflared` from Cloudflare's package repository, and run `cloudflared service install <the token>`. Keep port 8787 closed in the firewall; the tunnel connects from inside.
+
+- Logs: `journalctl -u dragon-server`
+- **Update:** put the new binary in `/usr/local/bin/`, then `systemctl restart dragon-server`.
 
 ## Admin commands
 
-Run inside the container:
+With Docker Compose, run them inside the container:
 
 ```sh
 docker compose exec dragon-server /dragon-server invite new            # a key for one family: 4 devices, 1 month
@@ -43,11 +76,17 @@ docker compose exec dragon-server /dragon-server stats                 # counter
 docker compose exec dragon-server /dragon-server backup                # a backup now
 ```
 
+With the service, run them as root through its user, so the files keep the right owner:
+
+```sh
+runuser -u dragon -- env DATA_DIR=/var/lib/dragon-server /usr/local/bin/dragon-server invite new   # and the same for the others
+```
+
 An invite key is shown only once, when it is made. The server keeps only its hash, and no name or note. If you want to remember which family got which key, keep that list yourself.
 
 ## Data and backups
 
-Everything is in the `dragon-data` volume: `dragon.db` and `backups/`. Every day the server deletes records unused for 400 days, writes a backup to `backups/dragon-<date>.db`, and keeps the last 14. Proxmox backs up the machine; keep its retention to a few weeks, so removed families are really gone.
+Everything is in the `dragon-data` volume with Docker, or in `/var/lib/dragon-server` with the service: `dragon.db` and `backups/`. Every day the server deletes records unused for 400 days, writes a backup to `backups/dragon-<date>.db`, and keeps the last 14. Proxmox backs up the machine; keep its retention to a few weeks, so removed families are really gone.
 
 ## Settings
 
@@ -57,6 +96,7 @@ Everything is in the `dragon-data` volume: `dragon.db` and `backups/`. Every day
 | `POW_BITS` | `18` | proof-of-work difficulty, about half a second on a phone |
 | `TRUST_CF` | `1` | read the visitor's address from Cloudflare's header; only safe behind the tunnel |
 | `DATA_DIR` | `/data` | |
+| `HOST` | `0.0.0.0` | the address to listen on; the service sets `127.0.0.1` |
 | `PORT` | `8787` | |
 | `RUST_LOG` | `info` | logs never hold addresses, ids or bodies |
 

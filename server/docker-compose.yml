@@ -2,8 +2,8 @@
 # See README.md in this folder. Put TUNNEL_TOKEN in a file named .env next to this one (chmod 600).
 services:
   dragon-server:
-    build: .                   # builds from this folder; or use the image from GitHub:
-    # image: ghcr.io/rajeevan/dragon-server:0
+    image: ghcr.io/rajeevan/dragon-server:0   # the newest 0.x release; a tag server-v0.x.y makes it
+    # build: .                 # or build it yourself from this folder instead of the line above
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]

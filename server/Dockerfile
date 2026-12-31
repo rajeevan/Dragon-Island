@@ -7,7 +7,13 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 RUN cargo build --release --locked && mkdir -p /out/data && cp target/release/dragon-server /out/ && chown 10001:10001 /out/data
 
+# Only the binary, for the release files: docker buildx build --target bin --output type=local,dest=out .
+FROM scratch AS bin
+COPY --from=build /out/dragon-server /dragon-server
+
 FROM scratch
+LABEL org.opencontainers.image.source=https://github.com/rajeevan/Dragon-Island
+LABEL org.opencontainers.image.description="Dragon Island's small server: encrypted progress sync and playing together"
 COPY --from=build /out/dragon-server /dragon-server
 # A new named volume takes this folder's owner, so the server can write without root.
 COPY --from=build --chown=10001:10001 /out/data /data

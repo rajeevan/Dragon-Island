@@ -29,6 +29,11 @@ fn port() -> u16 {
     env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8787)
 }
 
+/// Where to listen: every address in Docker, where only the tunnel's network reaches it; 127.0.0.1 when it runs as a service on the machine.
+fn host() -> std::net::IpAddr {
+    env::var("HOST").ok().and_then(|h| h.parse().ok()).unwrap_or([0, 0, 0, 0].into())
+}
+
 fn open_db() -> rusqlite::Connection {
     let dir = data_dir();
     if let Err(e) = std::fs::create_dir_all(&dir) {
@@ -93,7 +98,7 @@ fn serve() -> Res {
                 sweeper.rooms.sweep();
             }
         });
-        let addr = SocketAddr::from(([0, 0, 0, 0], port()));
+        let addr = SocketAddr::new(host(), port());
         let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| format!("can't listen on {addr}: {e}"))?;
         tracing::info!("listening on {addr}");
         axum::serve(listener, router(app).into_make_service_with_connect_info::<SocketAddr>())
@@ -136,7 +141,7 @@ async fn chores(app: Shared) {
 
 /// A tiny HTTP request to our own health route, so the image needs no curl.
 fn health() -> Res {
-    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port())).map_err(|e| e.to_string())?;
+    let mut stream = std::net::TcpStream::connect((if host().is_unspecified() { [127, 0, 0, 1].into() } else { host() }, port())).map_err(|e| e.to_string())?;
     stream.set_read_timeout(Some(Duration::from_secs(3))).ok();
     stream.write_all(b"GET /v1/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n").map_err(|e| e.to_string())?;
     let mut answer = String::new();
