@@ -79,6 +79,8 @@ In the parents' report, progress can be saved as a file or copied as text, and l
 
 ## Keep progress on a central server
 
+The planned server for Dragon Island is in [`server/`](server/README.md), with its design in [docs/server-plan.md](docs/server-plan.md). The example below shows the general idea of a store.
+
 Progress is one JSON object per player, with an `id` and the time of the last change in `updated`. It is always saved on the device first and then copied to every store in `COPIES` in `src/stores.js`. A store has three functions, so a server needs only this:
 
 ```js

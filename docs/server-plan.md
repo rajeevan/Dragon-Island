@@ -133,7 +133,7 @@ Playing together is a trip that friends take on one island. Each kid still does 
 
 1. A parent taps **Play together** in the parents' area. Making a room needs a family pass (7.2). Joining one does not, so a friend's family only needs the link. But the friend's parent must also have turned on playing together on that device. Otherwise the link shows "Ask a grown-up to turn on playing together".
 2. The game makes a room and shows a **room code** like `TQ4M-9XKD-2PWA`, a QR code and a "share link" button. The parent sends the link to the other parents.
-3. The host's screen becomes a **camp** on the world map. Each friend who joins flies in and lands next to the host's dragon, with the dragon's name above it.
+3. Each child's screen becomes a **camp** on the island the child is at. Each friend who joins lands next to the child's dragon, with the dragon's name above it. (Built this way in step 4, instead of a camp on the world map: the map is only used to pick the island.)
 4. When everyone is there, the host picks an island that every kid has reached (4.2) and taps **Let's go!** All dragons fly there together. **The room locks itself at that moment**, so a forwarded link no longer lets anyone in.
 5. To let a late friend in, the host taps **Open the camp** again. The friend lands at the group's current stop and starts on the next stop with everyone, if they have reached that island. Otherwise the game tells them to join the next trip.
 
@@ -296,17 +296,19 @@ CORS: the server answers the browser's `OPTIONS` check for its own origin only, 
 
 ### 5.1 Sync (HTTP)
 
+Built in step 1. The exact headers and answers are in [server/README.md](../server/README.md). Blobs travel as raw bytes, and the revision as the `X-DI-Rev` header.
+
 Headers: `Authorization: DI <authKey in base64url>`, `X-DI-Device: <device token>` (3.8), and `If-Match: <rev>` when saving. Creating a record also needs `X-DI-Pass: <family pass>` and `X-DI-Work: <proof of work>` (section 7).
 
 | Request | Answer |
 | --- | --- |
 | `PUT /v1/sync/{rid}` with no `If-Match` and a blob | `201 {rev: 1}` makes a new record. `409` if it exists already. |
-| `GET /v1/sync/{rid}` | `200 {rev, blob}`, `401` wrong PIN (counted), `401 {reason: "rekeyed"}` old PIN (not counted), `404` none, `429 {retryAfter}` locked |
+| `GET /v1/sync/{rid}` | `200` with the blob and `X-DI-Rev`, `401` wrong PIN (counted), `401 {reason: "rekeyed"}` old PIN (not counted), `404` none, `429 {retryAfter}` locked |
 | `POST /v1/sync/{rid}/devices` with a new device token | `201` adds this device (right `authKey` needed; counted as a PIN try when wrong) |
 | `GET /v1/sync/{rid}/devices` | `200 [{n, addedDay}]` |
 | `DELETE /v1/sync/{rid}/devices/{n}` | `204` removes a device |
 | `PUT /v1/sync/{rid}` with `If-Match: rev` and a blob | `200 {rev}`, or `412 {rev}` when the server has a newer one |
-| `POST /v1/sync/{rid}/rekey` with `{auth, blob}` | `200 {rev}` after a PIN change; all other device tokens are removed |
+| `POST /v1/sync/{rid}/rekey` with `X-DI-New-Auth` (SHA-256 of the new `authKey`) and the new blob | `200 {rev}` after a PIN change; all other device tokens are removed |
 | `DELETE /v1/sync/{rid}` | `204`, the record is gone |
 | `GET /v1/work` | `200 {challenge, bits}`, a fresh puzzle for the proof of work, valid for 2 minutes and usable once |
 | `POST /v1/invite/redeem` with `{invite, work}` | `200 {pass}`, a family pass for this device. `403` for an unknown, used-up or expired key |
@@ -561,9 +563,11 @@ Rajeevan, as the admin, is the data controller under GDPR. This is not legal adv
 2. **Game, sync part:** `src/vault.js`, `serverStore`, the proof of work, and the screens in the parents' area, including "enter invite key". Test two browsers against the local server.
 3. **Server, rooms:** the WebSocket relay in 5.2.
 4. **Game, together:** the camp, drawing other dragons, the messages in 4.8 with the leader, stickers, and waiting for each other at a stop.
-5. **Co-op extras:** fighting a boss together, and a shared reward at the end of an island.
+5. **Co-op extras:** fighting a boss together, Ask a friend (4.3), the friendly monster's practice sums during a trip (4.4), and a shared reward at the end of an island.
 6. Build the Docker image, run it at home with the tunnel, then test on real phones over Wi-Fi and mobile data.
 7. Write the privacy note (7.7) before the first family uses it.
+
+**Status (2026-12-30):** steps 1 to 5 are built: the boss together, Ask a friend, and the friendly monster's practice sums during a trip (only for a child who reached the next island, so no sums come from ahead of the child). The shared reward at the end of an island is the boss's small present. Steps 6 and 7 are for the owner.
 
 **Tests that must exist** before it goes online: wrong PIN counting and the lock; a locked record still syncs on known devices; a PIN change shuts out old devices without locking; rollback and swapped blobs are refused by the game; invite keys can't be reused or redeemed past 4 devices or 1 month; room limits, kick and room move; the Origin check; and malformed or oversized frames.
 

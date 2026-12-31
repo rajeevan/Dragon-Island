@@ -30,7 +30,8 @@ export class History {
   }
   played(sec) { const d = this.#today(); d.sec = Math.round((d.sec + sec) * 10) / 10; }
   /** `slow` is a right answer that took long. `given` lists the wrong answers. `waited` is how many days this sum had been left alone, or 0. */
-  answer(q, { tries, helped, ms, given = [], waited = 0, slow = false }) {
+  answer(q, { tries, helped, ms, given = [], waited = 0, slow = false, friend = false }) {
+    if (friend) this.data.friends = (this.data.friends ?? 0) + 1; // sums solved with a friend's help while playing together
     const s = (this.#today().skills[q.skill] ??= { n: 0, right: 0, timed: 0, ms: 0, slow: 0 }), alone = tries === 1; // n: solved; right: at the first try
     s.n++; if (alone) s.right++;
     if (alone && !helped) { s.timed++; s.ms += Math.round(Math.min(ms, 60000)); }

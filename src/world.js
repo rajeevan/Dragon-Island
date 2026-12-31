@@ -74,7 +74,8 @@ export class World {
     this.wave = new THREE.Mesh(new Kit().add(new THREE.TorusGeometry(R * 1.2, 0.1, 5, 40).rotateX(Math.PI / 2), '#ffffff', { low: '#ffffff' }).geometry(), glow); scene.add(this.wave); this.at = 0; this.trip = null; this.p = V(0, 0, 0); this.yaw = REST;
   }
   /** Which islands are open, and where the dragon is. */
-  set(done, all, at) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || (i >= SHAPES ? done >= PER_ISLAND : i * PER_ISLAND <= done); x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); this.laid = null; }
+  /** Which islands are open. `only` keeps Shape Island and Challenge Island shut, for picking a trip with friends. */
+  set(done, all, at, only = false) { this.at = at; this.trip = null; this.isles.forEach((x, i) => { x.open = all || (i >= SHAPES ? !only && done >= PER_ISLAND : i * PER_ISLAND <= done); x.parts.forEach((m) => { m.material = x.open ? paintTwoSided : this.fogged; }); x.clouds.forEach((m) => { m.visible = !x.open; }); }); this.laid = null; }
   isOpen(i) { return this.isles[i].open; }
   /** Everything the camera has to keep in view, between the title and the buttons. */
   frame(camera, w, h) {
