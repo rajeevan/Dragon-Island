@@ -3,7 +3,7 @@ import { ROUTE, upgrade } from './route.js';
 import { COPIES, deviceStore } from './stores.js';
 
 const newId = () => globalThis.crypto?.randomUUID?.() ?? `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-const blank = () => ({ version: 1, route: ROUTE, id: newId(), updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {}, history: {}, spent: 0, owned: [], wears: {}, earned: null, reviewPays: true, lineNumbers: true, hideAnswers: false, limit: 0, play: { sec: 0, last: 0 }, rest: null, bow: 0, boss: {}, quests: {}, monsters: {}, week: null });
+const blank = () => ({ version: 1, route: ROUTE, id: newId(), updated: 0, hearts: 0, done: 0, player: null, name: null, color: null, lang: null, muted: false, openAll: false, learn: {}, history: {}, spent: 0, owned: [], wears: {}, earned: null, reviewPays: true, lineNumbers: true, hideAnswers: false, helpWait: 5, limit: 0, play: { sec: 0, last: 0 }, rest: null, bow: 0, boss: {}, quests: {}, monsters: {}, week: null });
 
 export class Save {
   constructor(device = deviceStore, copies = COPIES) {
@@ -12,7 +12,7 @@ export class Save {
   }
   write() { this.data.updated = Date.now(); this.device.write(this.data); this.#later(); }
   /** Starts over as the same player. */
-  erase() { const { id, lang, muted, reviewPays, lineNumbers, hideAnswers, limit, play } = this.data; this.data = { ...blank(), id, lang, muted, reviewPays, lineNumbers, hideAnswers, limit, play }; this.write(); }
+  erase() { const { id, lang, muted, reviewPays, lineNumbers, hideAnswers, helpWait, limit, play } = this.data; this.data = { ...blank(), id, lang, muted, reviewPays, lineNumbers, hideAnswers, helpWait, limit, play }; this.write(); }
   /** Loads another player, or the same one from another device. The player who was here is set aside, so it can be undone. */
   replace(player) { this.device.writeBefore(this.data); this.data = { ...blank(), ...upgrade(player), id: player.id ?? newId() }; this.write(); }
   /** The player to go back to, if there is one. */

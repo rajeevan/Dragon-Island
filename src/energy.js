@@ -3,6 +3,8 @@
 
 /** Minutes that parents can choose for one session. 0: no set time. */
 export const LIMITS = [0, 10, 15, 20, 30];
+/** A sum's answers come after a moment, so a quick tap can't pick one by accident. Then the help button waits a few more seconds (parents choose how many), so the child first thinks. */
+export const SHOW_ANSWERS = 1.5, HELP_WAITS = [0, 5, 10, 20], HELP_WAIT = 5;
 /** Seconds: a longer break than AWAY starts a new session, nobody is sleepy before EARLY because of signs alone, and "a little more" lasts MORE. */
 const AWAY = 30 * 60, EARLY = 5 * 60, LONG = 15 * 60, MORE = 5 * 60;
 const LOOK = 6; // how many sums the signs are taken from

@@ -238,3 +238,7 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; box-shadow:
 .answers.friendly { margin-top: 14px; }
 /* Playing together: friends help each other, so the helper buttons stay away (Ask a friend stays). */
 #ui.together .ask .help:not(.friend) { display: none !important; }
+/* A sum's answers come after a moment, and the help button a few seconds later (SHOW_ANSWERS, helpWait). Space is kept, so nothing jumps. */
+.ask.early .answers > * { visibility: hidden; pointer-events: none; }
+.ask.thinking .help:not(.friend) { visibility: hidden; pointer-events: none; }
+.ask .answers > * { transition: opacity .3s; }

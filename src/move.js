@@ -1,6 +1,6 @@
 // Moves a player to another device as one piece of text, in a file or pasted: DRAGON1:<check>:<everything, as base64>.
 // Reading trusts nothing: a damaged text is refused, and only fields the game knows, with values it expects, come through.
-import { LIMITS } from './energy.js';
+import { HELP_WAIT, HELP_WAITS, LIMITS } from './energy.js';
 import { LESSONS } from './lessons.js';
 import { OPS } from './measures.js';
 import { ROUTE, upgrade } from './route.js';
@@ -28,7 +28,7 @@ function clean(p) {
   const known = (id, slot) => typeof id === 'string' && Object.hasOwn(ITEM, id) && (!slot || ITEM[id].slot === slot), done = int(p.done, LESSONS.length), hearts = int(p.hearts, 1e6), e = p.earned;
   return {
     version: 1, route: int(p.route, ROUTE, 1) || 1, id: /^[\w-]{4,60}$/.test(p.id) ? p.id : null, updated: num(p.updated), hearts, done, spent: int(p.spent, hearts), player: text(p.player, 12), name: text(p.name, 12) || (done ? 'Pip' : null), color: known(p.color, 'color') ? p.color : done ? 'ember' : null,
-    lang: ['en', 'nl', 'de'].includes(p.lang) ? p.lang : null, muted: p.muted === true, openAll: p.openAll === true, reviewPays: p.reviewPays !== false, lineNumbers: p.lineNumbers !== false, hideAnswers: p.hideAnswers === true, limit: LIMITS.includes(p.limit) ? p.limit : 0, play: { sec: num(p.play?.sec), last: num(p.play?.last) },
+    lang: ['en', 'nl', 'de'].includes(p.lang) ? p.lang : null, muted: p.muted === true, openAll: p.openAll === true, reviewPays: p.reviewPays !== false, lineNumbers: p.lineNumbers !== false, hideAnswers: p.hideAnswers === true, helpWait: HELP_WAITS.includes(p.helpWait) ? p.helpWait : HELP_WAIT, limit: LIMITS.includes(p.limit) ? p.limit : 0, play: { sec: num(p.play?.sec), last: num(p.play?.last) },
     rest: isMap(p.rest) && DAY.test(p.rest.day) ? { day: p.rest.day, at: int(p.rest.at, LESSONS.length), pieces: int(p.rest.pieces, 7), gift: p.rest.gift === true } : null, bow: int(p.bow, 1e4),
     boss: map(p.boss, LAND, (x) => (DAY.test(x) ? x : null)), quests: map(p.quests, LAND, (x) => (isMap(x) && DAY.test(x.day) ? { s: int(x.s, 9999, 1), day: x.day, ...(x.was ? { was: int(x.was, 9999, 1) } : {}) } : null)), week: DAY.test(p.week) ? p.week : null, monsters: map(p.monsters, LAND, (x) => (x === true ? true : null)),
     ...(isMap(p.shapes) ? { shapes: { runs: int(p.shapes.runs, 1e6) } } : {}), ...(isMap(p.challenge) ? { challenge: { best: map(p.challenge.best, LAND, (x) => int(x, 5)), ...(p.challenge.crown !== undefined ? { crown: int(p.challenge.crown, 8) } : {}), ...(p.challenge.seen ? { seen: true } : {}) } } : {}),
