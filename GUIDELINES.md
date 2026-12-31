@@ -46,6 +46,7 @@ All text lives in `src/lang.js`. English, Dutch and German have exactly the same
 - Plus and minus: the child chooses a helper (split it as at school, the number line, or try alone). The helper is a choice, never forced.
 - Tables: no splitting. The hint is the nearest 5× or 10×, then add or take off the rest.
 - The bow and arrow puzzle fills in one number. Both numbers are open only after clean play.
+- A sum's answers appear after 1.5 seconds, so a quick tap can't pick one by accident. The help button comes 5 seconds after that, so the child first thinks. Parents can change that wait (at once, 5, 10 or 20 seconds). Time on a sum counts from when the answers appear.
 
 ## Islands and obstacles
 

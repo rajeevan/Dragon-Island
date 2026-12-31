@@ -9,7 +9,7 @@ import { Kid, spot } from './kid.js';
 import { GROUND, Island, RIVER, STOPS_AT, onPath } from './island.js';
 import { deviceLanguage, setLanguage, t } from './lang.js';
 import { finished, payBack, payExtra, payPath, payPiece, payReview, payStop, payTogether, payBossTogether, present, taken, WRONGS } from './earn.js';
-import { Energy, HASTY } from './energy.js';
+import { Energy, HASTY, SHOW_ANSWERS } from './energy.js';
 import { History, dayKey } from './history.js';
 import { CHALLENGE, CHALLENGE_LAND, LANDS, SHAPES, SHAPE_LAND } from './lands.js';
 import { ChallengeRun } from './challenge.js';
@@ -446,7 +446,7 @@ class Game {
   /** One sum, with as much help as it takes. Resolves to the number of wrong picks. When parents hide the answers, a wrong pick never leads to the right one being shown. */
   #sum(go, q) {
     q.split = q.form === 'answer' && !q.pic ? split(q.op, q.a, q.b) : null; this.mode = 'ask'; this.hud.cheer(''); const hung = q.op === 't' || !!q.pic; if (q.help && !hung) this.board.set(q); else this.board.hide(); this.#boardSpot();
-    q.stop = q.why === 'learn' && this.learner.course ? this.land * PER_ISLAND + this.at : -1; this.question = q; let tries = 0, wrong = 0, helped = false, asks = 0, hasty = 0, seen = this.time, counting = 0; const alone = !this.trip, known = this.learner.record(q.key)?.box >= 2, secret = this.save.data.hideAnswers === true, from = this.time, given = [], waited = this.learner.waited(q);
+    q.stop = q.why === 'learn' && this.learner.course ? this.land * PER_ISLAND + this.at : -1; this.question = q; let tries = 0, wrong = 0, helped = false, asks = 0, hasty = 0, seen = this.time + (q.race ? 0 : SHOW_ANSWERS), counting = 0; const alone = !this.trip, known = this.learner.record(q.key)?.box >= 2, secret = this.save.data.hideAnswers === true, from = seen, given = [], waited = this.learner.waited(q);
     const showAll = () => { q.help = 2; if (hung) { this.hud.hang(q, !(secret && wrong)); this.hud.helpLabel(secret && wrong ? null : q.pic ? 'more' : 2); return; } this.hud.reveal(q); this.board.set(q); this.#boardSpot(); this.hud.helpLabel(secret && wrong ? null : 2); };
     const count = async () => {
       if (q.pic) { this.hud.hang(q, true); if (!secret) this.hud.point(q.want); return; } if (hung) { this.hud.hang(q, !secret); return; }
