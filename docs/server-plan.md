@@ -290,7 +290,7 @@ message = AES-GCM(roomKey, nonce = 12 random bytes,
 
 ## 5. Protocol
 
-All traffic is HTTPS and WSS. Outside the home, Cloudflare provides the certificate (6.3). The server allows only the game's own address (`https://rajeevan.github.io`) as a CORS origin. Every request carries `v1` in the path, so the protocol can change later without breaking old games.
+All traffic is HTTPS and WSS. Outside the home, Cloudflare provides the certificate (6.3). The server allows only the game's own addresses (`https://code.rajeevan.dev`, where GitHub Pages serves it, and `https://rajeevan.github.io`) as a CORS origin. Every request carries `v1` in the path, so the protocol can change later without breaking old games.
 
 CORS: the server answers the browser's `OPTIONS` check for its own origin only, and allows the headers `Authorization`, `If-Match`, `Content-Type`, `X-DI-Device`, `X-DI-Pass` and `X-DI-Work`. No cookies are used anywhere.
 
@@ -534,7 +534,7 @@ The key looks like `INV-7KQM-X2PA-9FDE` (60 random bits). The server stores only
 
 ### 7.4 Light gatekeeping
 
-- **Origin check:** the server only accepts requests and WebSocket upgrades with `Origin: https://rajeevan.github.io` (plus `http://localhost` when testing). That stops other websites from using the server in a visitor's browser. It doesn't stop scripts, which is what the invite key is for.
+- **Origin check:** the server only accepts requests and WebSocket upgrades with `Origin: https://code.rajeevan.dev` or `https://rajeevan.github.io` (plus `http://localhost` when testing). That stops other websites from using the server in a visitor's browser. It doesn't stop scripts, which is what the invite key is for.
 - **Proof of work:** making a sync record, redeeming an invite key and creating a room each need a small puzzle. The game fetches a challenge from `GET /v1/work` and looks for a number so that `SHA-256(challenge ‖ number)` starts with about 18 zero bits. That takes about half a second on a phone, in a Web Worker so the game doesn't freeze. The server checks it with one hash. The challenge is signed by the server (HMAC with a secret in memory) and carries its expiry, so the server doesn't store it, and used challenges are remembered for 2 minutes so each one works only once. It only matters for mass abuse, so the difficulty can be raised when needed.
 
 ### 7.5 Infrastructure

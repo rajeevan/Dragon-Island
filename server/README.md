@@ -110,7 +110,7 @@ Everything is in the `dragon-data` volume with Docker, or in `/var/lib/dragon-se
 
 | Variable | Default | |
 | --- | --- | --- |
-| `ORIGINS` | `https://rajeevan.github.io` | web addresses allowed to use the server, comma separated |
+| `ORIGINS` | `https://code.rajeevan.dev,https://rajeevan.github.io` | web addresses where the game runs, comma separated. Only the scheme and host count: `https://code.rajeevan.dev/` and `…/Dragon-Island/` mean the same |
 | `POW_BITS` | `18` | proof-of-work difficulty, about half a second on a phone |
 | `TRUST_CF` | `1` | read the visitor's address from Cloudflare's header; only safe behind the tunnel |
 | `DATA_DIR` | `/data` | |
@@ -123,7 +123,7 @@ Everything is in the `dragon-data` volume with Docker, or in `/var/lib/dragon-se
 
 ## Your own server for the public game
 
-Anyone can run this server at their own address and use it from the public page, https://rajeevan.github.io/Dragon-Island/.
+Anyone can run this server at their own address and use it from the public page, https://code.rajeevan.dev/Dragon-Island/ (GitHub's address https://rajeevan.github.io/Dragon-Island/ sends browsers there).
 
 1. Run it as above, reachable over HTTPS (a Cloudflare tunnel, or any reverse proxy that passes WebSockets). The default `ORIGINS` already allows the public page.
 2. In the game: For parents, "Server", type the address (such as `https://dragons.example.org`) and tap "Check and use". The game checks `/v1/health` first.
@@ -133,7 +133,7 @@ Room links and Sync ID links then carry the address (`&server=…`), so friends 
 
 ## For the game: the sync API
 
-All requests need `Origin: https://rajeevan.github.io`. Keys and tokens are 32 bytes in base64url without padding. A record id (`rid`) is 16 bytes, also base64url. How the game makes them is in section 3 of the plan.
+All requests need an `Origin` from `ORIGINS`, such as `https://code.rajeevan.dev`. Keys and tokens are 32 bytes in base64url without padding. A record id (`rid`) is 16 bytes, also base64url. How the game makes them is in section 3 of the plan.
 
 | Request | Headers | Answer |
 | --- | --- | --- |
