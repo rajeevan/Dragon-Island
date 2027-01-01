@@ -1,5 +1,5 @@
 //! `dragon-server`: runs the server, or one of the admin commands.
-use dragon_server::{admin, backup, db, router, util, App, Config, Shared};
+use dragon_server::{admin, backup, db, origin, router, util, App, Config, Shared};
 use std::{env, io::Read, io::Write, net::SocketAddr, path::PathBuf, process::ExitCode, time::Duration};
 
 const HELP: &str = "dragon-server: the small server for Dragon Island
@@ -17,7 +17,7 @@ const HELP: &str = "dragon-server: the small server for Dragon Island
 Settings (environment):
   DATA_DIR   folder for dragon.db and backups/        (default /data)
   PORT       port to listen on                        (default 8787)
-  ORIGINS    allowed web addresses, comma separated   (default https://rajeevan.github.io)
+  ORIGINS    allowed web addresses, comma separated   (default https://code.rajeevan.dev,https://rajeevan.github.io)
   POW_BITS   proof of work difficulty                 (default 18)
   TRUST_CF   1: read the visitor's address from Cloudflare's header (default 1)
   HOST       address to listen on                     (default 0.0.0.0)
@@ -90,7 +90,17 @@ type Res = Result<(), String>;
 fn serve() -> Res {
     tracing_subscriber::fmt().with_ansi(false).with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into())).init();
     let cfg = Config {
-        origins: env::var("ORIGINS").map(|o| o.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_else(|_| Config::default().origins),
+        origins: match env::var("ORIGINS") {
+            Ok(list) => {
+                let mut all = Vec::new();
+                for item in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                    let o = origin(item).ok_or_else(|| format!("ORIGINS: `{item}` is not a web address such as https://code.rajeevan.dev"))?;
+                    all.push(o);
+                }
+                all
+            }
+            Err(_) => Config::default().origins,
+        },
         pow_bits: env::var("POW_BITS").ok().and_then(|b| b.parse().ok()).unwrap_or(18),
         trust_cf: env::var("TRUST_CF").map(|v| v != "0").unwrap_or(true),
         ..Config::default()

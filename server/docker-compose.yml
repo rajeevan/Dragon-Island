@@ -11,7 +11,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     # mem_limit: 128m        # only where Docker can limit memory; in a Proxmox LXC container it fails with "memory.max: no such file"
     environment:
-      ORIGINS: https://rajeevan.github.io
+      ORIGINS: https://code.rajeevan.dev,https://rajeevan.github.io   # where the game is; a / at the end is fine
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}   # empty: no admin page
     ports:
       - "8788:8788"            # the admin page, on the home network only: the tunnel routes to 8787 alone

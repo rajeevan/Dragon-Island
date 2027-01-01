@@ -295,3 +295,13 @@ fn backups_are_written_and_old_ones_dropped() {
     let left = std::fs::read_dir(dir.path().join("backups")).unwrap().count();
     assert_eq!(left, 2, "only the newest are kept");
 }
+
+#[tokio::test]
+async fn the_address_itself_says_what_it_is() {
+    let t = T::new();
+    let req = Request::builder().uri("/").body(Body::empty()).unwrap();
+    let res = t.router.clone().oneshot(req).await.unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    let text = res.into_body().collect().await.unwrap().to_bytes();
+    assert!(std::str::from_utf8(&text).unwrap().contains("admin port (usually 8788)"));
+}

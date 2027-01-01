@@ -40,8 +40,20 @@ pub const MAX_BLOB: usize = 256 * 1024;
 /// The smallest: version byte, nonce and GCM tag.
 const MIN_BLOB: usize = 1 + 12 + 16;
 
+/// Where the public game is: its own domain, and GitHub's address, which sends browsers there.
+pub const DEFAULT_ORIGINS: [&str; 2] = ["https://code.rajeevan.dev", "https://rajeevan.github.io"];
+
+/// An allowed address as a browser sends it in `Origin`: scheme and host (and port) only, lower case, no `/` or path.
+/// So `https://Code.Rajeevan.dev/` and `https://code.rajeevan.dev/Dragon-Island/` both mean `https://code.rajeevan.dev`.
+pub fn origin(text: &str) -> Option<String> {
+    let t = text.trim().to_ascii_lowercase();
+    let (scheme, rest) = t.split_once("://")?;
+    let host = rest.split(['/', '?', '#']).next()?;
+    (matches!(scheme, "http" | "https") && !host.is_empty() && !host.contains('@')).then(|| format!("{scheme}://{host}"))
+}
+
 pub struct Config {
-    /// Web addresses allowed to use the server, such as `https://rajeevan.github.io`.
+    /// Web addresses allowed to use the server, such as `https://code.rajeevan.dev`. Written as a browser sends them: see `origin`.
     pub origins: Vec<String>,
     /// Zero bits the proof of work needs.
     pub pow_bits: u32,
@@ -54,7 +66,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Config { origins: vec!["https://rajeevan.github.io".into()], pow_bits: 18, trust_cf: true, max_db_bytes: 1 << 30 }
+        Config { origins: DEFAULT_ORIGINS.iter().map(|o| o.to_string()).collect(), pow_bits: 18, trust_cf: true, max_db_bytes: 1 << 30 }
     }
 }
 
@@ -378,6 +390,11 @@ async fn redeem(State(app): State<Shared>, ClientIp(ip): ClientIp, Json(req): Js
     Ok(Json(json!({ "pass": b64(&pass) })).into_response())
 }
 
+/// What a browser sees at the server's address: not the admin page, which is only at home.
+async fn home() -> &'static str {
+    "Dragon Island's server is running. Only the game talks to it. The admin page is not here: it is only on the server's own network, on its admin port (usually 8788).\n"
+}
+
 async fn health() -> &'static str {
     "ok"
 }
@@ -385,7 +402,7 @@ async fn health() -> &'static str {
 /// Only the game's own page may use the server from a browser. The health check is open, for Docker.
 async fn origin_check(State(app): State<Shared>, req: Request, next: Next) -> Response {
     Counters::add(&app.counters.requests);
-    if req.uri().path() != "/v1/health" {
+    if !matches!(req.uri().path(), "/v1/health" | "/") {
         let origin = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()).unwrap_or("");
         if !app.cfg.origins.iter().any(|o| o == origin) {
             Counters::add(&app.counters.refused_origin);
@@ -415,6 +432,7 @@ pub fn router(app: Shared) -> Router {
         .route("/v1/invite/redeem", post(redeem))
         .route("/v1/room/{room}", get(rooms::upgrade))
         .route("/v1/health", get(health))
+        .route("/", get(home))
         .layer(DefaultBodyLimit::max(MAX_BLOB))
         .layer(middleware::from_fn_with_state(app.clone(), origin_check))
         .layer(cors)
@@ -438,4 +456,19 @@ pub fn backup(conn: &Connection, dir: &FsPath, keep: usize) -> rusqlite::Result<
         let _ = std::fs::remove_file(old.remove(0));
     }
     Ok(path)
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::origin;
+
+    #[test]
+    fn allowed_addresses_are_read_as_a_browser_sends_them() {
+        assert_eq!(origin("https://code.rajeevan.dev/").as_deref(), Some("https://code.rajeevan.dev"));
+        assert_eq!(origin(" https://Code.Rajeevan.dev/Dragon-Island/ ").as_deref(), Some("https://code.rajeevan.dev"));
+        assert_eq!(origin("http://localhost:8000").as_deref(), Some("http://localhost:8000"));
+        assert_eq!(origin("code.rajeevan.dev"), None);
+        assert_eq!(origin("ftp://x.org"), None);
+        assert_eq!(origin("https://"), None);
+    }
 }
