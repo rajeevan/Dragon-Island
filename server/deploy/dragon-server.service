@@ -12,7 +12,7 @@ Restart=on-failure
 RestartSec=5
 # Only cloudflared on this machine reaches it. Settings go in /etc/dragon-server.env (see README.md).
 Environment=HOST=127.0.0.1 PORT=8787 DATA_DIR=/var/lib/dragon-server ORIGINS=https://rajeevan.github.io
-EnvironmentFile=-/etc/dragon-server.env
+EnvironmentFile=-/etc/dragon-server.env   # ADMIN_TOKEN here turns on the admin page (ADMIN_HOST, ADMIN_PORT)
 StateDirectory=dragon-server
 StateDirectoryMode=0700
 UMask=0077

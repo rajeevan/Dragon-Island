@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dragon Island server</title>
+<link rel="stylesheet" href="admin.css">
+<script src="admin.js" defer></script>
+</head>
+<body>
+<header><h1>Dragon Island server</h1><button id="out" class="quiet" hidden>Log out</button></header>
+
+<form id="login" class="card" autocomplete="off">
+  <h2>Log in</h2>
+  <p>Give the admin token set in <code>ADMIN_TOKEN</code>. It is kept only in this browser tab.</p>
+  <input id="token" type="password" placeholder="Admin token" required minlength="16" spellcheck="false">
+  <button>Log in</button>
+  <p id="loginError" class="error" role="alert"></p>
+</form>
+
+<main id="main" hidden>
+  <p id="error" class="error" role="alert"></p>
+
+  <section class="card">
+    <h2>Now</h2>
+    <div class="tiles"><div><b id="rooms">–</b><span>rooms</span></div><div><b id="players">–</b><span>players connected</span></div><div><b id="records">–</b><span>progress records</span></div><div><b id="families">–</b><span>families</span></div></div>
+    <p class="small">Updated <span id="updated">–</span>. It refreshes every 30 seconds.</p>
+  </section>
+
+  <section class="card">
+    <h2>New invite key</h2>
+    <p>One key for one family. It works on up to the chosen number of devices, for <span id="days">31</span> days, and can't be used again after that.</p>
+    <form id="invite" class="row">
+      <label>Devices <select id="uses"></select></label>
+      <button>Make a key</button>
+    </form>
+    <div id="newKey" class="key" hidden><p>Give this key to the family. It is shown only now.</p><code id="keyText"></code> <button id="copy" type="button" class="quiet">Copy</button><p class="small" id="keyInfo"></p></div>
+  </section>
+
+  <section class="card">
+    <h2>Families</h2>
+    <p class="small">Revoke stops a family's keys from making new records or rooms; their progress still syncs. Delete removes every record of a revoked family.</p>
+    <div class="scroll"><table><thead><tr><th>Family</th><th>Uses left</th><th>Valid until</th><th>Records</th><th>State</th><th></th></tr></thead><tbody id="invites"></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Stats</h2>
+    <p class="small">Counts only. The server keeps no names, addresses or progress it can read.</p>
+    <div class="scroll"><table><tbody id="stats"></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Backup</h2>
+    <p>The server makes one every day and keeps 14. Make one now, for example before an update.</p>
+    <button id="backup">Back up now</button> <span id="backupDone" class="small"></span>
+  </section>
+</main>
+</body>
+</html>

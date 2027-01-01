@@ -2,6 +2,7 @@
 //!
 //! Step 1 of the plan: encrypted progress sync, devices, invite keys, and the limits around them.
 //! Step 3: rooms for playing together (`rooms.rs`). The server never sees anything it can read: the game encrypts on the device.
+pub mod admin;
 pub mod db;
 pub mod guard;
 pub mod rooms;
@@ -74,7 +75,7 @@ impl App {
         Arc::new(App { db: Mutex::new(db), cfg, limits: Limits::default(), work, counters: Counters::default(), rooms: rooms::Rooms::default() })
     }
 
-    fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
+    pub(crate) fn db(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.db.lock().unwrap_or_else(|e| e.into_inner())
     }
 

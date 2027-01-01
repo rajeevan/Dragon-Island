@@ -1,5 +1,6 @@
 # Dragon Island's server at home, reached from outside only through a Cloudflare tunnel.
-# See README.md in this folder. Put TUNNEL_TOKEN in a file named .env next to this one (chmod 600).
+# See README.md in this folder. Put TUNNEL_TOKEN (and ADMIN_TOKEN for the admin page) in a file named .env
+# next to this one (chmod 600).
 services:
   dragon-server:
     image: ghcr.io/rajeevan/dragon-server:0   # the newest 0.x release; a tag server-v0.x.y makes it
@@ -8,12 +9,15 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 128m
+    # mem_limit: 128m        # only where Docker can limit memory; in a Proxmox LXC container it fails with "memory.max: no such file"
     environment:
       ORIGINS: https://rajeevan.github.io
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}   # empty: no admin page
+    ports:
+      - "8788:8788"            # the admin page, on the home network only: the tunnel routes to 8787 alone
     volumes:
       - dragon-data:/data      # dragon.db and backups/ (Proxmox backs up the machine)
-    networks: [inside]         # no ports published, and no internet access
+    networks: [inside, home]   # inside: only cloudflared; home: the admin page's port
 
   cloudflared:
     image: cloudflare/cloudflared:2026.12.0   # pin a version; update on purpose
@@ -30,6 +34,7 @@ networks:
   inside:
     internal: true             # no route out, and nothing at home can reach in
   outside: {}
+  home: {}                     # only for the published admin port
 
 volumes:
   dragon-data: {}

@@ -1,5 +1,5 @@
 //! `dragon-server`: runs the server, or one of the admin commands.
-use dragon_server::{backup, db, invite_hash, router, util, App, Config, Shared};
+use dragon_server::{admin, backup, db, router, util, App, Config, Shared};
 use std::{env, io::Read, io::Write, net::SocketAddr, path::PathBuf, process::ExitCode, time::Duration};
 
 const HELP: &str = "dragon-server: the small server for Dragon Island
@@ -12,6 +12,7 @@ const HELP: &str = "dragon-server: the small server for Dragon Island
   dragon-server family purge <id>        delete every record a revoked family made
   dragon-server stats                    counters only, no ids or addresses
   dragon-server backup [folder]          copy the database now
+  dragon-server admin token              print a new random token for ADMIN_TOKEN
 
 Settings (environment):
   DATA_DIR   folder for dragon.db and backups/        (default /data)
@@ -19,6 +20,10 @@ Settings (environment):
   ORIGINS    allowed web addresses, comma separated   (default https://rajeevan.github.io)
   POW_BITS   proof of work difficulty                 (default 18)
   TRUST_CF   1: read the visitor's address from Cloudflare's header (default 1)
+  HOST       address to listen on                     (default 0.0.0.0)
+  ADMIN_TOKEN  turns on the admin web page; at least 16 characters (default: off)
+  ADMIN_PORT   port of the admin web page             (default 8788)
+  ADMIN_HOST   address of the admin web page          (default: the same as HOST)
 ";
 
 fn data_dir() -> PathBuf {
@@ -62,6 +67,10 @@ fn main() -> ExitCode {
         ["stats"] => stats(),
         ["backup"] => backup_now(None),
         ["backup", dir] => backup_now(Some(dir)),
+        ["admin", "token"] => {
+            println!("{}", util::crockford(32));
+            Ok(())
+        }
         _ => {
             print!("{HELP}");
             return if words.iter().any(|w| *w == "help" || *w == "--help" || *w == "-h") { ExitCode::SUCCESS } else { ExitCode::from(2) };
@@ -86,6 +95,10 @@ fn serve() -> Res {
         trust_cf: env::var("TRUST_CF").map(|v| v != "0").unwrap_or(true),
         ..Config::default()
     };
+    let token = env::var("ADMIN_TOKEN").ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+    if token.as_ref().is_some_and(|t| t.chars().count() < admin::MIN_TOKEN) {
+        return Err(format!("ADMIN_TOKEN must be at least {} characters; `dragon-server admin token` makes one", admin::MIN_TOKEN));
+    }
     let app = App::new(open_db(), cfg);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|e| e.to_string())?;
     runtime.block_on(async move {
@@ -98,6 +111,22 @@ fn serve() -> Res {
                 sweeper.rooms.sweep();
             }
         });
+        if let Some(token) = token {
+            let admin_port = env::var("ADMIN_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(8788);
+            if admin_port == port() {
+                return Err("ADMIN_PORT must differ from PORT".into());
+            }
+            let admin_host = env::var("ADMIN_HOST").ok().and_then(|h| h.parse().ok()).unwrap_or_else(host);
+            let addr = SocketAddr::new(admin_host, admin_port);
+            let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| format!("can't listen on {addr}: {e}"))?;
+            tracing::info!("admin page on http://{addr}");
+            let page = admin::router(app.clone(), &token, data_dir().join("backups"));
+            tokio::spawn(async move {
+                if let Err(e) = axum::serve(listener, page).await {
+                    tracing::warn!("admin page: {e}");
+                }
+            });
+        }
         let addr = SocketAddr::new(host(), port());
         let listener = tokio::net::TcpListener::bind(addr).await.map_err(|e| format!("can't listen on {addr}: {e}"))?;
         tracing::info!("listening on {addr}");
@@ -159,21 +188,17 @@ fn invite_new(rest: &[&str]) -> Res {
         ["--uses", n] => n.parse::<i64>().ok().filter(|n| (1..=db::MAX_INVITE_USES).contains(n)).ok_or("--uses must be 1 to 4")?,
         _ => return Err("use: dragon-server invite new [--uses N]".into()),
     };
-    let code = util::crockford(12);
-    let key = format!("INV-{}", util::group(&code));
-    let hash = invite_hash(&key).ok_or("could not make a key")?;
-    let family = db::new_invite(&mut open_db(), &hash, uses).map_err(|e| e.to_string())?;
+    let (key, family, until) = admin::new_invite(&mut open_db(), uses)?;
     println!("{key}");
-    println!("family {family}, {uses} device(s), valid until {}. The key is shown only now.", util::date(util::today() + db::INVITE_DAYS));
+    println!("family {family}, {uses} device(s), valid until {until}. The key is shown only now.");
     Ok(())
 }
 
 fn invite_list() -> Res {
     let rows = db::invites(&open_db()).map_err(|e| e.to_string())?;
-    let today = util::today();
     println!("family  uses left  valid until  records  state");
     for (family, uses, expires, revoked, records) in rows {
-        let state = if revoked { "revoked" } else if expires < today { "expired" } else if uses == 0 { "used up" } else { "open" };
+        let state = admin::invite_state(uses, expires, revoked);
         println!("{family:>6}  {uses:>9}  {}  {records:>7}  {state}", util::date(expires));
     }
     Ok(())

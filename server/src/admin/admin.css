@@ -1,0 +1,25 @@
+/* Colours from the game: cream, brown and teal. */
+:root { --cream: #fff4d8; --card: #fffaf0; --brown: #5a3418; --teal: #1d8fa8; --teal-deep: #136b80; --red: #c0392b; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); color: var(--brown); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; justify-content: space-between; max-width: 860px; margin: 0 auto; padding: 18px 16px 4px; }
+h1 { font-size: 22px; margin: 0; } h2 { font-size: 18px; margin: 0 0 8px; }
+main, #login { max-width: 860px; margin: 0 auto; padding: 8px 16px 40px; }
+#login { max-width: 420px; }
+.card { background: var(--card); border-radius: 16px; padding: 16px 18px; margin: 12px 0; box-shadow: 0 3px 0 #ecd9ad; }
+#login.card { margin: 24px auto; }
+input, select { font: inherit; padding: 10px 12px; border: 2px solid #e3cf9f; border-radius: 12px; background: #fff; color: inherit; }
+#token { width: 100%; margin: 6px 0 10px; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 12px; padding: 9px 16px; background: var(--teal); color: #fff; cursor: pointer; }
+button:hover { background: var(--teal-deep); }
+button.quiet { background: #f3e1b5; color: var(--brown); } button.quiet:hover { background: #ead08f; }
+button.danger { background: var(--red); }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; } label { display: flex; gap: 8px; align-items: center; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.tiles div { background: var(--cream); border-radius: 12px; padding: 10px 12px; } .tiles b { display: block; font-size: 28px; } .tiles span { font-size: 14px; }
+.key { margin-top: 12px; padding: 12px; border-radius: 12px; background: #e3f3f6; } .key code { font-size: 20px; font-weight: 700; letter-spacing: .04em; user-select: all; }
+.scroll { overflow-x: auto; } table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #efe0bb; white-space: nowrap; } td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.state { font-weight: 700; } .state.open { color: var(--teal-deep); } .state.revoked { color: var(--red); } .state.expired, .state.used-up { color: #8a7a5e; }
+.small { font-size: 14px; color: #7a5a3c; } .error { color: var(--red); font-weight: 700; min-height: 1em; margin: 4px 0; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; }
