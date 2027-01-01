@@ -7,7 +7,7 @@ import { STOPS_AT } from './island.js';
 import { LANDS } from './lands.js';
 import { PER_ISLAND } from './lessons.js';
 import { PLAYERS, Room, newRoomCode, readRoomCode } from './room.js';
-import { SERVER } from './cloud.js';
+import { SERVER, serverAddress } from './address.js';
 import { cloud } from './stores.js';
 import { b64, random } from './vault.js';
 import { ITEM, outfit } from './wardrobe.js';
@@ -111,27 +111,30 @@ export class Together {
   // ---- Making, joining and leaving a room
   /** A parent makes a room on this device. Needs the family pass from an invite key. */
   async host() {
-    if (!cloud.hasPass) throw Object.assign(new Error('needInvite'), { why: 'needInvite' });
+    await cloud.load(); if (!cloud.hasPass) throw Object.assign(new Error('needInvite'), { why: 'needInvite' });
     const roomCode = newRoomCode(), seat = b64(random()), hostToken = b64(random());
-    await this.#enter({ roomCode, seat, hostToken }, true);
+    await this.#enter({ roomCode, seat, hostToken, server: cloud.server }, true);
     return roomCode;
   }
-  /** Joins a friend's room from its code. */
-  async join(text) {
+  /** Joins a friend's room from its code, on the server their link named, or else the one this device uses. */
+  async join(text, server = serverAddress()) {
     const roomCode = readRoomCode(text); if (!roomCode) throw Object.assign(new Error('badCode'), { why: 'badCode' });
-    const was = this.#kept(); await this.#enter(was?.roomCode === roomCode ? was : { roomCode, seat: b64(random()) }, false);
+    const was = this.#kept(); await this.#enter(was?.roomCode === roomCode && (was.server ?? SERVER) === server ? was : { roomCode, seat: b64(random()), server }, false);
   }
+  /** The server the room is on, for the link that invites friends. */
+  get server() { return this.fixed ?? this.room?.server ?? null; }
+  set server(s) { this.fixed = s; }
   /** After a reload: back into the room this tab was in, if there is one. */
   async rejoin() { const was = this.#kept(); if (!was || this.on) return false; try { await this.#enter(was, false, true); return true; } catch { this.#keep(null); return false; } }
   #kept() { try { return JSON.parse(store('sessionStorage')?.getItem(HERE) ?? 'null'); } catch { return null; } }
   #keep(v) { const s = store('sessionStorage'); if (v) s?.setItem(HERE, JSON.stringify(v)); else s?.removeItem(HERE); }
-  async #enter({ roomCode, seat, hostToken = null }, fresh, patient = false) {
+  async #enter({ roomCode, seat, hostToken = null, server = SERVER }, fresh, patient = false) {
     this.leave(true);
     const make = hostToken ? async () => ({ pass: (await cloud.load())?.pass, work: await cloud.work() }) : null;
-    const room = new Room({ server: this.server ?? SERVER, roomCode, seat, hostToken, make, fresh, Socket: this.Socket, rounds: this.rounds });
+    const room = new Room({ server: this.fixed ?? server, roomCode, seat, hostToken, make, fresh, Socket: this.Socket, rounds: this.rounds });
     if (patient) room.wasIn = true; this.room = room; this.#wire(room);
     try { await room.connect(); } catch (e) { if (this.room === room) this.room = null; throw e; }
-    this.#keep({ roomCode, seat, hostToken }); this.hello(); this.game.togetherChanged?.();
+    this.#keep({ roomCode, seat, hostToken, server }); this.hello(); this.game.togetherChanged?.();
   }
   /** Leaves the room. `quiet` when moving on to another room, so nobody is told. */
   leave(quiet = false) {
@@ -273,13 +276,13 @@ export class Together {
   /** Host only. */
   async remove(slot) {
     if (!this.isHost || slot === this.slot || !this.room.kick(slot)) return false;
-    const roomCode = newRoomCode(); await this.room.send({ t: 'move', code: roomCode }); const plan = this.plan;
+    const roomCode = newRoomCode(), server = this.room.server; await this.room.send({ t: 'move', code: roomCode }); const plan = this.plan;
     await new Promise((r) => setTimeout(r, 300));
-    await this.#enter({ roomCode, seat: b64(random()), hostToken: b64(random()) }, true); this.plan = { ...plan, rev: plan.rev + 1 }; this.opened = 0; this.#tell(); return true;
+    await this.#enter({ roomCode, seat: b64(random()), hostToken: b64(random()), server }, true); this.plan = { ...plan, rev: plan.rev + 1 }; this.opened = 0; this.#tell(); return true;
   }
   async #move(roomCode) {
-    const plan = this.plan;
-    try { await this.#enter({ roomCode, seat: b64(random()) }, false, true); if (this.plan.rev < plan.rev) this.plan = plan; } catch (e) { this.game.togetherClosed?.(e.why ?? 'gone'); }
+    const plan = this.plan, server = this.room?.server ?? SERVER;
+    try { await this.#enter({ roomCode, seat: b64(random()), server }, false, true); if (this.plan.rev < plan.rev) this.plan = plan; } catch (e) { this.game.togetherClosed?.(e.why ?? 'gone'); }
   }
   /** Host only: lets someone new in again, or not. */
   open(on = true) { if (this.isHost && this.room.lock(!on)) this.game.togetherChanged?.(); }
