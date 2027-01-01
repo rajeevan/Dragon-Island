@@ -17,6 +17,8 @@ A tag such as `server-v0.1.0` (only the owner makes tags) builds the server read
 - the Docker image `ghcr.io/rajeevan/dragon-server:0.1.0`, also as `:0` for the newest 0.x;
 - a GitHub release "Server 0.1.0" with `dragon-server-0.1.0-linux-x86_64.tar.gz` and `…-aarch64.tar.gz`: the binary (one static file, about 3 MB, nothing else needed), `dragon-server.service`, `docker-compose.yml`, this README, and `SHA256SUMS`.
 
+The tag can be made on its own (`git tag server-v0.1.0 && git push origin server-v0.1.0`) or on GitHub together with a new release named after it: the workflow then adds its files to that release, and keeps its text if it has any. To build a tag again, run the "Server" workflow by hand (Actions, Run workflow) and pick the tag.
+
 If `docker compose pull` asks for a login, the image is still private: on GitHub, open the repository's package `dragon-server`, then Package settings, and change its visibility to public (once).
 
 Either way the server is reached from outside only through a Cloudflare tunnel. Needs a Cloudflare account that holds the DNS for `rajeevan.dev`.

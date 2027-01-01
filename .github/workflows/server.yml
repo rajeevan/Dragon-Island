@@ -4,6 +4,7 @@
 name: Server
 
 on:
+  workflow_dispatch:   # run it again for a tag that exists: pick the tag in "Use workflow from"
   push:
     branches: [main]
     paths: ['server/**', '.github/workflows/server.yml']
@@ -81,4 +82,10 @@ jobs:
           - Binary: pick \`x86_64\` for most PCs and servers, \`aarch64\` for a Raspberry Pi or other ARM machine. One static file, no other libraries needed.
 
           How to run either one: \`README.md\` in the archive, or server/README.md in the repository."
-          gh release create "$TAG" release/* --title "Server $version" --notes "$notes" --verify-tag --latest=false
+          # The release may already exist, when it was made on GitHub together with the tag: then add the files to it.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then gh release edit "$TAG" --notes "$notes"; fi
+          else
+            gh release create "$TAG" release/* --title "Server $version" --notes "$notes" --verify-tag --latest=false
+          fi
