@@ -102,6 +102,16 @@ Everything is in the `dragon-data` volume with Docker, or in `/var/lib/dragon-se
 | `PORT` | `8787` | |
 | `RUST_LOG` | `info` | logs never hold addresses, ids or bodies |
 
+## Your own server for the public game
+
+Anyone can run this server at their own address and use it from the public page, https://rajeevan.github.io/Dragon-Island/.
+
+1. Run it as above, reachable over HTTPS (a Cloudflare tunnel, or any reverse proxy that passes WebSockets). The default `ORIGINS` already allows the public page.
+2. In the game: For parents, "Server", type the address (such as `https://dragons.example.org`) and tap "Check and use". The game checks `/v1/health` first.
+3. Make invite keys with the admin commands and give them to the families that use your server.
+
+Room links and Sync ID links then carry the address (`&server=…`), so friends and other devices reach the same server. Before a device uses a server from someone else's link, a grown-up sees the address and decides. More in section 6.5 of the plan.
+
 ## For the game: the sync API
 
 All requests need `Origin: https://rajeevan.github.io`. Keys and tokens are 32 bytes in base64url without padding. A record id (`rid`) is 16 bytes, also base64url. How the game makes them is in section 3 of the plan.

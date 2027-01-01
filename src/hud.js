@@ -26,6 +26,7 @@ import { cloud, serverStore } from './stores.js';
 import { groups, pinOk, readCode } from './vault.js';
 import { STICKERS, setTogether, sumOk, togetherOn } from './together.js';
 import { readRoomCode } from './room.js';
+import { SERVER, cleanServer, readLink, serverAddress, serverAnswers, serverPart, shownServer } from './address.js';
 import { ITEM, ITEMS, SLOTS, buy, outfit, owns, purse, wear } from './wardrobe.js';
 
 const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -51,7 +52,10 @@ const pinField = (id, label) => `<label for="${id}">${label}</label><input id="$
 const codeField = (id, label, value = '') => `<label for="${id}">${label}</label><input id="${id}" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" value="${esc(value)}">`;
 /** Why a room closed or couldn't be joined, in words for a child. */
 const bye = (why) => (why && t('roomBye', {}, why)) || t('roomBye', {}, 'offline');
-const roomLink = (code) => { const u = new URL(location.href); u.hash = `room=${code}`; return u.href; };
+/** The link that invites friends into a room. It names the room's server when that isn't the usual one. */
+const roomLink = (code, server) => { const u = new URL(location.href); u.hash = `room=${code}${serverPart(server)}`; return u.href; };
+/** The server an address names, as a parent reads it, ready to go into HTML. */
+const where = (s) => esc(shownServer(s));
 const qrSvg = (text) => { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
 const field = (id, label, value) => `<label for="${id}">${label}</label><input id="${id}" type="text" maxlength="${LONGEST}" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" value="${esc(value ?? '')}">`;
 const egg = (c) => `<svg viewBox="0 0 80 100" aria-hidden="true"><path d="M40 4C62 4 75 38 75 60a35 35 0 0 1-70 0C5 38 18 4 40 4Z" fill="#fff0cf" stroke="#cda766" stroke-width="4"/><g fill="${c.main}"><circle cx="27" cy="34" r="8"/><circle cx="58" cy="50" r="10"/><circle cx="30" cy="76" r="9"/></g><g fill="${c.wing}"><circle cx="47" cy="22" r="5"/><circle cx="17" cy="56" r="6"/><circle cx="54" cy="80" r="6"/></g></svg>`;
@@ -92,7 +96,9 @@ export class Hud {
       tripPick: () => game.pickTrip(), askFriend: () => game.friendAsk?.(), campOpen: () => game.together.open(true), campLeave: () => game.home(), sticker: (b) => game.together.cheer(b.dataset.v),
       together: () => this.together(), togOn: () => { setTogether(true); this.together(); }, togOff: () => { setTogether(false); if (game.together.on) game.home(); this.together(); }, togHost: () => this.#roomTry(async () => { await game.together.host(); this.together(); }),
       togPays: () => { const d = game.save.data; d.togetherPays = d.togetherPays === false; game.save.write(); this.together(); },
-      togCopy: (b) => this.#copyRoom(b.dataset.v), togCamp: () => { this.shut(); game.playTogether(); }, togLeave: () => { game.home(); this.together(); }, togRemove: (b) => this.#roomTry(async () => { await game.together.remove(+b.dataset.n); this.together(); }), mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
+      togCopy: (b) => this.#copyRoom(b.dataset.v), server: () => this.serverPage(), serverUsual: () => this.#useServer(SERVER),
+      linkRoom: () => this.#roomTry(async () => { await game.together.join(this.pendingRoom, this.pendingServer); this.pendingRoom = this.pendingServer = null; this.shut(); game.playTogether(); }), linkNo: () => { this.pendingRoom = this.pendingServer = null; this.together(); },
+      linkSync: () => this.#cloudTry(async () => { const s = this.pendingServer; await cloud.useServer(s); this.pendingServer = null; this.cloud(t('serverNow', { server: shownServer(s) })); }), linkSyncNo: () => { this.pendingSync = this.pendingServer = null; this.cloud(); }, togCamp: () => { this.shut(); game.playTogether(); }, togLeave: () => { game.home(); this.together(); }, togRemove: (b) => this.#roomTry(async () => { await game.together.remove(+b.dataset.n); this.together(); }), mute: () => { game.mute(); this.paused(); }, shut: () => this.shut(),
       stop: (b) => { this.shut(); game.playFrom(+b.dataset.n); }, pick: (b) => this.picked?.(b.dataset.v),
       cloud: () => this.cloud(), cloudBack: () => this.cloud(), cloudRemove: () => this.cloud('', true), cloudLink: (b) => this.#copyLink(b.dataset.v), cloudDevices: () => this.#devices(), cloudDrop: (b) => this.#cloudTry(async () => { await cloud.removeDevice(+b.dataset.n); await this.#devices(); }),
       cloudForget: () => this.#cloudTry(async () => { await cloud.forget(); this.#unsync(); this.cloud(t('cForgot')); }), cloudRemoveYes: () => this.#cloudTry(async () => { await cloud.remove(); this.#unsync(); this.cloud(t('cRemoved')); }), cloudCancel: () => this.#cloudTry(async () => { await cloud.forget(); this.cloud(t('cJoinNo')); }),
@@ -430,6 +436,7 @@ export class Hud {
       <section><h3>${t('wayLine')}</h3><p>${t('lineHow')}</p><button class="switch" role="switch" data-do="switch" data-v="lineNumbers" aria-checked="${d.lineNumbers !== false}"><span>${t('lineShow')}</span><i></i></button></section>
       ${window.claude?.use ? '' : `<section><h3>${t('tCloud')}</h3><p>${t(cloud.on ? 'cloudOnSub' : 'cloudSub')}</p><button class="stop full" data-do="cloud">${t('cloudGo')}</button></section>`}
       ${window.claude?.use ? '' : `<section><h3>${t('tTogether')}</h3><p>${t(togetherOn() ? 'togOffSub' : 'togAbout')}</p><button class="stop full" data-do="together">${t('tTogether')}</button></section>`}
+      ${window.claude?.use ? '' : `<section><h3>${t('tServer')}</h3><p>${t('serverSub', { server: where(cloud.on ? cloud.server : serverAddress()) })}</p><button class="stop full" data-do="server">${t('serverGo')}</button></section>`}
       <section><h3>${t('tMove')}</h3><p>${t('moveSub')}</p><button class="stop full" data-do="move">${t('moveGo')}</button></section>
       ${sure ? `<p><b>${t('resetSure')}</b></p><div class="two"><button class="stop" data-do="erase">${t('resetYes')}</button><button class="stop go" data-do="keep">${t('resetNo')}</button></div>` : `<div class="two"><button class="stop" data-do="unlock" ${d.openAll ? 'disabled' : ''}>${t(d.openAll ? 'unlocked' : 'unlock')}</button><button class="stop" data-do="ask">${t('reset')}</button></div>`}<button class="main" data-do="shut">${t('close')}</button>`);
     this.card.classList.add('wide'); if (d.color) { d.week = mondayKey(g.history.now()); g.save.write(); } if (sure) this.card.scrollTop = this.card.scrollHeight;
@@ -470,25 +477,29 @@ export class Hud {
   #pastGate() { const next = this.afterGate; this.afterGate = null; if (next === 'cloud') this.cloud(); else if (next === 'together') this.together(); else this.report(); }
   // ---- Playing together (src/together.js)
   /** A link with #room=... was opened. It is taken out of the address bar; then the child goes to the camp, if a parent turned playing together on. */
-  #roomLink(text) {
+  #roomLink(text, server = SERVER) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not allowed here */ }
-    const code = readRoomCode(text); if (!code || window.claude?.use) return; this.pendingRoom = code;
+    const code = readRoomCode(text); if (!code || window.claude?.use) return; this.pendingRoom = code; this.pendingServer = server;
+    // A room on another server than this device's: a grown-up sees the address and decides, because a stranger's server sees the IP address.
+    if (server !== serverAddress()) { this.afterGate = 'together'; this.parents(); return; }
     if (!togetherOn()) { this.afterGate = 'together'; this.sheet(`<h2>${t('tTogether')}</h2><p>${t('togAsk')}</p><button class="main" data-do="parents">${t('parents')}</button><button class="quiet" data-do="shut">${t('close')}</button>`); return; }
-    this.game.together.join(code).then(() => { this.pendingRoom = null; this.game.playTogether(); }, (e) => this.roomClosed(e?.why ?? 'offline'));
+    this.game.together.join(code, server).then(() => { this.pendingRoom = this.pendingServer = null; this.game.playTogether(); }, (e) => this.roomClosed(e?.why ?? 'offline'));
   }
   /** The parents' page for playing together: turn it on, make or join a room, see who is in it. */
   async together(message = '') {
     await cloud.load(); const g = this.game, T = g.together, d = g.save.data, say = `<p class="said" role="status">${esc(message)}</p>`; let body;
     if (!togetherOn()) body = `<p>${t('togAbout')}</p><button class="stop full go" data-do="togOn">${t('togTurnOn')}</button>`;
     else if (T.on) {
-      const link = roomLink(T.code);
+      const link = roomLink(T.code, T.server);
       body = `<section><h3>${t('togRoom')}</h3><p class="sid">${esc(groups(T.code))}</p><div class="qr">${qrSvg(link)}</div><p>${t('togShare')}</p><button class="stop full" data-do="togCopy" data-v="${esc(link)}">${t('togCopy')}</button></section>
         <section><h3>${t('togPlayers')}</h3><ul class="devs">${T.people.map((p) => `<li><span>${esc(p.name || '…')}${p.me ? ` (${t('campYou')})` : ''}</span>${T.isHost && !p.me ? `<button class="quiet" data-do="togRemove" data-n="${+p.slot}">${t('togRemove')}</button>` : ''}</li>`).join('')}</ul></section>
         <button class="stop full go" data-do="togCamp">${t('togCamp')}</button><button class="stop full" data-do="togLeave">${t('togLeave')}</button>`;
     } else {
-      body = `<p>${t('togOffSub')}</p>
+      const away = this.pendingRoom && this.pendingServer && this.pendingServer !== serverAddress();
+      body = `<p>${t('togOffSub')} ${t('serverSub', { server: where(serverAddress()) })}</p>
+        ${away ? `<section><h3>${t('togJoin')}</h3><p class="sid">${esc(groups(this.pendingRoom))}</p><p><b>${t('linkServer', { server: where(this.pendingServer) })}</b></p><div class="two"><button class="stop go" data-do="linkRoom">${t('linkRoom')}</button><button class="stop" data-do="linkNo">${t('linkNo')}</button></div></section>` : ''}
         <section><h3>${t('togHost')}</h3>${cloud.hasPass ? `<button class="stop full go" data-do="togHost">${t('togHost')}</button>` : `<p>${t('togHostHow')}</p><form data-f="invite">${codeField('invite', t('cInvite'))}<button class="stop full">${t('cUseKey')}</button></form>`}</section>
-        <section><h3>${t('togJoin')}</h3><p>${t('togJoinHow')}</p><form data-f="join">${codeField('room', t('togCode'), this.pendingRoom ? groups(this.pendingRoom) : '')}<button class="stop full">${t('togJoinGo')}</button></form></section>
+        <section><h3>${t('togJoin')}</h3><p>${t('togJoinHow')}</p><form data-f="join">${codeField('room', t('togCode'), this.pendingRoom && !away ? groups(this.pendingRoom) : '')}<button class="stop full">${t('togJoinGo')}</button></form></section>
         <section><h3>${t('tPay')}</h3><p>${t('togPayHow')}</p><button class="switch" role="switch" data-do="togPays" aria-checked="${d.togetherPays !== false}"><span>${t('togPay')}</span><i></i></button></section>
         <button class="stop full" data-do="togOff">${t('togOff')}</button>`;
     }
@@ -496,7 +507,7 @@ export class Hud {
     for (const f of this.card.querySelectorAll('form[data-f]')) f.addEventListener('submit', (e) => {
       e.preventDefault(); document.activeElement?.blur(); g.sound.start(); g.sound.tap(); const v = (id) => f.querySelector(`#${id}`)?.value.trim() ?? '';
       if (f.dataset.f === 'invite') this.#roomTry(async () => { await cloud.redeem(v('invite')); this.together(); });
-      else this.#roomTry(async () => { await T.join(v('room')); this.pendingRoom = null; this.shut(); g.playTogether(); });
+      else this.#roomTry(async () => { await T.join(v('room')); this.pendingRoom = this.pendingServer = null; this.shut(); g.playTogether(); });
     });
   }
   async #roomTry(step) {
@@ -552,18 +563,38 @@ export class Hud {
   roomClosed(why) { if (why === 'left') return; this.sheet(`<h2>${t('camp')}</h2><p>${bye(why)}</p><button class="main" data-do="shut">${t('ok')}</button>`); }
 
   /** A link with #sync=... was opened: it is read, taken out of the address bar and history, and the parents' sum comes first. */
+  /** The link may name another server (src/address.js); then the online copy page asks before using it. */
   openLink() {
-    const room = /^#room=([0-9A-Za-z-]{12,20})$/.exec(location.hash); if (room) return this.#roomLink(room[1]);
-    const m = /^#sync=([0-9A-Za-z-]{20,30})$/.exec(location.hash); if (!m) return;
+    const link = readLink(location.hash); if (!link) return; if (link.kind === 'room') return this.#roomLink(link.code, link.server);
     try { history.replaceState(null, '', location.pathname + location.search); } catch { /* not allowed here */ }
-    const code = readCode(m[1]); if (!code || window.claude?.use) return; this.pendingSync = groups(code); this.afterGate = 'cloud'; this.parents();
+    const code = readCode(link.code); if (!code || window.claude?.use) return; this.pendingSync = groups(code); this.pendingServer = link.server; this.afterGate = 'cloud'; this.parents();
+  }
+  /** The parents' page for the server: the usual one, or a family's own. */
+  async serverPage(message = '') {
+    await cloud.load(); const now = cloud.server, own = now !== SERVER;
+    const form = cloud.on ? `<p><b>${t('serverSyncing', { server: where(now) })}</b></p>`
+      : `${cloud.hasPass ? `<p>${t('serverPass', { server: where(now) })}</p>` : ''}<form data-f="server"><label for="srv">${t('serverField')}</label><input id="srv" type="text" inputmode="url" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="https://dragons.example.org" value="${own ? esc(now) : ''}"><button class="stop full go">${t('serverUse')}</button></form>${own ? `<button class="stop full" data-do="serverUsual">${t('serverUsual')}</button>` : ''}`;
+    this.sheet(`<h2>${t('tServer')}</h2><p class="said" role="status">${esc(message)}</p><p>${t('serverSub', { server: where(now) })}</p><p>${t('serverHow')}</p>${form}<button class="main" data-do="shut">${t('close')}</button>`); this.card.classList.add('wide');
+    this.card.querySelector('form')?.addEventListener('submit', (e) => { e.preventDefault(); document.activeElement?.blur(); this.game.sound.start(); this.game.sound.tap(); this.#useServer(this.card.querySelector('#srv').value); });
+  }
+  /** Checks that the server answers and lets this page in, then uses it on this device. */
+  async #useServer(text) {
+    const s = cleanServer(text); if (!s) { this.#cloudSaid(t('serverBad')); return; }
+    const buttons = [...this.card.querySelectorAll('button')]; buttons.forEach((b) => { b.disabled = true; }); this.#cloudSaid(t('cWorking'));
+    try {
+      if (s !== SERVER && !(await serverAnswers(s))) { this.#cloudSaid(t('serverNo', { page: esc(location.origin) })); return; }
+      await cloud.useServer(s); this.serverPage(t('serverNow', { server: shownServer(s) }));
+    } catch (e) { this.#cloudSaid(this.#cloudError(e)); } finally { buttons.forEach((b) => { b.disabled = false; }); }
   }
   async cloud(message = '', sure = false) {
-    await cloud.load();
-    const say = `<p class="said" role="status">${esc(message)}</p>`, privacy = `<details class="privacy"><summary>${t('cPrivacy')}</summary><p class="note">${t('cPrivacyText')}</p></details>`;
-    if (!cloud.on) {
+    await cloud.load(); const own = cloud.server !== SERVER, server = where(cloud.server);
+    const say = `<p class="said" role="status">${esc(message)}</p>`, privacy = `<details class="privacy"><summary>${t('cPrivacy')}</summary><p class="note">${own ? t('cPrivacyOwn', { server }) : t('cPrivacyText')}</p></details>`;
+    const away = !cloud.on && this.pendingSync && this.pendingServer && this.pendingServer !== cloud.server;
+    if (away) {
+      this.sheet(`<h2>${t('tCloud')}</h2>${say}<section><h3>${t('cJoin')}</h3><p><b>${t('linkServer', { server: where(this.pendingServer) })}</b></p>${cloud.hasPass ? `<p>${t('serverPass', { server })}</p>` : ''}<div class="two"><button class="stop go" data-do="linkSync">${t('linkSync')}</button><button class="stop" data-do="linkSyncNo">${t('linkNo')}</button></div></section>${privacy}<button class="main" data-do="shut">${t('close')}</button>`);
+    } else if (!cloud.on) {
       this.sheet(`<h2>${t('tCloud')}</h2>${say}<p>${t('cAbout')}</p>
-        <section><h3>${t('cStart')}</h3>${cloud.hasPass ? `<p>${t('cPinHow')}</p><form data-f="start">${pinField('pin1', t('cPin'))}${pinField('pin2', t('cPin2'))}<button class="stop full go">${t('cTurnOn')}</button></form>` : `<p>${t('cInviteHow')}</p><form data-f="invite">${codeField('invite', t('cInvite'))}<button class="stop full">${t('cUseKey')}</button></form>`}</section>
+        <section><h3>${t('cStart')}</h3>${cloud.hasPass ? `<p>${t('cPinHow')}</p><form data-f="start">${pinField('pin1', t('cPin'))}${pinField('pin2', t('cPin2'))}<button class="stop full go">${t('cTurnOn')}</button></form>` : `<p>${own ? t('cInviteOwn', { server }) : t('cInviteHow')}</p><form data-f="invite">${codeField('invite', t('cInvite'))}<button class="stop full">${t('cUseKey')}</button></form>`}</section>
         <section><h3>${t('cJoin')}</h3><p>${t('cJoinHow')}</p><form data-f="join">${codeField('sid', t('cSyncId'), this.pendingSync ?? '')}${pinField('jpin', t('cPin'))}<button class="stop full">${t('cLoad')}</button></form></section>
         ${privacy}<button class="main" data-do="shut">${t('close')}</button>`);
     } else {
@@ -590,7 +621,7 @@ export class Hud {
     const steps = {
       invite: async () => { await cloud.redeem(v('invite')); this.cloud(); },
       start: async () => { const id = await cloud.start(newPin(), d.data); if (!d.ready.includes(serverStore)) d.ready.push(serverStore); this.#showId(id); },
-      join: async () => { const player = await cloud.join(v('sid'), v('jpin')); this.pendingSync = null; if (player?.version === 1) this.#compare(player, 'swapAsk', 'cloudCancel'); else { await cloud.forget(); throw Object.assign(new Error(), { why: 'broken' }); } },
+      join: async () => { const player = await cloud.join(v('sid'), v('jpin')); this.pendingSync = this.pendingServer = null; if (player?.version === 1) this.#compare(player, 'swapAsk', 'cloudCancel'); else { await cloud.forget(); throw Object.assign(new Error(), { why: 'broken' }); } },
       show: async () => { const id = await cloud.syncId(v('spin')); if (!id) throw Object.assign(new Error(), { why: 'pin' }); this.#showId(id); },
       change: async () => { const pin = newPin(); await cloud.changePin(v('opin'), pin, d.data); this.cloud(t('cChanged')); },
       newpin: async () => { const far = await cloud.newPin(v('npin')); cloud.problem = null; if (!d.ready.includes(serverStore)) d.ready.push(serverStore); if ((far?.updated ?? 0) > (d.data.updated ?? 0)) this.#compare(far, 'swapAsk', 'cloudBack'); else { d.write(); this.cloud(); } },

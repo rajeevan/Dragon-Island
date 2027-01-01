@@ -73,7 +73,7 @@ authKey  = HKDF-SHA256(master, info = "auth")  → 32 bytes, sent to the server
 - The server stores only `SHA-256(authKey)`. It checks a request by hashing the `authKey` it receives and comparing in constant time.
 - `encKey` never leaves the device. It is kept as a non-extractable `CryptoKey` in IndexedDB, so the device can sync without asking for the PIN again, and a script cannot read the key bytes.
 - The device also keeps the `authKey`, its **device token** (3.8) and the Sync ID in IndexedDB. These must be readable, because they are sent or shown. The PIN itself is never stored.
-- The game page gets a strict Content Security Policy (a `<meta>` tag): scripts only from the page itself, and connections only to `https://dragons.rajeevan.dev` and `wss://dragons.rajeevan.dev`. That limits what injected code could do or where it could send keys.
+- The game page gets a strict Content Security Policy (a `<meta>` tag): scripts only from the page itself, and connections only to `https://dragons.rajeevan.dev` and `wss://dragons.rajeevan.dev`. That limits what injected code could do or where it could send keys. Since a family can choose its own server (6.5), such a policy can't name one server; it would have to allow any `https:` and `wss:` address. The game has no such policy yet.
 - 600 000 PBKDF2 rounds takes about half a second on a phone. That is only paid when the parent types the PIN.
 - Argon2id would be stronger against guessing, but it needs a WebAssembly library. Because the Sync ID already carries 100 random bits, PBKDF2 is enough. If the Sync ID is ever made shorter, switch to Argon2id (for example with `hash-wasm`, about 20 KB).
 
@@ -474,6 +474,17 @@ What Cloudflare can see: HTTPS ends at Cloudflare, so Cloudflare sees the reques
 | Memory per active room | a few KB |
 | Database | about 20 to 50 KB per family, so 1 000 families is under 50 MB |
 | CPU | close to nothing: hashing and passing bytes |
+
+### 6.5 A family's own server
+
+Anyone can run the same server (the releases in `server/README.md`) at their own address and still play on the public page. The game stays the same page; only the server changes.
+
+- **Choosing it.** The parents' area has a "Server" page. A parent types the address, such as `https://dragons.example.org`. The game checks it first: `GET /v1/health` must answer `ok` to this page, which only works when the server's `ORIGINS` allow the page (the default already allows `https://rajeevan.github.io`). Only `https://` addresses are taken, with an optional port and path; plain `http://` only for `localhost`, because a page on https can't reach anything else. "Use the usual server" goes back to `dragons.rajeevan.dev`.
+- **Kept on the device.** The address is in `localStorage` (`dragon-island-server`), only when it isn't the usual one. It is not part of the save, so it doesn't travel with an export.
+- **Keys belong to one server.** The invite pass and the Sync ID keys in IndexedDB remember their server. The address can't change while the progress syncs: the parent first stops the online copy on this device. Changing it forgets the invite pass, because a pass only works on the server that gave it; the new server's owner gives a new invite key.
+- **Links carry the address.** A room link or a Sync ID link gets `&server=<address>` after the code, only when it isn't the usual server: `…/#room=WXPF…&server=https%3A%2F%2Fdragons.example.org`. So a friend or a second device reaches the same server without typing anything. A typed code uses the device's own address.
+- **A stranger's link.** A link that names another server than the device's never connects by itself. The grown-up sum comes first, and then the page shows the address and asks: "This link uses another server … Whoever runs that server can see your IP address." For a room, "Join there" joins that one room on that server and leaves the device's address as it was. For a Sync ID, "Use this server" switches the device to it. The server still can't read the progress or the room messages, because they are locked on the device.
+- **Privacy note.** With another server, the privacy text says that Dragon Island doesn't run it and its owner decides what it keeps, and the invite text says to ask whoever runs it.
 
 ## 7. Abuse prevention
 

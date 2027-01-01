@@ -1,8 +1,9 @@
 // Progress kept online, locked on this device (docs/server-plan.md, section 3; the server's API is in server/README.md).
 // Nothing here talks to the server until a parent turns it on: without saved keys, `on` is false and no request is made.
+import { SERVER, serverAddress, serverPart, setServerAddress } from './address.js';
 import { b64, code, groups, keys, lock, pinOk, random, readCode, solve, SYNC_LENGTH, unlock } from './vault.js';
 
-export const SERVER = 'https://dragons.rajeevan.dev';
+export { SERVER };
 const DB = 'dragon-island-cloud';
 
 /** Where this device keeps its keys: IndexedDB, so the lock key stays a key that can't be read back out. */
@@ -18,12 +19,22 @@ export const idbKeys = {
 export class CloudError extends Error { constructor(why, status, extra = {}) { super(why); this.why = why; this.status = status; Object.assign(this, extra); } }
 
 export class Cloud {
-  constructor({ server = SERVER, store = idbKeys, http = (...a) => fetch(...a), rounds } = {}) { this.server = server; this.store = store; this.http = http; this.rounds = rounds; this.me = null; this.loaded = false; }
-  /** Reads what this device keeps. No request is made. */
-  async load() { if (!this.loaded) { try { this.me = (await this.store.get()) ?? null; } catch { this.me = null; } this.loaded = true; } return this.me; }
+  /** `server` fixes the address, for tests. Without it, the address is the one this device uses (src/address.js). */
+  constructor({ server, store = idbKeys, http = (...a) => fetch(...a), rounds } = {}) { this.fixed = server; this.store = store; this.http = http; this.rounds = rounds; this.me = null; this.loaded = false; }
+  /** The server the keys here belong to. An invite pass and a Sync ID only work on the server they came from. */
+  get server() { return this.me?.server ?? this.fixed ?? serverAddress(); }
+  set server(s) { this.fixed = s; }
+  /** Reads what this device keeps. No request is made. Keys from before a server could be chosen are Dragon Island's own. */
+  async load() { if (!this.loaded) { try { this.me = (await this.store.get()) ?? null; } catch { this.me = null; } if (this.me && !this.me.server) this.me.server = SERVER; this.loaded = true; } return this.me; }
   get on() { return !!this.me?.rid; }
   get hasPass() { return !!this.me?.pass; }
-  async #keep(change) { this.me = { ...(this.me ?? {}), ...change }; await this.store.set(this.me); }
+  async #keep(change) { this.me = { server: this.server, ...(this.me ?? {}), ...change }; await this.store.set(this.me); }
+  /** Uses another server on this device. Not while the progress syncs, because the online copy lives on the old server.
+   *  The invite pass is forgotten: it only works on the server that gave it. */
+  async useServer(address) {
+    await this.load(); if (this.on) throw new CloudError('syncing', 0);
+    const now = setServerAddress(address); if (this.me && this.me.server !== now) { this.me = null; await this.store.clear(); } return now;
+  }
 
   async #call(method, path, { auth = true, device = this.me?.device, headers = {}, body } = {}) {
     const h = { ...headers }; if (auth && this.me?.authKey) h.Authorization = `DI ${this.me.authKey}`; if (device) h['X-DI-Device'] = device;
@@ -100,8 +111,8 @@ export class Cloud {
   /** Deletes the copy online and forgets the keys here. */
   async remove() { await this.#call('DELETE', `/v1/sync/${this.me.rid}`); await this.forget(); }
   /** Stops syncing on this device only. The invite pass stays, so it can be turned on again. */
-  async forget() { const pass = this.me?.pass; this.me = pass ? { pass } : null; if (pass) await this.store.set(this.me); else await this.store.clear(); }
-  /** The link to open on another device: the code is after #, so it never reaches a server. */
-  link(syncIdGrouped, page = location.href) { const u = new URL(page); u.hash = `sync=${syncIdGrouped.replace(/-/g, '')}`; return u.href; }
+  async forget() { const pass = this.me?.pass; this.me = pass ? { pass, server: this.server } : null; if (pass) await this.store.set(this.me); else await this.store.clear(); }
+  /** The link to open on another device: the code is after #, so it never reaches a server. It names the server when it isn't the usual one. */
+  link(syncIdGrouped, page = location.href) { const u = new URL(page); u.hash = `sync=${syncIdGrouped.replace(/-/g, '')}${serverPart(this.server)}`; return u.href; }
 }
 export { readCode, groups };
