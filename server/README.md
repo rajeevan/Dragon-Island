@@ -32,16 +32,17 @@ Either way the server is reached from outside only through a Cloudflare tunnel. 
 Needs Docker with Compose.
 
 1. Put `docker-compose.yml` in a folder of its own (from the repository or the release).
-2. Next to it, make a file `.env` with one line, and keep it private (`chmod 600 .env`):
+2. Next to it, make a file `.env`, and keep it private (`chmod 600 .env`). The second line is for the admin page; leave it out to keep the page off (see "Admin page" below):
    ```
    TUNNEL_TOKEN=<the token>
+   ADMIN_TOKEN=<a long random token>
    ```
 3. Start it: `docker compose up -d`
 4. Check it: `docker compose ps` shows `healthy`, and `curl https://dragons.rajeevan.dev/v1/health` answers `ok`.
 
 If Docker runs inside a Proxmox LXC container, it can't limit memory there, so `docker-compose.yml` sets no memory limit. On a VM or a normal Linux machine you can turn on the `mem_limit` line.
 
-Nothing is published on the home network. Only the `cloudflared` container can reach the server, and the server itself has no internet access.
+Only the admin page's port 8788 is published on the home network. The tunnel reaches only port 8787. The `home` network that publishes it also gives the container a way out to the internet; the server itself never connects anywhere. To publish the admin port on one address of the machine only, write `"192.168.1.10:8788:8788"` in `docker-compose.yml`.
 
 **Update:** `docker compose pull && docker compose up -d`. To build from the source instead, swap the `image:` line for `build: .` in `docker-compose.yml`, and use `git pull && docker compose up -d --build`.
 
@@ -65,6 +66,19 @@ Then run the tunnel on the same machine, as Cloudflare's own service: install `c
 
 - Logs: `journalctl -u dragon-server`
 - **Update:** put the new binary in `/usr/local/bin/`, then `systemctl restart dragon-server`.
+
+## Admin page
+
+A small web page for the invite keys, the families, the stats and a backup now. It runs on its own port (8788) and is off until `ADMIN_TOKEN` is set when the server starts. That token is the login.
+
+1. Make a token: `docker run --rm ghcr.io/rajeevan/dragon-server:0 admin token` (or `dragon-server admin token`). It must be at least 16 characters.
+2. Put it in `.env` as `ADMIN_TOKEN=…` (Docker), or in `/etc/dragon-server.env` (the service), and restart the server.
+3. Open `http://<the machine's address>:8788` on the home network and give the token.
+
+- The page works only on the home network. The tunnel routes to port 8787 alone, and the page refuses anything that came through Cloudflare, even if a route to 8788 were added by mistake. Don't add one.
+- With the service, the page listens on 127.0.0.1 like the server. To reach it from other computers at home, add `ADMIN_HOST=0.0.0.0` (or the machine's home address) to `/etc/dragon-server.env`.
+- Five wrong tokens in a row make every login wait a minute. The page keeps the token only in its browser tab. It goes over plain HTTP on the home network, so use it from a network you trust, and change the token if it may have leaked.
+- Deleting a family's records works only after revoking it, so one tap can't delete a family that's still in use.
 
 ## Admin commands
 
@@ -102,6 +116,9 @@ Everything is in the `dragon-data` volume with Docker, or in `/var/lib/dragon-se
 | `DATA_DIR` | `/data` | |
 | `HOST` | `0.0.0.0` | the address to listen on; the service sets `127.0.0.1` |
 | `PORT` | `8787` | |
+| `ADMIN_TOKEN` | empty: off | turns on the admin page; at least 16 characters |
+| `ADMIN_PORT` | `8788` | the admin page's port |
+| `ADMIN_HOST` | as `HOST` | the address the admin page listens on |
 | `RUST_LOG` | `info` | logs never hold addresses, ids or bodies |
 
 ## For the game: the sync API
