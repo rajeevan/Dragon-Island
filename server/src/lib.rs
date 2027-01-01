@@ -378,6 +378,11 @@ async fn redeem(State(app): State<Shared>, ClientIp(ip): ClientIp, Json(req): Js
     Ok(Json(json!({ "pass": b64(&pass) })).into_response())
 }
 
+/// What a browser sees at the server's address: not the admin page, which is only at home.
+async fn home() -> &'static str {
+    "Dragon Island's server is running. Only the game talks to it. The admin page is not here: it is only on the server's own network, on its admin port (usually 8788).\n"
+}
+
 async fn health() -> &'static str {
     "ok"
 }
@@ -385,7 +390,7 @@ async fn health() -> &'static str {
 /// Only the game's own page may use the server from a browser. The health check is open, for Docker.
 async fn origin_check(State(app): State<Shared>, req: Request, next: Next) -> Response {
     Counters::add(&app.counters.requests);
-    if req.uri().path() != "/v1/health" {
+    if !matches!(req.uri().path(), "/v1/health" | "/") {
         let origin = req.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok()).unwrap_or("");
         if !app.cfg.origins.iter().any(|o| o == origin) {
             Counters::add(&app.counters.refused_origin);
@@ -415,6 +420,7 @@ pub fn router(app: Shared) -> Router {
         .route("/v1/invite/redeem", post(redeem))
         .route("/v1/room/{room}", get(rooms::upgrade))
         .route("/v1/health", get(health))
+        .route("/", get(home))
         .layer(DefaultBodyLimit::max(MAX_BLOB))
         .layer(middleware::from_fn_with_state(app.clone(), origin_check))
         .layer(cors)
