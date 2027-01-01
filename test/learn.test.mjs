@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Learner, SKILLS } from '../src/learn.js';
-import { ahead, CLOCKS_FROM, EXTRA, FROM, hangs, shoots, LESSONS, SUMS, TABLES_FROM, before, formsOf } from '../src/lessons.js';
+import { ahead, CLOCKS_FROM, EXTRA, FROM, hangs, shoots, LESSONS, SUMS, TABLES_FROM, before, formsOf, MISSING_FROM } from '../src/lessons.js';
 import { ASKS, TALES, answerOf } from '../src/measures.js';
 import { makeRng } from '../src/util.js';
 const DAY = 864e5;
@@ -81,6 +81,13 @@ for (const s of SKILLS) for (let seed = 0; seed < 40; seed++) {
     });
     if (chance === 1) assert.equal(forms.size, 3); for (let b = 2; b <= 10; b++) { const n = SKILLS.find((s) => s.id === `x${b}`).facts.filter(([a]) => L.record(`${a}x${b}`)).length; assert.ok(n >= 6, `table of ${b}: ${n} sums seen`); }
   }
+}
+{ // Missing numbers and "which one makes 7?" start halfway, on Mystery Island. Before it every sum is asked straight.
+  assert.equal(MISSING_FROM, 48);
+  for (let i = 0; i < MISSING_FROM; i++) assert.deepEqual(formsOf(i), ['answer', 'answer'], `stop ${i}`);
+  const { L } = make(4);
+  for (let i = 0; i < MISSING_FROM; i++) { L.begin(LESSONS[i], SUMS, before(i)); for (let n = 0; n < SUMS; n++) { L.form = formsOf(i)[n < SUMS / 2 ? 0 : 1]; const q = L.next(LESSONS[i].skill); assert.equal(q.form, 'answer', `stop ${i}`); L.solved(q, { tries: 1, ms: 3000 }); } }
+  assert.ok(formsOf(MISSING_FROM).every((f) => f === 'missing'));
 }
 { // Six islands of plus and minus come before the first table, and a table learned in an older version waits until then.
   assert.equal(TABLES_FROM, 54); assert.ok(LESSONS.slice(0, 54).every((l) => [l.skill].flat().every((id) => id[0] !== 'x')));

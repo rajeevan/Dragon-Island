@@ -46,12 +46,17 @@ All text lives in `src/lang.js`. English, Dutch and German have exactly the same
 - Plus and minus: the child chooses a helper (split it as at school, the number line, or try alone). The helper is a choice, never forced.
 - Tables: no splitting. The hint is the nearest 5× or 10×, then add or take off the rest.
 - The bow and arrow puzzle fills in one number. Both numbers are open only after clean play.
-- A sum's answers appear after 1.5 seconds, so a quick tap can't pick one by accident. The help button comes 5 seconds after that, so the child first thinks. Parents can change that wait (at once, 5, 10 or 20 seconds). Time on a sum counts from when the answers appear.
+- A sum's answers appear after 0.5 seconds, so a quick tap can't pick one by accident. That moment never counts as the child's time: time on a sum, and the friendly monster's clock, start when the answers appear. The help button comes 5 seconds after that, so the child first thinks. Parents can change that wait (at once, 5, 10 or 20 seconds).
+
+## The start
+
+- The very first time, the child walks along the path alone and finds the egg. Then the egg stop starts.
 
 ## Islands and obstacles
 
 - The island order: Dragon, Jungle, Farm, Volcano, Market, Candy, Odd and Even Caves, Money, Mystery, then Snow (the first tables), Pattern Reef, Crystal, Measuring, Graph Garden, Star, Weight, Clock, Story.
 - Odd and even, missing numbers, patterns and bar charts are not tables, so they may come before Snow Island. On Mystery Island every new sum has a missing number (7 + ? = 15). After a mistake the retry is the plain sum with help.
+- Missing numbers (3 + ? = 7) and "which one makes 7?" start on Mystery Island, halfway through the game. Before it every sum is asked straight (3 + 4 = ?), also by the big dragons of Challenge Island. The bow and arrow puzzle is a game, not a sum, and stays on the early islands.
 - Sharing Island (division) comes later. Don't build it until the owner asks.
 - Every island has its own obstacles. Don't repeat an obstacle from another island.
 - The friendly monster comes once per island, halfway. It asks 3 sums from the next island. With 2 right the first time, in time, the child skips to the next island.

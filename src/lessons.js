@@ -1,5 +1,5 @@
 // What each stop teaches, in order: six stops for each island. A list of skills mixes them.
-// `from` and `upto` leave out easier or harder sums. `forms` are the ways a sum is asked in the first and the second half.
+// `from` and `upto` leave out easier or harder sums. `forms` are the ways a sum is asked in the first and the second half, from Mystery Island on (MISSING_FROM).
 // Every stop is short. Sums a child has not had yet come first, and what is left out or went wrong returns in later stops.
 import { SKILLS } from './learn.js';
 const M = ['missing', 'answer'], F = ['match', 'missing'], MM = ['missing', 'missing'];
@@ -7,15 +7,15 @@ export const LESSONS = [
   // Dragon Island
   { skill: 'add10', upto: 0.4 }, { skill: 'add10' }, { skill: 'sub10' }, { skill: 'add20' }, { skill: 'sub20' }, { skill: ['add20', 'sub20'] },
   // Jungle Island: practice up to 20
-  { skill: ['add10', 'sub10'], from: 0.4 }, { skill: ['add10', 'add20'], from: 0.3 }, { skill: 'sub20', from: 0.3, forms: M }, { skill: 'add20', from: 0.3, forms: M }, { skill: ['add10', 'sub10'], from: 0.4, forms: F }, { skill: ['add10', 'sub10', 'add20', 'sub20'], from: 0.35 },
+  { skill: ['add10', 'sub10'], from: 0.4 }, { skill: ['add10', 'add20'], from: 0.3 }, { skill: 'sub20', from: 0.3 }, { skill: 'add20', from: 0.3 }, { skill: ['add10', 'sub10'], from: 0.4 }, { skill: ['add10', 'sub10', 'add20', 'sub20'], from: 0.35 },
   // Farm Island: more practice up to 20
-  { skill: ['add10', 'sub10'], from: 0.3 }, { skill: 'add20', from: 0.2, forms: M }, { skill: 'sub20', from: 0.2 }, { skill: ['add20', 'sub20'], forms: F }, { skill: 'sub20', from: 0.4, forms: M }, { skill: ['add20', 'sub20'], from: 0.4 },
+  { skill: ['add10', 'sub10'], from: 0.3 }, { skill: 'add20', from: 0.2 }, { skill: 'sub20', from: 0.2 }, { skill: ['add20', 'sub20'] }, { skill: 'sub20', from: 0.4 }, { skill: ['add20', 'sub20'], from: 0.4 },
   // Volcano Island
   { skill: 'tens+' }, { skill: 'tens-' }, { skill: 'add100' }, { skill: 'sub100' }, { skill: 'both+' }, { skill: 'both-' },
   // Market Island: practice up to 100
-  { skill: ['tens-', 'sub100'] }, { skill: ['add20', 'add100'], from: 0.2, forms: M }, { skill: 'both+' }, { skill: ['tens+', 'add100'] }, { skill: ['sub20', 'sub100'], from: 0.2, forms: F }, { skill: ['both+', 'both-'], from: 0.2 },
+  { skill: ['tens-', 'sub100'] }, { skill: ['add20', 'add100'], from: 0.2 }, { skill: 'both+' }, { skill: ['tens+', 'add100'] }, { skill: ['sub20', 'sub100'], from: 0.2 }, { skill: ['both+', 'both-'], from: 0.2 },
   // Candy Island: more practice up to 100
-  { skill: ['tens+', 'tens-'] }, { skill: ['add100', 'sub100'], from: 0.2 }, { skill: 'both+', from: 0.2 }, { skill: 'both-', from: 0.2 }, { skill: ['add20', 'sub20', 'add100', 'sub100'], from: 0.3, forms: F }, { skill: ['both+', 'both-'], from: 0.3 },
+  { skill: ['tens+', 'tens-'] }, { skill: ['add100', 'sub100'], from: 0.2 }, { skill: 'both+', from: 0.2 }, { skill: 'both-', from: 0.2 }, { skill: ['add20', 'sub20', 'add100', 'sub100'], from: 0.3 }, { skill: ['both+', 'both-'], from: 0.3 },
   // Odd and Even Caves: pairs, and the last digit
   { skill: 'par1', upto: 0.3 }, { skill: 'par1' }, { skill: 'pick1' }, { skill: 'par2' }, { skill: 'pick2' }, { skill: ['par1', 'par2', 'pick1', 'pick2'], from: 0.2 },
   // Money Island: whole amounts only
@@ -46,7 +46,9 @@ export const PER_ISLAND = 6;
 /** Sums in one stop: one for each piece. A mistake adds one more, but never more than EXTRA. */
 export const SUMS = 8, EXTRA = 2;
 /** How a stop asks when its lesson does not say. Only sums that no longer need pictures are asked in another way. */
-export const formsOf = (stop) => LESSONS[stop].forms ?? ['answer', stop % 2 ? 'missing' : 'match'];
+/** The first stop of Mystery Island, halfway through the game. Before it every sum is asked straight (3 + 4 = ?): no missing numbers (3 + ? = 7) and no "which one makes 7?". */
+export const MISSING_FROM = LESSONS.findIndex((l) => l.forms === MM);
+export const formsOf = (stop) => (stop < MISSING_FROM ? ['answer', 'answer'] : LESSONS[stop].forms ?? ['answer', stop % 2 ? 'missing' : 'match']);
 const kindOf = new Map(SKILLS.map((s) => [s.id, s.kind])), kinds = LESSONS.map((l) => new Set([l.skill].flat().map((id) => kindOf.get(id))));
 /** The first stop of every kind of sum: tables, clocks, money and so on. Until a child gets there, that kind is not asked anywhere, not even to look back. */
 export const FROM = Object.fromEntries([...new Set(kindOf.values())].map((k) => [k, kinds.findIndex((x) => x.has(k))]));
