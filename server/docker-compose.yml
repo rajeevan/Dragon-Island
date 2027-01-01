@@ -8,7 +8,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 128m
+    # mem_limit: 128m        # only where Docker can limit memory; in a Proxmox LXC container it fails with "memory.max: no such file"
     environment:
       ORIGINS: https://rajeevan.github.io
     volumes:

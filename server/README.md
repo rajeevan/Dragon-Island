@@ -39,6 +39,8 @@ Needs Docker with Compose.
 3. Start it: `docker compose up -d`
 4. Check it: `docker compose ps` shows `healthy`, and `curl https://dragons.rajeevan.dev/v1/health` answers `ok`.
 
+If Docker runs inside a Proxmox LXC container, it can't limit memory there, so `docker-compose.yml` sets no memory limit. On a VM or a normal Linux machine you can turn on the `mem_limit` line.
+
 Nothing is published on the home network. Only the `cloudflared` container can reach the server, and the server itself has no internet access.
 
 **Update:** `docker compose pull && docker compose up -d`. To build from the source instead, swap the `image:` line for `build: .` in `docker-compose.yml`, and use `git pull && docker compose up -d --build`.
