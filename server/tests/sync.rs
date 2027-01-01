@@ -303,5 +303,5 @@ async fn the_address_itself_says_what_it_is() {
     let res = t.router.clone().oneshot(req).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
     let text = res.into_body().collect().await.unwrap().to_bytes();
-    assert!(std::str::from_utf8(&text).unwrap().contains("port 8788"));
+    assert!(std::str::from_utf8(&text).unwrap().contains("admin port (usually 8788)"));
 }
