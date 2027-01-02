@@ -12,7 +12,7 @@ import { spot } from './kid.js';
 import { Kit, paint, paintTwoSided, sand } from './kit.js';
 import { LANDS } from './lands.js';
 import { t } from './lang.js';
-import { LESSONS, PER_ISLAND } from './lessons.js';
+import { LESSONS, MISSING_FROM, PER_ISLAND } from './lessons.js';
 import { MONSTERS } from './stops.js';
 import { clamp, damp, fbm, lerp, makeRng, noise, smooth } from './util.js';
 import { purse } from './wardrobe.js';
@@ -473,7 +473,7 @@ export class ChallengeRun {
     const g = this.game, B = this.bosses[i], d = this.d, name = BOSSES[i].name, land = t('lands', {}, i), was = this.best[i];
     if (!(await go(g.hud.talk(was === undefined ? t('clMeet', { boss: name, land, n: ASKS }) : t('clMeetAgain', { best: was, n: ASKS }), t('ready'), t('bossNo'))))) return 'no';
     if (B.gates.some((x) => !x.open)) { await g.sumsHere(go, g.learner.mix(this.#lessons(i), GATES, true), { boss: name, by: B.d, label: (k) => t('clWarm', { n: k + 1, all: GATES }) }); B.gates.forEach((x) => { if (!x.open) { x.open = true; this.#tween(x.arm, 1.45); } }); }
-    const stars = await g.sumsHere(go, g.learner.mix(this.#lessons(i), ASKS, false, true), { boss: name, by: B.d });
+    const stars = await g.sumsHere(go, g.learner.mix(this.#lessons(i), ASKS, false, true, d.done >= MISSING_FROM), { boss: name, by: B.d });
     this.best[i] = Math.max(was ?? 0, stars); const first = was === undefined; if (first) g.earn(payExtra(d, `c${i}`, i)); g.save.write();
     return this.#prize(go, { stars, of: ASKS, was, first, head: first ? t('clWin', { boss: name }) : stars > was ? t('clBest') : t('clWell'), by: B.d, again: true });
   }

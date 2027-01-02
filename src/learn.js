@@ -174,15 +174,16 @@ export class Learner {
     return [answer, pool[0], pool[1], third].sort((x, y) => x - y);
   }
   /** `n` sums that mix some lessons, one from each in turn. `known`: the ones remembered best, for a race; otherwise any that came by, or else the easy ones.
-   * `hard`: the hardest of what came by, for the big dragons of Challenge Island. Every second one has a missing number, and all of them where the lesson only asks that way. */
-  mix(lessons, n, known = false, hard = false) {
+   * `hard`: the hardest of what came by, for the big dragons of Challenge Island. Every second one has a missing number, and all of them where the lesson only asks that way.
+   * `missing`: whether missing numbers may be asked at all. They wait until the child reached Mystery Island. */
+  mix(lessons, n, known = false, hard = false, missing = hard) {
     const f = this.data.facts, used = new Set(); this.recent = [];
     return Array.from({ length: n }, (_, i) => {
       const { skill, from = 0, upto = 9 } = lessons[i % lessons.length], all = [skill].flat().flatMap((id) => { const s = byId.get(id); return s.facts.map(([a, b]) => ({ k: key(s.op, a, b), h: s.hard(a, b) })); }).filter(({ k, h }) => h >= from && h <= upto && !used.has(k));
       const met = all.filter(({ k }) => f[k]), best = known ? met.filter(({ k }) => f[k].box > 0 && !f[k].slow).sort((x, y) => f[y.k].box - f[x.k].box).slice(0, 8) : hard ? met.sort((x, y) => y.h - x.h).slice(0, Math.max(4, Math.ceil(met.length * 0.4))) : met;
       const list = best.length ? best : all.sort((x, y) => (hard ? y.h - x.h : x.h - y.h)).slice(0, 8), { k } = list[Math.floor(this.random() * list.length)]; used.add(k); this.form = 'answer';
       const q = this.#question(k, 'quiz'), only = lessons[i % lessons.length].forms?.every((x) => x === 'missing');
-      if (hard && (i % 2 || only) && q.form === 'answer' && !q.pic && q.tale === undefined && ['+', '-', 'x'].includes(q.op)) Object.assign(q, { form: 'missing', want: q.b, type: false, help: 0 });
+      if (hard && missing && (i % 2 || only) && q.form === 'answer' && !q.pic && q.tale === undefined && ['+', '-', 'x'].includes(q.op)) Object.assign(q, { form: 'missing', want: q.b, type: false, help: 0 });
       return q;
     });
   }
